@@ -52,6 +52,13 @@ def gateway(project):
     value='pid /tmp/nginx.pid;\nevents { worker_connections 256; }\nhttp { include /etc/nginx/mime.types; default_type application/octet-stream; client_body_temp_path /tmp/client; proxy_temp_path /tmp/proxy; fastcgi_temp_path /tmp/fastcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi; access_log off; server { listen 8080; absolute_redirect off; root /usr/share/nginx/html; client_max_body_size 32m; location = /healthz { return 200 "gateway\\n"; } location /api/ { proxy_pass http://'+upstream+'; proxy_set_header Host $http_host; proxy_set_header X-Forwarded-Proto ""; proxy_set_header X-Forwarded-For ""; proxy_set_header Forwarded ""; proxy_read_timeout 120s; } location / { try_files $uri $uri/ /index.html; } } }\n'
     if project=='camp':
         value=value.replace(' location / {',' location /objects/ { proxy_pass http://minio:9000/; proxy_set_header Host minio:9000; proxy_set_header Authorization ""; proxy_read_timeout 60s; } location / {')
+    if project=='shop':
+        # SEO (docs/SEO_DEPLOYMENT.md): SSI only on index.html; internal /__seo/ subrequests carry the original URL and no
+        # visitor credentials, so people and crawlers get the same head/body. API failure falls back to the default stubs.
+        seo=' proxy_set_header Host $http_host; proxy_set_header X-Forwarded-Proto ""; proxy_set_header X-Forwarded-For ""; proxy_set_header Forwarded ""; proxy_set_header Cookie ""; proxy_set_header Authorization ""; proxy_set_header Accept-Encoding "";'
+        value=value.replace(' location / {',' location = /index.html { ssi on; ssi_silent_errors on; add_header Cache-Control "no-cache"; }'
+            ' location /__seo/ { internal; proxy_pass http://'+upstream+'seo/;'+seo+' proxy_set_header X-Seo-Uri $request_uri; proxy_read_timeout 5s; }'
+            ' location = /sitemap.xml { proxy_pass http://'+upstream+'seo/sitemap.xml;'+seo+' proxy_read_timeout 30s; } location / {')
     return value
 
 
