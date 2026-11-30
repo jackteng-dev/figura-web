@@ -320,11 +320,11 @@ onMounted(() => { catalog.load(); void load() })
     <!-- ① 商品 -->
     <section class="card" aria-labelledby="co-items">
      <div class="card-head"><h2 id="co-items">商品明細</h2><router-link v-if="kind === 'cart' && !unknown" to="/shop/cart" class="edit-link">修改購物車</router-link></div>
-     <p v-if="kind === 'cart' && quote && quote.groups.length > 1" class="split-note" data-testid="checkout-split-note">這次結帳會拆成 {{ quote.groups.length }} 張訂單：現貨一張、每個預購批次各一張，各自付款與出貨。</p>
+     <p v-if="kind === 'cart' && quote && quote.groups.length > 1" class="split-note" data-testid="checkout-split-note">這次結帳會拆成 {{ quote.groups.length }} 張訂單：現貨一張、每個預購批次各一張，各自付款，依所選寄送方式出貨。</p>
      <template v-if="kind === 'cart' && quote">
       <div v-for="g in quote.groups" :key="g.key" class="group" :data-testid="'checkout-group-' + g.key">
        <p class="group-head"><span class="tag" :class="g.kind === 'PREORDER' ? 'pre' : 'stock'">{{ g.kind === 'PREORDER' ? '預購' : '現貨' }}</span> <strong>{{ g.kind === 'PREORDER' ? g.title : '現貨訂單' }}</strong>
-        <span v-if="g.arrivalFrom" class="arrival">預計 {{ g.arrivalFrom }} ～ {{ g.arrivalTo }} 到貨</span><span v-else class="arrival">付款後出貨</span></p>
+        <span v-if="g.arrivalFrom" class="arrival">預計 {{ g.arrivalFrom }} ～ {{ g.arrivalTo }} 到貨</span><span v-else class="arrival">{{ quote?.deliveryStrategy === 'COMBINED' && quote.groups.length > 1 ? '付款後等預購到齊一起寄出' : '付款後出貨' }}</span></p>
        <ul class="lines">
         <li v-for="l in g.lines" :key="l.batchId || l.skuId" class="line" :class="{ issue: l.issue }" :data-testid="'checkout-line-' + (l.batchId || l.skuId)">
          <router-link class="thumb" :to="'/shop/products/' + l.productId" :aria-label="'查看商品 ' + l.title"><ProductCover :image="imageOf(l.productId)" /></router-link>
