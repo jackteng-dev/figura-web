@@ -34,6 +34,12 @@ let seq = 0
 export function installSeo(router: Router) {
   router.afterEach(async to => {
     const n = ++seq
+    // One-use OIDC credentials must not be forwarded to SEO or written into head metadata.
+    // Matched by route metadata, so trailing-slash / case variants accepted by the router are covered too.
+    if (to.matched.some(r => r.meta.oidcCallback) || /^\/shop\/oidc\//i.test(to.path)) {
+      setMeta('name', 'referrer', 'no-referrer')
+      privatePage('第三方帳號｜Figura'); return
+    }
     if (!to.path.startsWith('/shop')) { privatePage(typeof to.meta.title === 'string' ? to.meta.title + '｜Figura' : 'Figura 管理後台'); return }
     try {
       const r = await fetch('/api/seo/meta?path=' + encodeURIComponent(to.fullPath), { credentials: 'omit' })

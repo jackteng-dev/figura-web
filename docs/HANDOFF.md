@@ -1,5 +1,17 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-01：Commerce V3 Phase 6 Web 通知中心與 OIDC（`feat/v3-notify`，未提交）
+
+- 依配對 API `feat/v3-notify` 的契約 §7、Controller／DTO、通知偏好與 customer route allowlist 實作；API repo 僅讀取。依作者指示不 commit／push／開 PR，留在指定分支。
+- `src/api/notify.ts`、`notifyAdmin.ts`：顧客 Cookie／CSRF client 與員工既有 axios client 分開；callback 明確關閉自動重試。`customerRequest` 新增可選 retry 開關，其他呼叫沿用原行為。
+- `CustomerNotifications.vue`／`useNotices.ts`／`ShopLayout.vue`：專用 unread-count、換頁刷新、錯誤隱藏 badge；read-all 保留 UUID 與目前頁最新 createdAt（含微秒）的 before，未知結果可重試原操作，ACK 後只重讀。分類 × 通道偏好格鎖定 ORDER／PREORDER INBOX，促銷預設全關；409 讀最新版本並保留編輯，由顧客明確再次儲存。
+- `PushDevices.vue`／`public/push-sw.js`：裝置只顯示遮罩末六碼、移除；config.enabled=true 才顯示訂閱按鈕，以原生 Service Worker／PushManager 與 VAPID 公鑰登錄 WEB_PUSH。未知結果保留同 UUID／訂閱資料，派送明示 mock-only。worker scope 限 `/push/`，不接管商店頁。
+- `SocialLogin.vue`／`OidcCallback.vue`／`LinkedAccounts.vue`／會員資料／註冊頁：只顯示 API 列出的 providers；LOGIN／LINK start；callback 一次交換、history.replaceState 清除 code/state，成功讀 profile 回安全 returnTo；UNLINKED 不自動建帳或合併，只在伺服器回 email 時於記憶體預填註冊。綁定與解除前密碼再驗證，解除再確認，保留伺服器 409 原因。SEO 不傳 callback query，layout 不與 callback 平行恢復 profile。
+- `PushDeliveriesAdmin.vue` 沿用 useFinanceAction 讀取與權限模式，Sidebar／動態路由依 push.deliveries.list；會員詳情有自然位置，新增 `CustomerIdentitiesPanel.vue`，僅 identities.read 可查看 provider／linked_at，無 subject／編輯能力。
+- `src/utils/notify.ts`／`tests/notify.test.ts`：5 項純函式測試涵蓋偏好預設／鎖定／舊 Email 開關、安全 returnTo、遮罩、provider 名稱及 read-all 微秒截止時間。測試只 import 純 utils，無新套件。
+- 驗證：`npm.cmd test` 47 項通過；`npm.cmd run build`（vue-tsc＋Vite）通過。保留既有 simplebar 非 module、userInfo 混合匯入、主 chunk 大小警告。未啟動 DB／API，未做瀏覽器、真實 OIDC provider 或 Push 訂閱整合驗收；實際派送後端仍只有 mock，未部署。
+- Git fetch 因 `.git/FETCH_HEAD` 寫入被拒而失敗；改以 GitHub 連接器讀取 main HANDOFF／commit，遠端 main `9dfd1bf8356069f3cf2308b673de1c038811e10a` 與本機 origin/main 一致，指定功能分支保留。未改 `src/assets/`、`package-lock.json`、package.json；未新增依賴。下一步見 CLOUD_LOCAL_FOLLOWUP，review 後由作者依 PR／CI 流程提交。
+
 ## 2026-11-30：Commerce V3 Phase 4 匯入／匯出／業務報表（`feat/v3-imports`，未提交）
 
 - 保留作者指定的 P3 疊加分支，起點 `d00b2ce`、起始工作樹乾淨。fetch 因 `.git/FETCH_HEAD` 寫入限制失敗；以 GitHub 連接器讀取遠端 main 與 HANDOFF，核對 main／tree 為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`／`962bdf728b149604d4381981b1d142ee2722d2f6`，本機 origin/main 與 merge-base 相同。依作者要求未 commit／push／開 PR／部署。

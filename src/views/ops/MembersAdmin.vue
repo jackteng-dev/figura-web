@@ -7,6 +7,7 @@ import { adjustmentError, loyaltyFailure, loyaltyStatus, loyaltyTime, tierReason
 import { money } from '@/api/catalog'
 import LoyaltySummary from '@/components/loyalty/LoyaltySummary.vue'
 import LoyaltyLedger from '@/components/loyalty/LoyaltyLedger.vue'
+import CustomerIdentitiesPanel from './CustomerIdentitiesPanel.vue'
 
 const route = useRoute(), user = useUserInfoStore()
 const has = (code: string) => user.permissions.some(p => (p.code || p.name) === code)
@@ -81,6 +82,7 @@ void loadTiers()
 <template><section class="card members-admin"><div class="card-body">
  <nav class="actions" aria-label="會員管理"><router-link v-if="has('members.list')" to="/admin/members">會員列表</router-link><router-link v-if="has('tiers.list')" to="/admin/member-tiers">等級設定</router-link><router-link v-if="has('members.segments')" to="/admin/members/segments">會員分群</router-link></nav>
  <h1>{{ id ? '會員詳情' : '會員管理' }}</h1><p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="notice" role="status" class="success">{{ notice }}</p><p v-if="busy" role="status">處理中…</p><button :disabled="frozen" @click="load">重新載入</button><button v-if="pending" :disabled="busy" @click="execute">重試原調整</button><p v-if="pending">未確認操作：{{ pending.body.requestId }}。表單已鎖定，重試會使用原會員與原內容。</p>
+ <CustomerIdentitiesPanel v-if="id && detail && ready && has('identities.read')" :key="id" :customer-id="id" />
  <template v-if="!id"><form class="actions" @submit.prevent="search()"><fieldset :disabled="frozen"><legend>查詢會員</legend><label>搜尋 Email、電話或姓名<input v-model="q" type="search"></label><label>會員等級<select v-model="tierId" :disabled="!has('tiers.list') || !!tierError"><option value="">所有等級</option><option v-for="t in tiers" :key="t.id" :value="t.id">{{ t.name }}</option></select></label><button type="submit">搜尋</button></fieldset></form><p v-if="tierError" class="error" role="alert">等級選項讀取失敗：{{ tierError }} <button :disabled="frozen" @click="loadTiers">重新讀取等級</button></p>
   <div v-if="ready" class="table-scroll"><table><thead><tr><th>會員／聯絡方式</th><th>等級</th><th>近 365 天淨消費</th><th>點數</th><th>購物金</th><th>註冊時間</th><th>操作</th></tr></thead><tbody><tr v-for="m in rows" :key="m.id"><td>{{ m.displayName || '會員' }}<br>{{ m.email || '—' }}<br>{{ m.phone || '—' }}</td><td>{{ m.tierName || '未分級' }}</td><td>{{ money(m.spendTwd) }}</td><td>{{ m.points }}</td><td>{{ money(m.credit) }}</td><td>{{ loyaltyTime(m.createdAt) }}</td><td><router-link v-if="has('members.detail')" :to="'/admin/members/' + m.id">查看詳情</router-link></td></tr><tr v-if="!rows.length"><td colspan="7">沒有符合條件的會員。</td></tr></tbody></table></div>
   <nav class="actions" aria-label="會員分頁"><button :disabled="frozen || page <= 1" @click="search(page - 1)">上一頁</button><span>第 {{ page }} 頁</span><button :disabled="frozen || !ready || rows.length < 20 || page >= 10000" @click="search(page + 1)">下一頁</button></nav>
