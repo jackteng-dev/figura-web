@@ -37,6 +37,8 @@ const router = createRouter({ history: createWebHistory(), routes: [
     { path: 'invoice-settings', component: () => import('@/views/shop/InvoiceSettings.vue') },
     { path: 'invoices', component: () => import('@/views/shop/CustomerInvoices.vue') },
     { path: 'promotions', component: () => import('@/views/shop/ShopPromotions.vue'), meta: { public: true } },
+    { path: 'calendar', component: () => import('@/views/shop/ReleaseCalendar.vue'), meta: { public: true } },
+    { path: 'reviews', component: () => import('@/views/shop/CustomerReviews.vue') },
     { path: 'my-orders', component: () => import('@/views/shop/OrderCenter.vue') },
     { path: 'orders', component: () => import('@/views/shop/CustomerOrders.vue') },
     { path: 'checkout', component: () => import('@/views/shop/CustomerCheckout.vue') },
@@ -78,6 +80,7 @@ components.set('stock.reports.aging', () => import('@/views/ops/StockReportsAdmi
 components.set('purchasing.suppliers.list', () => import('@/views/ops/SuppliersAdmin.vue'))
 components.set('purchasing.orders.list', () => import('@/views/ops/PurchasingAdmin.vue'))
 components.set('imports.list', () => import('@/views/ops/ImportsAdmin.vue'))
+components.set('reviews.list', () => import('@/views/ops/ReviewsAdmin.vue'))
 for (const code of BUSINESS_REPORT_CODES) components.set(code, () => import('@/views/ops/BusinessReportsAdmin.vue'))
 let removeRoutes: (() => void)[] = []
 export function addDynamicRoutes(permissions: Permission[]) {

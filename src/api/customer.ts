@@ -14,9 +14,10 @@ export class CustomerApiError extends Error { constructor(public status: number,
 let refreshing: Promise<boolean> | undefined
 async function send(path: string, method: string, body?: unknown, csrfRetry = true): Promise<Response> {
   const headers: Record<string, string> = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const multipart = body instanceof FormData
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
   if (!['GET','HEAD','OPTIONS'].includes(method)) headers['X-XSRF-TOKEN'] = await getCsrfToken()
-  const response = await fetch('/api/customer' + path, { method, credentials: 'same-origin', headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  const response = await fetch('/api/customer' + path, { method, credentials: 'same-origin', headers, body: multipart ? body : body === undefined ? undefined : JSON.stringify(body) })
   if (response.status === 403 && csrfRetry) {
     const result = await response.clone().json()
     if (result.errorCode === 'CSRF_INVALID') { clearCsrfToken(); return send(path, method, body, false) }

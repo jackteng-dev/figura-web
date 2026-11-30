@@ -60,6 +60,7 @@ onMounted(() => {
       <nav class="shop-cats" aria-label="商品分類">
         <div class="shop-cats-row">
           <router-link to="/shop/preorders" :class="{ on: route.path.startsWith('/shop/preorders') }">預購情報</router-link>
+          <router-link to="/shop/calendar" :class="{ on: route.path.startsWith('/shop/calendar') }">發售行事曆</router-link>
           <router-link :to="{ path: '/shop/products', query: { type: 'stock' } }" :class="{ on: isActive({ type: 'stock' }) }">現貨商品</router-link>
           <router-link to="/shop/products" :class="{ on: isActive({}) }">所有商品</router-link>
           <router-link v-for="c in navCategories" :key="c.name" :to="{ path: '/shop/products', query: { category: c.name } }" :class="{ on: isActive({ category: c.name }) }">{{ c.name }}</router-link>
