@@ -16,28 +16,31 @@ Figura 是 Vue SPA，正式 gateway（`scripts/showcase-publish.py` 的 `gateway
 
 `index.html` 已放好 SSI 標記，**在 gateway 開啟 SSI 之前它們只是 HTML 註解，不影響現況**（顯示預設 title／description）。
 
-## 需要作者審核的部署契約變更（尚未套用）
+## Gateway SSI（2026-11-30 已套用於 `showcase-publish.py`）
 
-`showcase-publish.py` 屬部署 recipe，修改會改變 recipe digest，因此本輪**不修改**，請作者審核後自行套用。`gateway()` 中 figura 的 server 區塊建議改為：
+`gateway('shop')` 在 `location /` 前加入三個 location（camp 不受影響）：
 
 ```nginx
 location = /index.html { ssi on; ssi_silent_errors on; add_header Cache-Control "no-cache"; }
 location /__seo/ {
-    internal;
+    internal;                                  # 外部請求 404
     proxy_pass http://api:9090/figura/api/seo/;
-    proxy_set_header Host $http_host;
+    proxy_set_header Cookie ""; proxy_set_header Authorization "";   # 不帶訪客身分：一般使用者與爬蟲內容一致
+    proxy_set_header Accept-Encoding "";       # SSI 只能嵌入未壓縮內容
     proxy_set_header X-Seo-Uri $request_uri;   # 子請求中仍是使用者原始網址
     proxy_read_timeout 5s;
 }
+location = /sitemap.xml { proxy_pass http://api:9090/figura/api/seo/sitemap.xml; }   # 原本回 SPA 首頁
 location / { try_files $uri $uri/ /index.html; }
 ```
 
-- `internal`：外部不能直接請求 `/__seo/`。`ssi_silent_errors` 加上 `stub`：API 失敗時回預設 head 與空內容，頁面照常載入。
-- 只有 `index.html` 開 SSI，靜態資產不受影響。
-- 驗證：`curl -s https://<網域>/shop/products/<id> | grep -E '<title>|canonical|seo-prerender'` 應看到商品標題與規格；`curl -A OAI-SearchBot` 同樣結果（不依 User-Agent 差別對待，不是 cloaking）。
-- 回退：移除上述兩個 location 即回到目前行為。
+（實際設定另清除 X-Forwarded-*／Forwarded，與 `/api/` 相同。）
 
-**本機未實測 nginx SSI**（本機沒有 nginx image，未下載）；API 端點已有整合測試。
+- 只有 `index.html` 開 SSI，靜態資產不受影響；SSI 會移除 ETag／Last-Modified，並加 `Cache-Control: no-cache`。
+- `ssi_silent_errors` 加上 `stub`：API 失敗或逾時時回預設 head 與空內容，頁面照常載入（本機 nginx 1.28 實測）。
+- 驗證：`curl -s https://<網域>/shop/products/<id> | grep -E '<title>|canonical|seo-prerender'` 應看到商品標題與規格；`curl -A OAI-SearchBot` 結果相同（不依 User-Agent 差別對待，不是 cloaking）。
+- 這是部署 recipe 變更：recipe digest 改變，伺服器端以 contract switch 更新 recipe pin 後由自然 CD 部署。
+- 回退：還原本段三個 location（revert 該 PR），再走一次 contract switch。
 
 ## 已知限制
 
