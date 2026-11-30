@@ -20,12 +20,15 @@ const { busy, ready, error, notice, pending, frozen, has, load, begin, execute }
 async function open(id: string) { if (frozen.value) return; selected.value = id; edit.value = undefined; form.value = empty(); editItem(); await load() }
 function editSupplier(s?: stock.Supplier) {
  if (frozen.value) return
+ setSupplier(s)
+}
+function setSupplier(s?: stock.Supplier) {
  edit.value = s; form.value = s ? { code: s.code, name: s.name, contact: s.contact || '', phone: s.phone || '', email: s.email || '', paymentTerms: s.paymentTerms || '', leadDays: s.leadDays, enabled: !!s.enabled } : empty()
 }
 function save() {
  const f = form.value, id = edit.value?.id
  const body = { expectedVersion: edit.value?.version ?? 0, code: f.code, name: f.name.trim(), contact: f.contact.trim() || null, phone: f.phone.trim() || null, email: f.email.trim() || null, paymentTerms: f.paymentTerms.trim() || null, leadDays: f.leadDays, enabled: f.enabled }
- begin(id ? '編輯供應商' : '新增供應商', requestId => id ? stock.updateSupplier(id, { requestId, ...body }) : stock.createSupplier({ requestId, ...body }))
+ begin(id ? '編輯供應商' : '新增供應商', requestId => id ? stock.updateSupplier(id, { requestId, ...body }) : stock.createSupplier({ requestId, ...body }), () => setSupplier())
 }
 function disable(s: stock.Supplier) {
  const n = note.value.trim(); if (!n) { error.value = '請填寫停用原因。'; return }
@@ -35,11 +38,14 @@ function disable(s: stock.Supplier) {
 }
 function editItem(s?: stock.SupplierItem) {
  if (frozen.value) return
+ setItem(s)
+}
+function setItem(s?: stock.SupplierItem) {
  itemEdit.value = s; item.value = s ? { skuId: s.skuId, supplierSku: s.supplierSku, unitCost: s.unitCost, moq: s.moq, leadDays: s.leadDays } : { skuId: '', supplierSku: '', unitCost: 0, moq: 1, leadDays: 0 }
 }
 function saveItem() {
  const id = selected.value, body = { expectedVersion: itemEdit.value?.version ?? 0, ...item.value }
- begin('儲存供應品項', requestId => stock.saveSupplierItem(id, { requestId, ...body }))
+ begin('儲存供應品項', requestId => stock.saveSupplierItem(id, { requestId, ...body }), () => setItem())
 }
 function disableItem(s: stock.SupplierItem) {
  const n = note.value.trim(); if (!n) { error.value = '請填寫停用原因。'; return }
