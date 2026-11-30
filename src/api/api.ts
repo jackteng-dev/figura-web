@@ -35,7 +35,9 @@ instance.interceptors.response.use(response => {
     if (router.currentRoute.value.path !== '/admin/security') await router.push('/admin/security')
     return Promise.reject(error)
   }
-  ElMessage.error(error.response?.data?.message || '服務暫時無法使用')
+  // The imports write gate is an expected informational state, rendered by ImportsAdmin.
+  const importsDisabled = error.response?.status === 404 && /^\/admin\/imports(?:\/|$)/.test(config?.url || '') && error.response?.data?.message === '匯入功能尚未啟用'
+  if (!importsDisabled) ElMessage.error(error.response?.data?.message || '服務暫時無法使用')
   if (error.response?.status === 401 && !sessionEndpoint) {
     const { useUserInfoStore } = await import('@/stores/userInfo')
     useUserInfoStore().removeInfo()

@@ -1,5 +1,17 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-11-30：Commerce V3 Phase 4 匯入／匯出／業務報表（`feat/v3-imports`，未提交）
+
+- 保留作者指定的 P3 疊加分支，起點 `d00b2ce`、起始工作樹乾淨。fetch 因 `.git/FETCH_HEAD` 寫入限制失敗；以 GitHub 連接器讀取遠端 main 與 HANDOFF，核對 main／tree 為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`／`962bdf728b149604d4381981b1d142ee2722d2f6`，本機 origin/main 與 merge-base 相同。依作者要求未 commit／push／開 PR／部署。
+- 以唯讀 `figura-api` 工作目錄中的 controller、DTO、ImportService、CommerceExportService、CommerceReportService、V39 與契約 §5 為準；未修改後端。
+- `src/api/imports.ts`：既有 axios instance 的 multipart 上傳（僅 file/type/requestId）、嚴格確認／取消 DTO、工作與列分頁、範本／錯誤 CSV、六項報表與四種業務 CSV 匯出。
+- `src/views/ops/ImportsAdmin.vue`：四種匯入類型、2 MB／副檔名送出前檢查、工作詳情與計數、列狀態篩選、目前／新值並排。明示逐列交易、人工修改覆寫風險、取消不回滾；重複檔案必須明確勾選，並處理預覽後才出現重複工作的 409。依 `imports.*` 與業務權限顯示操作；供應品項停用權限由後端再次核對。
+- 寫入沿用 `useFinanceAction`：未知 ACK 鎖定選取及表單、保留同 File／type／requestId／body 重試；409 重讀後明確操作，ACK 後 GET 失敗僅重讀。`src/api/api.ts` 只對匯入關閉的精確 404 訊息略過錯誤 toast，由頁面顯示「匯入功能尚未啟用」資訊狀態。
+- `src/views/ops/BusinessReportsAdmin.vue`：六項權限分頁、台北時間有效日期／366 天限制、伺服器 columns 對應繁體中文標籤、模擬／綠界測試／真實分欄，null 顯示「—」或「資料不足」。報表 CSV 保留已查詢期間；訂單／促銷使用匯出使用表單目前有效期間，商品／庫存為目前快照。無 orders 權限不顯示訂單匯出；明示匯出不含個資。
+- `src/router/index.ts` 依 `imports.list`／`reports.repurchase` 註冊動態頁面；共用既有 `finance.css`。`src/utils/imports.ts` 為純函式，`tests/imports.test.ts` 新增 4 項，涵蓋檔案邊界、有效日期／時區／366 天、缺值與零、來源欄位標籤。
+- 驗證：`npm.cmd test` 全部 **37 項通過**；`npm.cmd run build`（vue-tsc＋Vite）通過。PowerShell 禁用 npm.ps1，使用 npm.cmd 執行相同 scripts。保留既有 simplebar 非 module、userInfo 混合匯入及主 chunk 大小警告。`git diff --check` 通過。
+- 未動 `src/assets/`、`package.json`、`package-lock.json`，無新依賴。未啟動 DB／API，未做瀏覽器或真 API 整合驗收；下一步於隔離 V39 環境驗收 gate、四類上傳與重送、重複檔確認、部分成功／取消、權限與報表匯出，再由作者 review／提交並走 PR／CI。
+
 ## 2026-11-30：Commerce V3 Phase 1 促銷／優惠券 UI（`feat/v3-promotions`，未提交）
 
 - 依作者要求只留工作目錄修改，**未 commit／push／開 PR／部署**。Git fetch 因 `.git/FETCH_HEAD` 寫入限制失敗，GitHub 連接器讀取遠端 HANDOFF／main commit，核對遠端與本機起點皆為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`，起始無未提交修改。

@@ -15,6 +15,7 @@ import { getCustomer } from '@/api/customer'
 import { rememberReturn } from '@/views/shop/guestCart'
 import { useCustomerStore } from '@/stores/customer'
 import { loyaltyAdminPath } from '@/utils/loyalty'
+import { BUSINESS_REPORT_CODES, businessReportsAnchor, businessReportsPath } from '@/utils/imports'
 
 const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/shop', component: () => import('@/views/shop/ShopLayout.vue'), meta: { audience: 'customer' }, children: [
@@ -76,14 +77,17 @@ components.set('stock.stocktakes.list', () => import('@/views/ops/StocktakesAdmi
 components.set('stock.reports.aging', () => import('@/views/ops/StockReportsAdmin.vue'))
 components.set('purchasing.suppliers.list', () => import('@/views/ops/SuppliersAdmin.vue'))
 components.set('purchasing.orders.list', () => import('@/views/ops/PurchasingAdmin.vue'))
+components.set('imports.list', () => import('@/views/ops/ImportsAdmin.vue'))
+for (const code of BUSINESS_REPORT_CODES) components.set(code, () => import('@/views/ops/BusinessReportsAdmin.vue'))
 let removeRoutes: (() => void)[] = []
 export function addDynamicRoutes(permissions: Permission[]) {
   const nextSignature = JSON.stringify(permissions.map(p => [p.code || p.name, p.adminRouter]).sort())
   if (signature === nextSignature) return false
   removeRoutes.forEach(remove => remove()); removeRoutes = []
+  const anchor = businessReportsAnchor(permissions.map(p => p.code || p.name))
   permissions.forEach(permission => {
     const component = components.get(permission.code || permission.name)
-    const path = loyaltyAdminPath(permission.code || permission.name, permission.adminRouter)
+    const path = businessReportsPath(permission.code || permission.name, anchor, loyaltyAdminPath(permission.code || permission.name, permission.adminRouter))
     if (component && path) removeRoutes.push(router.addRoute('Layout', {
       path, name: permission.code || permission.name, component,
       meta: { title: permission.name, permission: permission.code || permission.name }
