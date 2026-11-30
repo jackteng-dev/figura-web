@@ -71,6 +71,11 @@ components.set('members.segments', () => import('@/views/ops/MemberSegmentsAdmin
 components.set('finance.recon.list', () => import('@/views/ops/FinanceAdmin.vue'))
 components.set('finance.invoices.list', () => import('@/views/ops/InvoicesAdmin.vue'))
 components.set('fulfillment.batches.list', () => import('@/views/ops/FulfillmentAdmin.vue'))
+components.set('stock.balances', () => import('@/views/ops/StockAdmin.vue'))
+components.set('stock.stocktakes.list', () => import('@/views/ops/StocktakesAdmin.vue'))
+components.set('stock.reports.aging', () => import('@/views/ops/StockReportsAdmin.vue'))
+components.set('purchasing.suppliers.list', () => import('@/views/ops/SuppliersAdmin.vue'))
+components.set('purchasing.orders.list', () => import('@/views/ops/PurchasingAdmin.vue'))
 let removeRoutes: (() => void)[] = []
 export function addDynamicRoutes(permissions: Permission[]) {
   const nextSignature = JSON.stringify(permissions.map(p => [p.code || p.name, p.adminRouter]).sort())

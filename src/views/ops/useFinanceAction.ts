@@ -2,14 +2,13 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { getUserInfoService } from '@/api/user'
-import type { Applied } from '@/api/finance'
 import { loyaltyFailure, loyaltyStatus } from '@/utils/loyalty'
 
 /** Retains an immutable command closure and UUID until ACK or definitive rejection. ACK refresh is read-only. */
-export function useFinanceAction(read: () => Promise<void>) {
+export function useFinanceAction(read: () => Promise<void>, options: { confirmation?: string } = {}) {
  const user = useUserInfoStore()
  const busy = ref(false), ready = ref(false), error = ref(''), notice = ref('')
- const pending = shallowRef<{ label: string; requestId: string; actor: number | undefined; run: (requestId: string) => Promise<Applied<unknown>>; accepted?: (result: unknown) => void }>()
+ const pending = shallowRef<{ label: string; requestId: string; actor: number | undefined; run: (requestId: string) => Promise<{ current: unknown; replayed: boolean }>; accepted?: (result: unknown) => void }>()
  const frozen = computed(() => busy.value || !!pending.value)
  const has = (code: string) => user.permissions.some(p => (p.code || p.name) === code)
  let active = true
@@ -31,7 +30,7 @@ export function useFinanceAction(read: () => Promise<void>) {
    const result = await action.run(action.requestId)
    if (!active) return
    if (!result?.current || typeof result.replayed !== 'boolean') throw new Error('無法判讀回應')
-   pending.value = undefined; notice.value = action.label + '已確認（模擬）。'
+   pending.value = undefined; notice.value = action.label + (options.confirmation ?? '已確認（模擬）。')
    action.accepted?.(result.current)
    try { await reload() } catch { error.value = '操作已確認，但資料讀取失敗。請重新載入；不會重送寫入。' }
   } catch (e) {
@@ -44,7 +43,7 @@ export function useFinanceAction(read: () => Promise<void>) {
    } else error.value = '操作結果未確認。表單已鎖定，請重試原操作（保留相同 requestId 與內容）；重整後請先核對紀錄。'
   } finally { busy.value = false }
  }
- function begin(label: string, run: (requestId: string) => Promise<Applied<unknown>>, accepted?: (result: unknown) => void) {
+ function begin(label: string, run: (requestId: string) => Promise<{ current: unknown; replayed: boolean }>, accepted?: (result: unknown) => void) {
   if (frozen.value || !ready.value) return
   pending.value = { label, requestId: crypto.randomUUID(), actor: user.info?.id, run, accepted }; void execute()
  }
