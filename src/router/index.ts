@@ -33,6 +33,8 @@ const router = createRouter({ history: createWebHistory(), routes: [
     { path: 'account', component: () => import('@/views/shop/CustomerAccount.vue') },
     { path: 'coupons', component: () => import('@/views/shop/CustomerCoupons.vue') },
     { path: 'member', component: () => import('@/views/shop/CustomerMember.vue') },
+    { path: 'invoice-settings', component: () => import('@/views/shop/InvoiceSettings.vue') },
+    { path: 'invoices', component: () => import('@/views/shop/CustomerInvoices.vue') },
     { path: 'promotions', component: () => import('@/views/shop/ShopPromotions.vue'), meta: { public: true } },
     { path: 'my-orders', component: () => import('@/views/shop/OrderCenter.vue') },
     { path: 'orders', component: () => import('@/views/shop/CustomerOrders.vue') },
@@ -66,6 +68,9 @@ let signature = ''
 components.set('members.list', () => import('@/views/ops/MembersAdmin.vue'))
 components.set('tiers.list', () => import('@/views/ops/MemberTiersAdmin.vue'))
 components.set('members.segments', () => import('@/views/ops/MemberSegmentsAdmin.vue'))
+components.set('finance.recon.list', () => import('@/views/ops/FinanceAdmin.vue'))
+components.set('finance.invoices.list', () => import('@/views/ops/InvoicesAdmin.vue'))
+components.set('fulfillment.batches.list', () => import('@/views/ops/FulfillmentAdmin.vue'))
 let removeRoutes: (() => void)[] = []
 export function addDynamicRoutes(permissions: Permission[]) {
   const nextSignature = JSON.stringify(permissions.map(p => [p.code || p.name, p.adminRouter]).sort())
