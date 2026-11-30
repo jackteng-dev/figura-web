@@ -15,7 +15,7 @@ const store = useUserInfoStore()
 const GROUPS: { label: string; paths: string[] }[] = [
   { label: '營運', paths: ['/admin/orders', '/admin/shipments', '/admin/warehouse', '/admin/shipping-adjustments', '/admin/notifications', '/admin/support-tickets'] },
   { label: '商品', paths: ['/admin/products', '/admin/masters', '/admin/low-stock'] },
-  { label: '行銷', paths: ['/admin/promotions'] },
+  { label: '行銷', paths: ['/admin/promotions', '/admin/reviews'] },
   { label: '會員管理', paths: ['/admin/members', '/admin/member-tiers', '/admin/members/segments'] },
   { label: '財務', paths: ['/admin/finance', '/admin/finance/invoices'] },
   { label: '出貨作業', paths: ['/admin/fulfillment'] },

@@ -5,6 +5,10 @@ import { computed, nextTick, ref, watch } from 'vue'
 import ProductGallery from './ProductGallery.vue'
 import {publicGallery,type GalleryImage} from '@/api/gallery'
 import ProductCard from './ProductCard.vue'
+import ProductReviews from './ProductReviews.vue'
+import { recommendations, recordBrowsing, type Card } from '@/api/reviews'
+import { recommendationLabel } from '@/utils/reviews'
+import { useCustomerStore } from '@/stores/customer'
 import { useRoute, useRouter } from 'vue-router'
 import { publicProduct, money, scaleLabel, MATERIAL_LABELS, TYPE_LABELS, EDITION_LABELS, AVAILABILITY_LABELS, type PublicProduct } from '@/api/catalog'
 import { getCart,setCartItem,setCartPreorder } from '@/api/shopping'
@@ -32,11 +36,14 @@ const specRows = computed(() => {
   return rows.filter(([, v]) => v).map(([k, v]) => ({ k, v: v as string }))
 })
 const route = useRoute(), product = ref<PublicProduct>(), selected = ref(''), error = ref(''), loading = ref(false)
-const catalog = useCatalog(), router = useRouter()
+const catalog = useCatalog(), router = useRouter(), customerStore = useCustomerStore(), recs = ref<Card[]>([])
 let request = 0
 async function load() {
-  const generation = ++request; loading.value = true; error.value = ''; product.value = undefined; galleryImages.value=[];galleryError.value=''
-  try { const id=String(route.params.id);const [result,images]=await Promise.all([publicProduct(id),publicGallery(id).then(items=>({items,error:''})).catch(e=>({items:[] as GalleryImage[],error:(e as Error).message}))]); if (generation === request) { galleryImages.value=images.items;galleryError.value=images.error;product.value = result; selected.value = result.skus.find(s => s.available)?.id || '' } }
+  const generation = ++request; loading.value = true; error.value = ''; product.value = undefined; galleryImages.value=[];galleryError.value='';recs.value=[]
+  try { const id=String(route.params.id);const [result,images]=await Promise.all([publicProduct(id),publicGallery(id).then(items=>({items,error:''})).catch(e=>({items:[] as GalleryImage[],error:(e as Error).message}))]); if (generation === request) { galleryImages.value=images.items;galleryError.value=images.error;product.value = result; selected.value = result.skus.find(s => s.available)?.id || ''
+    // Views are recorded by an explicit POST (detail GET stays read-only); best-effort, skipped when signed out or personalization is off.
+    if (customerStore.profile) recordBrowsing(id).catch(() => {})
+    recommendations(id).then(items => { if (generation === request) recs.value = items }).catch(() => { if (generation === request) recs.value = [] }) } }
   catch (e: any) { if (generation === request) error.value = e.message }
   finally { if (generation === request) loading.value = false }
   catalog.load()
@@ -111,6 +118,7 @@ const related = computed(() => {
   const same = catalog.products.value.filter(x => x.id !== p.id && ((p.work && x.work === p.work) || x.brand === p.brand))
   return same.slice(0, 5)
 })
+const recommended = computed(() => recs.value.map(card => ({ card, product: catalog.products.value.find(p => p.id === card.productId) })))
 const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quantity.value = Math.min(99, Math.max(1, n)) }
 </script>
 
@@ -225,7 +233,18 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
       </div>
     </section>
 
-    <section v-if="related.length" class="related" aria-labelledby="related-title">
+    <ProductReviews :product-id="product.id" :summary="product.ratingSummary" :ai-concept="isAiConcept" />
+    <section v-if="recommended.length" class="related" aria-labelledby="recommend-title">
+      <div class="shop-section-head"><h2 id="recommend-title">推薦商品</h2></div>
+      <div class="shop-grid">
+        <div v-for="r in recommended" :key="r.card.productId" class="rec">
+          <span class="rec-reason">{{ recommendationLabel(r.card.reason) }}</span>
+          <ProductCard v-if="r.product" :product="r.product" compact />
+          <router-link v-else :to="'/shop/products/' + r.card.productId" class="rec-link">{{ r.card.title }}</router-link>
+        </div>
+      </div>
+    </section>
+    <section v-else-if="related.length" class="related" aria-labelledby="related-title">
       <div class="shop-section-head"><h2 id="related-title">{{ product.work ? '同作品・同品牌商品' : '同品牌商品' }}</h2></div>
       <div class="shop-grid"><ProductCard v-for="p in related" :key="p.id" :product="p" compact /></div>
     </section>
@@ -300,6 +319,9 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
 .desc th { text-align: left; font-weight: 500; color: #4b5060; padding: 10px 16px 10px 0; width: 64px; }
 .desc tr { border-bottom: 1px solid #eceef4; }
 .related { margin-top: 24px; }
+.rec { display: grid; gap: 6px; align-content: start; }
+.rec-reason { justify-self: start; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e8eefc; color: #1e3a8a; }
+.rec-link { padding: 12px; border: 1px solid #e5e7eb; border-radius: 8px; }
 @media (max-width: 768px) {
   .gallery { position: static; padding: 10px; }
   .info { padding: 18px; }

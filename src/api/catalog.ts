@@ -21,7 +21,9 @@ export const AVAILABILITY_LABELS: Record<Availability, string> = { IN_STOCK: '�
 export interface ProductWrite { title: string; brand: string; category: string; description: string; expectedVersion: number; skus: Sku[]; brandId?:string; categoryId?:string; workId?:string|null; specs?: ProductSpecs }
 export interface AdminProduct extends Omit<ProductWrite, 'expectedVersion'> { id: string; status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; version: number; image:ProductImage|null; brandId:string; categoryId:string; workId:string|null; work:string|null; specs: ProductSpecs; contentOrigin: 'REAL' | 'AI_CONCEPT' }
 export interface PublicProduct { id: string; title: string; brand: string; category: string; description: string; work:string|null; image:ProductImage|null; skus: { id: string; label: string; priceTwd: number; available: boolean }[]
-  specs?: ProductSpecs; contentOrigin?: 'REAL' | 'AI_CONCEPT'; availability?: Availability; minPriceTwd?: number | null; preorder?: PreorderSummary | null; updatedAt?: string | null }
+  specs?: ProductSpecs; contentOrigin?: 'REAL' | 'AI_CONCEPT'; availability?: Availability; minPriceTwd?: number | null; preorder?: PreorderSummary | null; updatedAt?: string | null
+  /** Only on product detail (Commerce V3 P5); null average means no approved reviews. */
+  ratingSummary?: { average: number | null; stars: Record<string, number>; total: number } | null }
 /** 後端搜尋條件（GET /catalog/products）。 */
 export interface ProductSearch { q?: string; brandId?: string[]; workId?: string[]; categoryId?: string[]; manufacturer?: string[]; availability?: Availability[]; priceMin?: number; priceMax?: number
   scale?: string[]; material?: string[]; productType?: string[]; edition?: string[]; limited?: boolean; sort?: string; page?: number; pageSize?: number }
