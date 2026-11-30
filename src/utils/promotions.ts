@@ -6,10 +6,12 @@ export const couponStatuses = { AVAILABLE: '可使用', RESERVED: '訂單保留�
 export const splitIds = (text: string) => [...new Set(text.split(/[\s,，]+/).map(s => s.trim()).filter(Boolean))]
 export const validId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
 export const validCode = (code: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$/.test(code)
-export function checkoutQuery(method: string, strategy: string, codes: string[] = [], coupons: string[] = []) {
+export function checkoutQuery(method: string, strategy: string, codes: string[] = [], coupons: string[] = [], pointsToUse?: number, creditToUse?: number) {
   const query = new URLSearchParams({ shippingMethod: method, deliveryStrategy: strategy })
   codes.forEach(code => query.append('couponCodes', code))
   coupons.forEach(id => query.append('couponIds', id))
+  if (pointsToUse !== undefined) query.set('pointsToUse', String(pointsToUse))
+  if (creditToUse !== undefined) query.set('creditToUse', String(creditToUse))
   return query.toString()
 }
 /** 僅格式化後端金額，不在客戶端重新計算結帳折扣或總額。 */
@@ -39,6 +41,7 @@ export function cleanPromotionWrite(input: PromotionWrite): PromotionWrite {
   if (p.kind !== 'SALE_PRICE') delete p.salePrices
   if (p.triggerMode !== 'CLAIM') { delete p.issueLimit; delete p.couponValidDays }
   if (p.triggerMode !== 'CODE' || p.expectedVersion !== undefined) delete p.codes
+  if (p.audience !== 'TIER') delete p.tierIds
   return p
 }
 export function validatePromotion(p: PromotionWrite): string[] {
@@ -48,7 +51,7 @@ export function validatePromotion(p: PromotionWrite): string[] {
   if ((p.description?.length || 0) > 500) errors.push('說明最多 500 字')
   const start = new Date(p.startsAt), end = new Date(p.endsAt), limit = new Date(p.startsAt); limit.setUTCFullYear(limit.getUTCFullYear() + 2)
   if (!Number.isFinite(+start) || !Number.isFinite(+end) || end <= start || end > limit) errors.push('活動結束須晚於開始，期間最長兩年')
-  if (p.audience === 'BIRTHDAY' || p.audience === 'TIER') errors.push('生日與會員等級對象尚未開放')
+  if (p.audience === 'TIER' && (!p.tierIds?.length || p.tierIds.length > 20 || p.tierIds.some(id => !validId(id)))) errors.push('請選擇 1–20 個適用會員等級')
   if (['AMOUNT_OFF', 'BUNDLE'].includes(p.kind) && !int(p.amountTwd, 1, 99999999)) errors.push('請輸入有效折抵金額')
   if (p.kind === 'PERCENT_OFF' && !int(p.percent, 1, 99)) errors.push('折抵百分比為 1–99%')
   if (['TIERED', 'MULTI_BUY'].includes(p.kind)) {

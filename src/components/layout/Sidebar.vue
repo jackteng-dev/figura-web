@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Permission } from '@/types/user'
+import { loyaltyAdminPath } from '@/utils/loyalty'
 
 defineProps<{ open: boolean; collapsed: boolean }>()
 const emit = defineEmits<{ close: []; collapse: [] }>()
@@ -14,13 +15,14 @@ const GROUPS: { label: string; paths: string[] }[] = [
   { label: '營運', paths: ['/admin/orders', '/admin/shipments', '/admin/warehouse', '/admin/shipping-adjustments', '/admin/notifications', '/admin/support-tickets'] },
   { label: '商品', paths: ['/admin/products', '/admin/masters', '/admin/low-stock'] },
   { label: '行銷', paths: ['/admin/promotions'] },
+  { label: '會員管理', paths: ['/admin/members', '/admin/member-tiers', '/admin/members/segments'] },
   { label: '預購', paths: ['/admin/preorders', '/admin/preorder-orders', '/admin/preorder-arrivals'] },
   { label: '報表', paths: ['/admin/reports', '/admin/ops'] },
   { label: '設定', paths: ['/admin/shipping-methods', '/admin/site-pages'] },
   { label: '系統', paths: ['/admin/account', '/admin/roles', '/admin/permissions', '/admin/access/audit'] }
 ]
 const groups = computed(() => {
-  const pages = store.permissions.filter((p: Permission) => p.adminRouter)
+  const pages = store.permissions.map(p => ({ ...p, adminRouter: loyaltyAdminPath(p.code || p.name, p.adminRouter) })).filter((p: Permission) => p.adminRouter)
   const used = new Set<string>()
   const result = GROUPS.map(g => {
     const items = g.paths.map(path => pages.find(p => p.adminRouter === path)).filter((p): p is Permission => !!p)
