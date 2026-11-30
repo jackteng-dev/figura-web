@@ -10,7 +10,7 @@ export interface SalePrice { skuId: string; priceTwd: number }
 export interface Targets { productIds?: string[]; skuIds?: string[]; brandIds?: string[]; workIds?: string[]; categoryIds?: string[]; excludeProductIds?: string[]; excludeSkuIds?: string[] }
 export interface PromotionWrite {
   requestId: string; expectedVersion?: number; name: string; description?: string | null; kind: PromotionKind; triggerMode: TriggerMode
-  audience?: 'ALL' | 'NEW_MEMBER' | 'BIRTHDAY' | 'TIER'; scope?: 'ALL' | 'STOCK' | 'PREORDER'
+  audience?: 'ALL' | 'NEW_MEMBER' | 'BIRTHDAY' | 'TIER'; scope?: 'ALL' | 'STOCK' | 'PREORDER'; tierIds?: string[]
   amountTwd?: number | null; percent?: number | null; tiers?: Tier[]; buy?: number | null; get?: number | null; bundleProductIds?: string[]; salePrices?: SalePrice[]; targets?: Targets
   minSubtotalTwd?: number; maxDiscountTwd?: number | null; stackable?: boolean; priority?: number; startsAt: string; endsAt: string
   couponValidDays?: number | null; totalLimit?: number | null; perCustomerLimit?: number | null; issueLimit?: number | null; budgetTwd?: number | null; codes?: string[]

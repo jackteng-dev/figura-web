@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import type { PromotionWrite, Targets, PromotionKind } from '@/api/promotions'
 import { promotionKinds, splitIds, cleanPromotionWrite, validatePromotion } from '@/utils/promotions'
 import { searchProducts, money, type PublicProduct } from '@/api/catalog'
+import { memberTiers, type TierView } from '@/api/loyalty'
+import { loyaltyFailure } from '@/utils/loyalty'
 const props = defineProps<{ initial?: PromotionWrite; disabled: boolean; lockKind: boolean }>()
 const emit = defineEmits<{ save: [body: PromotionWrite]; cancel: [] }>()
+const memberLevels = ref<TierView[]>([]), tierError = ref(''), tiersBusy = ref(false)
+async function loadTiers() { tiersBusy.value = true; tierError.value = ''; try { memberLevels.value = await memberTiers() } catch (e) { tierError.value = loyaltyFailure(e) } finally { tiersBusy.value = false } }
+onMounted(loadTiers)
 const localTime = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }
 const now = new Date(), next = new Date(now.getTime() + 30 * 86400000)
 const form = ref<PromotionWrite>(props.initial ? JSON.parse(JSON.stringify(props.initial)) : { requestId: '', name: '', description: '', kind: 'AMOUNT_OFF', triggerMode: 'AUTO', audience: 'ALL', scope: 'ALL', startsAt: now.toISOString(), endsAt: next.toISOString(), minSubtotalTwd: 0, priority: 0, stackable: false, tiers: [], salePrices: [] })
+form.value.tierIds ||= []
 const starts = ref(localTime(form.value.startsAt)), ends = ref(localTime(form.value.endsAt)), codes = ref(''), bundleIds = ref((form.value.bundleProductIds || []).join('\n'))
 const targetFields: { key: keyof Targets; label: string; max: number }[] = [{ key: 'productIds', label: '商品 ID', max: 200 }, { key: 'skuIds', label: 'SKU ID', max: 200 }, { key: 'brandIds', label: '品牌 ID', max: 50 }, { key: 'workIds', label: '作品 ID', max: 50 }, { key: 'categoryIds', label: '分類 ID', max: 50 }, { key: 'excludeProductIds', label: '排除商品 ID', max: 200 }, { key: 'excludeSkuIds', label: '排除 SKU ID', max: 200 }]
 const targets = ref(Object.fromEntries(targetFields.map(f => [f.key, (form.value.targets?.[f.key] || []).join('\n')])) as Record<keyof Targets, string>)
@@ -35,7 +41,8 @@ function changeKind() { if (form.value.kind === 'SALE_PRICE') form.value.trigger
   <div class="fields"><label>活動名稱<input v-model="form.name" maxlength="80" required></label><label>活動說明<textarea v-model="form.description" maxlength="500" rows="3" /></label>
    <label>優惠類型<select v-model="form.kind" :disabled="lockKind" @change="changeKind"><option v-for="(label, kind) in promotionKinds" :key="kind" :value="kind as PromotionKind">{{ label }}</option></select></label>
    <label>取得方式<select v-model="form.triggerMode" :disabled="lockKind || form.kind === 'SALE_PRICE'"><option value="AUTO">自動套用</option><option value="CODE">輸入優惠碼</option><option value="CLAIM">會員領券／發放</option></select></label>
-   <label>適用會員<select v-model="form.audience"><option value="ALL">所有會員</option><option value="NEW_MEMBER">從未有已付款訂單的會員</option><option value="BIRTHDAY" disabled>生日會員（尚未開放）</option><option value="TIER" disabled>會員等級（尚未開放）</option></select></label>
+   <label>適用會員<select v-model="form.audience"><option value="ALL">所有會員</option><option value="NEW_MEMBER">從未有已付款訂單的會員</option><option value="BIRTHDAY">當月壽星</option><option value="TIER">指定會員等級</option></select></label>
+   <div v-if="form.audience === 'TIER'"><label>適用會員等級（可複選，最多 20 個）<select v-model="form.tierIds" multiple :disabled="tiersBusy || !!tierError" required size="5"><option v-for="t in memberLevels" :key="t.id" :value="t.id">{{ t.name }}{{ t.enabled ? '' : '（已停用）' }}</option></select></label><p v-if="initial">API 詳情未提供原等級清單，儲存前請明確重選全部適用等級。</p><p v-if="tierError" role="alert">{{ tierError }} <button type="button" :disabled="tiersBusy" @click="loadTiers">重新讀取等級</button></p></div>
    <label>商品範圍<select v-model="form.scope"><option value="ALL">現貨與預購</option><option value="STOCK">現貨</option><option value="PREORDER">預購</option></select></label>
    <label>開始時間（本機時區）<input v-model="starts" type="datetime-local" required></label><label>結束時間（本機時區，最長兩年）<input v-model="ends" type="datetime-local" required></label>
    <label v-if="['AMOUNT_OFF', 'BUNDLE'].includes(form.kind)">折抵金額（元）<input v-model.number="form.amountTwd" type="number" min="1" max="99999999" step="1" required></label>

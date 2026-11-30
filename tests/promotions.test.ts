@@ -21,7 +21,7 @@ test('優惠明細只格式化伺服器分攤，不推導報價總額', () => {
 test('八種優惠的必要欄位與級距驗證', () => {
  const variants: PromotionWrite[] = [base(), { ...base(), kind: 'PERCENT_OFF', percent: 10 }, { ...base(), kind: 'TIERED', tiers: [{ threshold: 1000, value: 100 }, { threshold: 2000, value: 200 }] }, { ...base(), kind: 'FREE_SHIPPING' }, { ...base(), kind: 'MULTI_BUY', tiers: [{ threshold: 2, value: 10 }, { threshold: 3, value: 20 }] }, { ...base(), kind: 'BUY_X_GET_Y', buy: 2, get: 1 }, { ...base(), kind: 'BUNDLE', bundleProductIds: [id, other] }, { ...base(), kind: 'SALE_PRICE', salePrices: [{ skuId: id, priceTwd: 90 }] }]
  for (const p of variants) assert.deepEqual(validatePromotion(p), [], p.kind)
- for (const p of [{ ...base(), kind: 'PERCENT_OFF', percent: 100 }, { ...base(), kind: 'TIERED', tiers: [{ threshold: 100, value: 100 }] }, { ...base(), kind: 'MULTI_BUY', tiers: [{ threshold: 1, value: 10 }] }, { ...base(), kind: 'BUY_X_GET_Y', buy: 21, get: 0 }, { ...base(), kind: 'BUNDLE', bundleProductIds: [id, id] }, { ...base(), kind: 'SALE_PRICE', triggerMode: 'CODE' }, { ...base(), triggerMode: 'CODE', codes: [] }, { ...base(), audience: 'BIRTHDAY' }, { ...base(), targets: { productIds: ['invalid'] } }, { ...base(), endsAt: '2030-01-01T00:00:00Z' }] as PromotionWrite[]) assert.ok(validatePromotion(p).length, JSON.stringify(p))
+ for (const p of [{ ...base(), kind: 'PERCENT_OFF', percent: 100 }, { ...base(), kind: 'TIERED', tiers: [{ threshold: 100, value: 100 }] }, { ...base(), kind: 'MULTI_BUY', tiers: [{ threshold: 1, value: 10 }] }, { ...base(), kind: 'BUY_X_GET_Y', buy: 21, get: 0 }, { ...base(), kind: 'BUNDLE', bundleProductIds: [id, id] }, { ...base(), kind: 'SALE_PRICE', triggerMode: 'CODE' }, { ...base(), triggerMode: 'CODE', codes: [] }, { ...base(), audience: 'TIER', tierIds: [] }, { ...base(), targets: { productIds: ['invalid'] } }, { ...base(), endsAt: '2030-01-01T00:00:00Z' }] as PromotionWrite[]) assert.ok(validatePromotion(p).length, JSON.stringify(p))
 })
 test('切換種類不送隱藏欄位；修改不重送建立用優惠碼', () => {
  const original = { ...base(), kind: 'FREE_SHIPPING', triggerMode: 'AUTO', percent: 10, tiers: [{ threshold: 2, value: 10 }], buy: 2, get: 1, bundleProductIds: [id, other], salePrices: [{ skuId: id, priceTwd: 1 }], issueLimit: 100, couponValidDays: 30, codes: ['ABC'] } as PromotionWrite
@@ -53,7 +53,7 @@ test('編輯 DTO 保留限制與版本，不外洩 stats、audits、summary 等�
 })
 test('串接來源保留同一結帳優惠內容、未知結果快照與權限路由', () => {
  const checkout = readFileSync('src/views/shop/CustomerCheckout.vue', 'utf8')
- assert.match(checkout, /getQuote\(shipMethod.value, shipStrategy.value, couponCodes.value, couponIds.value\)/)
+ assert.match(checkout, /getQuote\(shipMethod.value, shipStrategy.value, couponCodes.value, couponIds.value, pointsToUse.value, creditToUse.value\)/)
  assert.match(checkout, /couponCodes: \[\.\.\.couponCodes.value\], couponIds: \[\.\.\.couponIds.value\]/)
  assert.match(checkout, /placeCheckout\(p.body\)/)
  assert.match(checkout, /quote.discountTwd/); assert.match(checkout, /quote.promotions.rejected/)

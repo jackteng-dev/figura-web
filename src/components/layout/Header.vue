@@ -17,6 +17,7 @@ const GROUP_OF: Record<string, string> = {
   '/admin/orders': '營運', '/admin/shipments': '營運', '/admin/warehouse': '營運', '/admin/shipping-adjustments': '營運', '/admin/notifications': '營運', '/admin/support-tickets': '營運',
   '/admin/products': '商品', '/admin/masters': '商品', '/admin/low-stock': '商品',
   '/admin/promotions': '行銷',
+  '/admin/members': '會員管理', '/admin/member-tiers': '會員管理', '/admin/members/segments': '會員管理',
   '/admin/preorders': '預購', '/admin/preorder-orders': '預購', '/admin/preorder-arrivals': '預購',
   '/admin/reports': '報表', '/admin/ops': '報表', '/admin/shipping-methods': '設定', '/admin/site-pages': '設定',
   '/admin/account': '系統', '/admin/roles': '系統', '/admin/permissions': '系統', '/admin/access/audit': '系統', '/admin/security': '我的帳號'
@@ -26,7 +27,7 @@ const crumb = computed(() => {
   if (route.path === '/home') return ['工作首頁']
   if (route.path === '/admin/user/info') return ['我的帳號', '基本資料']
   const title = String(route.meta.title || '')
-  const group = route.path.startsWith('/admin/promotions/') ? '行銷' : GROUP_OF[route.path]
+  const group = route.path.startsWith('/admin/promotions/') ? '行銷' : route.path.startsWith('/admin/members/') ? '會員管理' : GROUP_OF[route.path]
   return [group, title].filter(Boolean)
 })
 const displayName = computed(() => {
