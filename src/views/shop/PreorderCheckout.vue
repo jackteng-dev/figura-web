@@ -32,7 +32,7 @@ onBeforeRouteLeave(() => !pending.value || window.confirm('下單結果尚未確
 onMounted(load)
 </script>
 <template>
-  <section class="preorder-checkout"><h1>預購下單</h1>
+  <section class="preorder-checkout"><h1>預購下單</h1><p>優惠券與優惠碼僅適用購物車結帳；直接預購以原價、免運下單。</p>
     <p>每筆訂單對應一個批次。配額保留至下單後 30 分鐘或批次截止時間，取較早者；預購付款僅提供模擬，逾時會自動釋放。</p>
     <p v-if="error" role="alert" class="shop-error">{{ error }}</p><p v-if="busy" role="status">處理中…</p>
     <article v-if="placed" class="summary"><h2>預購訂單已建立</h2><p>{{ preorderStatus[placed.status] }} · 訂單 {{ placed.id }}</p><p>{{ placed.productTitle }} · {{ placed.skuLabel }} × {{ placed.quantity }}</p><p>總額 {{ money(placed.totalTwd) }}</p><p>保留期限（台北）：{{ taipeiTime(placed.expiresAt) }}</p><router-link class="shop-button" to="/shop/preorder-orders">查看我的預購</router-link></article>

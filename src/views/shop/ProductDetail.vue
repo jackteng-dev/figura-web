@@ -175,6 +175,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
               <button class="shop-button ghost" :disabled="adding||uncertain||!selected">加入購物車</button>
               <button type="button" class="shop-button primary" data-testid="buy-now" :disabled="adding||uncertain||!selected" @click="buyNow">直接購買</button>
             </div>
+            <p class="purchase-note">優惠券與優惠碼僅適用購物車結帳；直接購買以原價、免運下單。</p>
           </form>
           <p v-if="message" class="shop-success" role="status">{{ message }} <router-link to="/shop/cart">查看購物車 →</router-link></p>
           <p v-if="addError" class="shop-error" role="alert">{{ addError }} <router-link to="/shop/cart">核對購物車 →</router-link></p>

@@ -1,5 +1,16 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-11-30：Commerce V3 Phase 1 促銷／優惠券 UI（`feat/v3-promotions`，未提交）
+
+- 依作者要求只留工作目錄修改，**未 commit／push／開 PR／部署**。Git fetch 因 `.git/FETCH_HEAD` 寫入限制失敗，GitHub 連接器讀取遠端 HANDOFF／main commit，核對遠端與本機起點皆為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`，起始無未提交修改。
+- `src/api/promotions.ts` 覆蓋契約 §1.5／§1.6；`orders.ts` 報價 repeated query 與下單帶碼／券，現貨／預購 View 新增 discountTwd；型別與配對 DTO 對齊。
+- 顧客結帳可加／移除最多 3 個優惠碼、最多 3 張可用券，選擇後重報價；顯示套用金額／拒絕原因／總折抵與分組折抵，總額只讀伺服器。未知下單沿用既有持久原操作含碼／券，409 重讀，報價失敗不能下單。
+- 新增 `/shop/coupons` 領券與三分類、公開 `/shop/promotions`；會員中心／導覽連結。新增 `OrderDiscounts.vue` 於現貨與預購詳情顯示安全分攤／回沖。直接購買與直接預購提示僅購物車可用優惠。
+- 新增 `PromotionForm.vue`／`PromotionsAdmin.vue`：八種優惠全欄位、條件驗證、對象 ID／公開商品搜尋、狀態篩選、用量／預算、詳情／統計／稽核、狀態動作、加碼、指定會員發券、試算與訂單折扣查詢。依 `promotions.*`（286–294）與既有動態路由／選單掛載；寫入 UUID／body／版本快照保留，未知重試、409 重讀、ACK 後讀取失敗不再寫入。已啟用過的活動鎖類型／取得方式；過時詳情回應不覆蓋新路由資料。
+- `src/utils/promotions.ts`：純驗證、query、編輯 DTO 與顯示 helpers。`tests/promotions.test.ts` 新增 8 項測試；完整 `npm.cmd test` 14 項通過、`npm.cmd run build`（含 vue-tsc）通過。PowerShell `npm.ps1` 被政策禁用，改用 npm.cmd 執行相同 scripts。
+- **未完成驗證**：本機 headless Chrome 因 GPU 子程序存取被拒而退出，合約 fixture 瀏覽器檢查未完成，沒有真 API／DB 整合或桌面／手機畫面 pass 證據。續驗清單見 [V3 PROGRESS](commerce-v3/PROGRESS.md)；不視為正式部署／真金流完成。既有 build 警告：simplebar 非 module、userInfo 混合匯入、主 chunk 大小。
+- 未動後端、`src/assets/`、`package-lock.json`，無新依賴。下一步由 reviewer 檢查與提交，再於隔離 V35 環境實際驗收並走 PR／CI。
+
 
 ## 2026-11-30：顧客頁文字對齊 Commerce V2（分支 `fix/commerce-v2-copy`，未合併）
 

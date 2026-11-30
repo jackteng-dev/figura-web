@@ -30,6 +30,8 @@ const router = createRouter({ history: createWebHistory(), routes: [
     { path: 'reset-password', component: () => import('@/views/shop/CustomerResetPassword.vue'), meta: { public: true } },
     { path: 'verify-email', component: () => import('@/views/shop/CustomerVerifyEmail.vue'), meta: { public: true } },
     { path: 'account', component: () => import('@/views/shop/CustomerAccount.vue') },
+    { path: 'coupons', component: () => import('@/views/shop/CustomerCoupons.vue') },
+    { path: 'promotions', component: () => import('@/views/shop/ShopPromotions.vue'), meta: { public: true } },
     { path: 'my-orders', component: () => import('@/views/shop/OrderCenter.vue') },
     { path: 'orders', component: () => import('@/views/shop/CustomerOrders.vue') },
     { path: 'checkout', component: () => import('@/views/shop/CustomerCheckout.vue') },
@@ -57,7 +59,7 @@ const router = createRouter({ history: createWebHistory(), routes: [
   ] },
   { path: '/:pathMatch(.*)*', component: NotFound }
 ] })
-const components = new Map<string, any>([['preorders.arrivals.read', () => import('@/views/preorders/PreorderArrivalsAdmin.vue')], ['preorder-orders.read', () => import('@/views/preorders/PreorderOrdersAdmin.vue')], ['preorders.read', () => import('@/views/preorders/PreorderAdmin.vue')], ['notifications.read', () => import('@/views/notifications/NotificationAdmin.vue')], ['masters.read', () => import('@/views/catalog/MastersAdmin.vue')], ['access.staff.read', UserAccountVue], ['access.roles.read', RoleListVue], ['access.permissions.read', PermissionListVue], ['access.audit.read', () => import('@/views/role/AccessAudit.vue')], ['catalog.read.list', () => import('@/views/catalog/ProductAdmin.vue')], ['orders.read.list', () => import('@/views/orders/StaffOrders.vue')], ['shipments.read', () => import('@/views/orders/ShipmentsAdmin.vue')], ['shipping.methods.read', () => import('@/views/orders/ShippingMethodsAdmin.vue')], ['warehouse.read', () => import('@/views/orders/WarehouseAdmin.vue')], ['shipping.adjustments.read', () => import('@/views/orders/AdjustmentsAdmin.vue')], ['pages.read', () => import('@/views/support/SitePagesAdmin.vue')], ['support.read', () => import('@/views/support/SupportAdmin.vue')], ['reports.sales', () => import('@/views/ops/ReportsAdmin.vue')], ['reports.low-stock', () => import('@/views/ops/ReportsAdmin.vue')], ['ops.status', () => import('@/views/ops/OpsStatus.vue')]])
+const components = new Map<string, any>([['promotions.list', () => import('@/views/ops/PromotionsAdmin.vue')], ['preorders.arrivals.read', () => import('@/views/preorders/PreorderArrivalsAdmin.vue')], ['preorder-orders.read', () => import('@/views/preorders/PreorderOrdersAdmin.vue')], ['preorders.read', () => import('@/views/preorders/PreorderAdmin.vue')], ['notifications.read', () => import('@/views/notifications/NotificationAdmin.vue')], ['masters.read', () => import('@/views/catalog/MastersAdmin.vue')], ['access.staff.read', UserAccountVue], ['access.roles.read', RoleListVue], ['access.permissions.read', PermissionListVue], ['access.audit.read', () => import('@/views/role/AccessAudit.vue')], ['catalog.read.list', () => import('@/views/catalog/ProductAdmin.vue')], ['orders.read.list', () => import('@/views/orders/StaffOrders.vue')], ['shipments.read', () => import('@/views/orders/ShipmentsAdmin.vue')], ['shipping.methods.read', () => import('@/views/orders/ShippingMethodsAdmin.vue')], ['warehouse.read', () => import('@/views/orders/WarehouseAdmin.vue')], ['shipping.adjustments.read', () => import('@/views/orders/AdjustmentsAdmin.vue')], ['pages.read', () => import('@/views/support/SitePagesAdmin.vue')], ['support.read', () => import('@/views/support/SupportAdmin.vue')], ['reports.sales', () => import('@/views/ops/ReportsAdmin.vue')], ['reports.low-stock', () => import('@/views/ops/ReportsAdmin.vue')], ['ops.status', () => import('@/views/ops/OpsStatus.vue')]])
 let signature = ''
 let removeRoutes: (() => void)[] = []
 export function addDynamicRoutes(permissions: Permission[]) {
@@ -71,6 +73,10 @@ export function addDynamicRoutes(permissions: Permission[]) {
       meta: { title: permission.name, permission: permission.code || permission.name }
     }))
   })
+  if (permissions.some(p => (p.code || p.name) === 'promotions.detail')) removeRoutes.push(router.addRoute('Layout', {
+    path: '/admin/promotions/:id', name: 'promotion-detail', component: () => import('@/views/ops/PromotionsAdmin.vue'),
+    meta: { title: '行銷活動詳情', permission: 'promotions.detail' }
+  }))
   signature = nextSignature; return true
 }
 router.beforeEach(async (to) => {

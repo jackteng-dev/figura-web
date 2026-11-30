@@ -6,7 +6,7 @@ import type { Shipment } from './shipping'
 export interface PreorderOrder {
   fulfillment: { allocatedQuantity: number; allocatedAt: string | null; provider: string; trackingNumber: string | null; shippedAt: string | null; deliveredAt: string | null }
   id: string; batchId: string; batchName: string; productTitle: string; skuLabel: string
-  unitPriceTwd: number; quantity: number; subtotalTwd: number; shippingTwd: number; totalTwd: number
+  unitPriceTwd: number; quantity: number; subtotalTwd: number; shippingTwd: number; discountTwd: number; totalTwd: number
   shipping: OrderView['shipping']; deadlineAt: string; arrivalFrom: string; arrivalTo: string
   status: 'PENDING' | 'PAID' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED'; version: number
   createdAt: string; expiresAt: string; closedAt: string | null; paidAt: string | null; arrivalStatus: string; fulfillmentStatus: string; paymentReviewRequired: boolean; refund: { provider: string; amountTwd: number; refundedAt: string } | null

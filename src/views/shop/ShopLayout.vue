@@ -51,7 +51,7 @@ onMounted(() => {
         <nav class="shop-member" aria-label="會員">
           <router-link v-if="memberName" to="/shop/account" class="member-link">{{ memberName }}</router-link>
           <router-link v-else to="/shop/login" class="member-link" @click="loginFromHere">登入 / 註冊</router-link>
-          <router-link to="/shop/favorites" class="member-link hide-sm">收藏</router-link>
+          <router-link to="/shop/promotions" class="member-link">優惠活動</router-link><router-link v-if="customer.profile" to="/shop/coupons" class="member-link hide-sm">優惠券</router-link><router-link to="/shop/favorites" class="member-link hide-sm">收藏</router-link>
           <router-link v-if="customer.profile" to="/shop/notifications" class="member-link">通知<span v-if="unreadCount" class="notice-count"><span class="visually-hidden">，未讀</span>{{ unreadCount > 99 ? '99+' : unreadCount }}<span class="visually-hidden"> 則</span></span></router-link>
           <router-link to="/shop/my-orders" class="member-link hide-sm">我的訂單</router-link>
           <router-link to="/shop/cart" class="cart-link">購物車<span v-if="cartCount" class="cart-count"><span class="visually-hidden">，</span>{{ cartCount > 99 ? '99+' : cartCount }}<span class="visually-hidden"> 件</span></span></router-link>
@@ -80,7 +80,7 @@ onMounted(() => {
       <div class="shop-footer-grid">
         <div><div class="foot-logo">Figura<span>.</span></div>公仔・PVC・GK 收藏專門店</div>
         <div><div class="foot-title">購物</div><router-link to="/shop/products">所有商品</router-link><br><router-link to="/shop/preorders">預購情報</router-link><br><router-link to="/shop/cart">購物車</router-link></div>
-        <div><div class="foot-title">會員</div><router-link to="/shop/my-orders">我的訂單（現貨＋預購）</router-link><br><router-link to="/shop/addresses">收件地址</router-link><br><router-link to="/shop/favorites">我的收藏</router-link><br><router-link to="/shop/notifications">通知與設定</router-link></div>
+        <div><div class="foot-title">會員</div><router-link to="/shop/my-orders">我的訂單（現貨＋預購）</router-link><br><router-link to="/shop/addresses">收件地址</router-link><br><router-link to="/shop/favorites">我的收藏</router-link><br><router-link to="/shop/notifications">通知與設定</router-link><br><router-link to="/shop/coupons">我的優惠券／領券中心</router-link></div>
         <div><div class="foot-title">指南</div><router-link to="/shop/guides/shopping">購物流程與常見問題</router-link><br><router-link to="/shop/guides/preorder">預購怎麼運作</router-link><br><router-link to="/shop/guides/materials">公仔常見材質</router-link><br><router-link to="/shop/guides/scale">比例與尺寸</router-link><br><router-link to="/shop/guides/ai-concept">AI 概念展示商品</router-link></div>
         <div><div class="foot-title">其他</div><router-link to="/shop/account">會員中心</router-link><br><router-link to="/shop/support">客服中心</router-link><br><router-link to="/shop/pages">政策與說明</router-link></div>
       </div>

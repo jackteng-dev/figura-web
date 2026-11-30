@@ -13,6 +13,7 @@ const store = useUserInfoStore()
 const GROUPS: { label: string; paths: string[] }[] = [
   { label: '營運', paths: ['/admin/orders', '/admin/shipments', '/admin/warehouse', '/admin/shipping-adjustments', '/admin/notifications', '/admin/support-tickets'] },
   { label: '商品', paths: ['/admin/products', '/admin/masters', '/admin/low-stock'] },
+  { label: '行銷', paths: ['/admin/promotions'] },
   { label: '預購', paths: ['/admin/preorders', '/admin/preorder-orders', '/admin/preorder-arrivals'] },
   { label: '報表', paths: ['/admin/reports', '/admin/ops'] },
   { label: '設定', paths: ['/admin/shipping-methods', '/admin/site-pages'] },
@@ -51,7 +52,7 @@ const active = (path: string) => route.path === path || route.path.startsWith(pa
       </div>
       <div v-for="g in groups" :key="g.label" class="fg-group">
         <span class="fg-group-label" aria-hidden="true">{{ g.label }}</span>
-        <router-link v-for="item in g.items" :key="item.id" :to="item.adminRouter" class="fg-link" :class="{ on: active(item.adminRouter) }" @click="emit('close')">{{ item.name }}</router-link>
+        <router-link v-for="item in g.items" :key="item.id" :to="item.adminRouter" class="fg-link" :class="{ on: active(item.adminRouter) }" @click="emit('close')">{{ item.adminRouter === '/admin/promotions' ? '行銷活動' : item.name }}</router-link>
       </div>
     </div>
     <a href="/shop" class="fg-shop-link" target="_blank" rel="noopener">前往商店 ↗</a>
