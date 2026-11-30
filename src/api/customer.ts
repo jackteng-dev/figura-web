@@ -24,9 +24,9 @@ async function send(path: string, method: string, body?: unknown, csrfRetry = tr
   }
   return response
 }
-export async function customerRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  let response = await send(path,method,body)
-  if (response.status === 401 && !path.startsWith('/auth/')) {
+export async function customerRequest<T>(path: string, method = 'GET', body?: unknown, options: { retry?: boolean } = {}): Promise<T> {
+  let response = await send(path,method,body,options.retry !== false)
+  if (options.retry !== false && response.status === 401 && !path.startsWith('/auth/')) {
     refreshing ??= send('/auth/refresh','POST').then(r => r.ok).finally(() => { refreshing = undefined })
     if (await refreshing) response = await send(path,method,body)
   }

@@ -6,10 +6,11 @@ import { useCatalog } from './useCatalog'
 import { getCustomer } from '@/api/customer'
 import { getCart } from '@/api/shopping'
 import { guestCount, serverCount, countOf, rememberReturn } from './guestCart'
-import { unreadCount, refreshUnread } from './useNotices'
+import { unreadCount, refreshUnread, clearUnread } from './useNotices'
 const route = useRoute(), router = useRouter(), customer = useCustomerStore(), { categories, load } = useCatalog()
 const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
 watch(() => route.query.q, q => { keyword.value = typeof q === 'string' ? q : '' })
+watch(() => route.fullPath, () => { if (customer.profile) void refreshUnread() })
 // 頁首購物車件數：登入看伺服器購物車，未登入看這台裝置的訪客購物車
 const cartCount = computed(() => customer.profile ? (serverCount.value ?? 0) : guestCount.value)
 // 從頁首點登入：登入後回到目前頁面
@@ -26,9 +27,10 @@ const isActive = (query: Record<string, string>) => route.path === '/shop/produc
 onMounted(() => {
   load()
   const loadCount = () => getCart().then(c => { serverCount.value = countOf(c) }).catch(() => {})
-  if (!customer.profile) getCustomer().then(p => { customer.profile = p }).catch(() => {})
+  // The callback owns profile restoration; a parallel pre-login read could overwrite its new session.
+  if (!customer.profile && !/^\/shop\/oidc\/[^/]+\/callback$/.test(route.path)) getCustomer().then(p => { customer.profile = p }).catch(() => {})
   // 登入（或靜默讀到登入狀態）後讀一次伺服器購物車件數；登出時歸零
-  watch(() => customer.profile?.id, id => { if (id) { loadCount(); refreshUnread() } else { serverCount.value = null; unreadCount.value = 0 } }, { immediate: true })
+  watch(() => customer.profile?.id, id => { if (id) { loadCount(); refreshUnread() } else { serverCount.value = null; clearUnread() } }, { immediate: true })
 })
 </script>
 

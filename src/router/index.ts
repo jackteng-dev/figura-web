@@ -27,6 +27,7 @@ const router = createRouter({ history: createWebHistory(), routes: [
     { path: 'products', component: () => import('@/views/shop/ProductList.vue'), meta: { public: true } },
     { path: 'products/:id', component: () => import('@/views/shop/ProductDetail.vue'), meta: { public: true } },
     { path: 'login', component: () => import('@/views/shop/CustomerLogin.vue'), meta: { public: true } },
+    { path: 'oidc/:provider/callback', component: () => import('@/views/shop/OidcCallback.vue'), meta: { public: true } },
     { path: 'register', component: () => import('@/views/shop/CustomerRegister.vue'), meta: { public: true } },
     { path: 'forgot-password', component: () => import('@/views/shop/CustomerForgotPassword.vue'), meta: { public: true } },
     { path: 'reset-password', component: () => import('@/views/shop/CustomerResetPassword.vue'), meta: { public: true } },
@@ -81,6 +82,7 @@ components.set('purchasing.suppliers.list', () => import('@/views/ops/SuppliersA
 components.set('purchasing.orders.list', () => import('@/views/ops/PurchasingAdmin.vue'))
 components.set('imports.list', () => import('@/views/ops/ImportsAdmin.vue'))
 components.set('reviews.list', () => import('@/views/ops/ReviewsAdmin.vue'))
+components.set('push.deliveries.list', () => import('@/views/ops/PushDeliveriesAdmin.vue'))
 for (const code of BUSINESS_REPORT_CODES) components.set(code, () => import('@/views/ops/BusinessReportsAdmin.vue'))
 let removeRoutes: (() => void)[] = []
 export function addDynamicRoutes(permissions: Permission[]) {

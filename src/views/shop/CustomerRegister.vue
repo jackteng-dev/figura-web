@@ -4,7 +4,8 @@ import { useRouter } from 'vue-router'
 import { registerCustomer, normalizePhone } from '@/api/customer'
 import PasswordField from '@/components/PasswordField.vue'
 import SocialLogin from './SocialLogin.vue'
-const router=useRouter(),phone=ref(''),email=ref(''),password=ref(''),pending=ref(false),error=ref('')
+import { takeRegistrationEmail } from './oidcFlow'
+const router=useRouter(),phone=ref(''),email=ref(takeRegistrationEmail()),password=ref(''),pending=ref(false),error=ref('')
 // 台灣手機：與後端／App 相同的正規化規則（允許空白、連字號、括號、+886／886）
 const phoneOk=(v:string)=>normalizePhone(v)!==null
 async function submit() {

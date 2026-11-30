@@ -1,7 +1,10 @@
 // 頁首未讀通知數：登入時讀一次，通知頁操作後更新
 import { ref } from 'vue'
-import { inbox } from '@/api/engagement'
-export const unreadCount = ref(0)
+import { notificationUnread } from '@/api/notify'
+export const unreadCount = ref<number | null>(null)
+let generation = 0
+export function clearUnread() { generation++; unreadCount.value = null }
 export async function refreshUnread() {
-  try { unreadCount.value = (await inbox(1, 1, true)).unread } catch { unreadCount.value = 0 }
+  const token = ++generation
+  try { const result = await notificationUnread(); if (token === generation) unreadCount.value = result.unread } catch { if (token === generation) unreadCount.value = null }
 }

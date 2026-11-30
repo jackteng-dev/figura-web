@@ -13,7 +13,7 @@ const store = useUserInfoStore()
 
 // 選單仍由權限決定；這裡只負責把已授權的頁面分組與排序。
 const GROUPS: { label: string; paths: string[] }[] = [
-  { label: '營運', paths: ['/admin/orders', '/admin/shipments', '/admin/warehouse', '/admin/shipping-adjustments', '/admin/notifications', '/admin/support-tickets'] },
+  { label: '營運', paths: ['/admin/orders', '/admin/shipments', '/admin/warehouse', '/admin/shipping-adjustments', '/admin/notifications', '/admin/push-deliveries', '/admin/support-tickets'] },
   { label: '商品', paths: ['/admin/products', '/admin/masters', '/admin/low-stock'] },
   { label: '行銷', paths: ['/admin/promotions', '/admin/reviews'] },
   { label: '會員管理', paths: ['/admin/members', '/admin/member-tiers', '/admin/members/segments'] },
