@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ratingText, starRows, stars, reviewImageError, reviewInputError, eventDateText, groupByMonth, shiftMonth, isAiConcept, recommendationLabel, reviewStatus } from '../src/utils/reviews.ts'
+import { ratingText, starRows, stars, reviewImageError, reviewInputError, eventDateText, lastDay, groupByMonth, shiftMonth, isAiConcept, recommendationLabel, reviewStatus } from '../src/utils/reviews.ts'
 
 test('沒有評價時顯示「尚無評價」，不顯示 0 星', () => {
  assert.equal(ratingText(null), '尚無評價')
@@ -23,8 +23,11 @@ test('評價輸入與圖片前端檢查對齊伺服器限制', () => {
 test('行事曆：只有月份的發售不捏造日期，預估標示清楚', () => {
  const base = { allDay: true, monthOnly: false, month: null, estimated: false }
  assert.equal(eventDateText({ ...base, start: null, end: null, monthOnly: true, month: '2026-12' }), '2026 年 12 月（日期未定）')
- assert.equal(eventDateText({ ...base, start: '2026-12-05', end: '2026-12-06' }), '2026/12/05 ～ 2026/12/06')
- assert.equal(eventDateText({ ...base, start: '2027-01-10', end: '2027-01-20', estimated: true }), '2027/01/10 ～ 2027/01/20（預估）')
+ // all-day end is exclusive: a single day collapses, ranges show the inclusive last day
+ assert.equal(eventDateText({ ...base, start: '2026-12-05', end: '2026-12-06' }), '2026/12/05')
+ assert.equal(eventDateText({ ...base, start: '2027-01-10', end: '2027-01-21', estimated: true }), '2027/01/10 ～ 2027/01/20（預估）')
+ assert.equal(lastDay('2027-03-01'), '2027-02-28')
+ assert.equal(lastDay('2028-01-01T00:00:00'), '2027-12-31')
  const groups = groupByMonth([{ start: '2027-01-10', month: null }, { start: null, month: '2026-12' }, { start: '2026-12-01', month: null }])
  assert.deepEqual(groups.map(g => [g.month, g.items.length]), [['2026-12', 2], ['2027-01', 1]])
  assert.equal(shiftMonth('2026-12', 1), '2027-01'); assert.equal(shiftMonth('2026-01', -1), '2025-12')

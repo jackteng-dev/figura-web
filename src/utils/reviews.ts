@@ -35,13 +35,19 @@ export function reviewInputError(input: { rating: number; title: string; body: s
   return ''
 }
 
+/** All-day `end` is exclusive (iCalendar style); the inclusive last day is one calendar day earlier. */
+export function lastDay(end: string) {
+  const [y, m, d] = end.slice(0, 10).split('-').map(Number)
+  const t = new Date(Date.UTC(y, m - 1, d - 1))
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`
+}
 /** Calendar: month-only events never get an invented day. */
 export function eventDateText(e: { start: string | null; end: string | null; allDay: boolean; monthOnly: boolean; month: string | null; estimated: boolean }) {
   const day = (v: string) => v.slice(0, 10).replace(/-/g, '/')
   let text: string
   if (e.monthOnly && e.month) text = e.month.replace('-', ' 年 ') + ' 月（日期未定）'
   else if (!e.start) text = '日期未定'
-  else if (e.allDay && e.end && e.end.slice(0, 10) !== e.start.slice(0, 10)) text = `${day(e.start)} ～ ${day(e.end)}`
+  else if (e.allDay && e.end && lastDay(e.end) > e.start.slice(0, 10)) text = `${day(e.start)} ～ ${day(lastDay(e.end))}`
   else if (e.allDay) text = day(e.start)
   else text = new Date(e.start).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
   return e.estimated ? text + '（預估）' : text

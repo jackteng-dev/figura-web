@@ -37,12 +37,15 @@ const specRows = computed(() => {
 })
 const route = useRoute(), product = ref<PublicProduct>(), selected = ref(''), error = ref(''), loading = ref(false)
 const catalog = useCatalog(), router = useRouter(), customerStore = useCustomerStore(), recs = ref<Card[]>([])
-let request = 0
+let request = 0, recordedFor = 0
+// Views are recorded by an explicit POST (detail GET stays read-only), once per visit; waits for the profile to be restored
+// on direct entry/refresh. Best-effort: the API ignores it when personalization is off.
+watch(() => [product.value?.id, !!customerStore.profile] as const, ([id, signedIn]) => {
+  if (id && signedIn && recordedFor !== request) { recordedFor = request; recordBrowsing(id).catch(() => {}) }
+})
 async function load() {
   const generation = ++request; loading.value = true; error.value = ''; product.value = undefined; galleryImages.value=[];galleryError.value='';recs.value=[]
   try { const id=String(route.params.id);const [result,images]=await Promise.all([publicProduct(id),publicGallery(id).then(items=>({items,error:''})).catch(e=>({items:[] as GalleryImage[],error:(e as Error).message}))]); if (generation === request) { galleryImages.value=images.items;galleryError.value=images.error;product.value = result; selected.value = result.skus.find(s => s.available)?.id || ''
-    // Views are recorded by an explicit POST (detail GET stays read-only); best-effort, skipped when signed out or personalization is off.
-    if (customerStore.profile) recordBrowsing(id).catch(() => {})
     recommendations(id).then(items => { if (generation === request) recs.value = items }).catch(() => { if (generation === request) recs.value = [] }) } }
   catch (e: any) { if (generation === request) error.value = e.message }
   finally { if (generation === request) loading.value = false }

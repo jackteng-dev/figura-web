@@ -54,7 +54,11 @@ async function submit() {
   try {
     await reviews.writeReview(props.productId, { requestId: requestFor(key), ...body })
     pending.value = undefined; formOpen.value = false; notice.value = '已送出，審核通過後才會公開。'; await loadOwn()
-  } catch (e) { error.value = failure(e); if (definitive(e)) pending.value = undefined } finally { busy.value = false }
+  } catch (e) {
+    error.value = failure(e)
+    // 409: someone else changed the review; reload its version but keep the typed content for an explicit resubmit.
+    if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) { await loadOwn(); error.value += '（已重新讀取最新版本，請確認後再送出）' } }
+  } finally { busy.value = false }
 }
 async function vote(r: reviews.PublicReview, helpful: boolean) {
   if (busy.value) return
@@ -67,7 +71,10 @@ async function report(r: reviews.PublicReview) {
   const trimmed = note.value.trim(); if (trimmed.length > 500) { error.value = '說明最多 500 字。'; return }
   const key = `report:${r.id}:${r.version}:${reason.value}:${trimmed}`; busy.value = true; error.value = ''
   try { await reviews.reportReview(r.id, { requestId: requestFor(key), expectedVersion: r.version, reason: reason.value, note: trimmed }); pending.value = undefined; reporting.value = ''; note.value = ''; notice.value = '已收到檢舉，我們會盡快處理。' }
-  catch (e) { error.value = failure(e); if (definitive(e)) pending.value = undefined } finally { busy.value = false }
+  catch (e) {
+    error.value = failure(e)
+    if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) { await loadList(); error.value += '（已重新讀取，請確認後再送出檢舉）' } }
+  } finally { busy.value = false }
 }
 </script>
 

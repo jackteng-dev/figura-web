@@ -26,18 +26,25 @@ async function run(key: string, action: (requestId: string) => Promise<unknown>,
   if (busy.value) return
   busy.value = true; error.value = ''; notice.value = ''
   try { await action(requestFor(key)); pending.value = undefined; notice.value = done; await load() }
-  catch (e) { error.value = failure(e); if (e instanceof CustomerApiError && e.status < 500) { pending.value = undefined; if (e.status === 409) await load() } }
+  catch (e) {
+    const message = failure(e)
+    if (e instanceof CustomerApiError && e.status < 500) { pending.value = undefined; if (e.status === 409) await load() }
+    // load() clears error; keep the action's own reason visible (plus any reload error).
+    error.value = error.value ? `${message}（${error.value}）` : message
+  }
   finally { busy.value = false }
 }
 function remove(r: reviews.OwnReview) {
   if (!window.confirm('刪除後評價內容與圖片都會清除，且不能復原，也不能再對此商品重新評價。確定刪除？')) return
   void run(`delete:${r.id}:${r.version}`, requestId => reviews.deleteReview(r.id, { requestId, expectedVersion: r.version }), '評價已刪除。')
 }
-function upload(r: reviews.OwnReview, event: Event) {
+async function upload(r: reviews.OwnReview, event: Event) {
   const input = event.target as HTMLInputElement, file = input.files?.[0]; input.value = ''
-  if (!file) return
+  if (!file || busy.value) return
   const invalid = reviewImageError(file, r.images.length); if (invalid) { error.value = invalid; return }
-  void run(`image:${r.id}:${r.version}:${file.name}:${file.size}:${file.lastModified}`, requestId => reviews.uploadReviewImage(r.id, { requestId, expectedVersion: r.version }, file), '圖片已上傳，評價會重新送審。')
+  // Identify the content by its bytes: a different image with the same name/size/mtime must get a new requestId.
+  const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())), b => b.toString(16).padStart(2, '0')).join('')
+  void run(`image:${r.id}:${r.version}:${digest}`, requestId => reviews.uploadReviewImage(r.id, { requestId, expectedVersion: r.version }, file), '圖片已上傳，評價會重新送審。')
 }
 function removeImage(r: reviews.OwnReview, position: number) {
   void run(`image-delete:${r.id}:${r.version}:${position}`, requestId => reviews.deleteReviewImage(r.id, position, { requestId, expectedVersion: r.version }), '圖片已移除。')
@@ -52,7 +59,7 @@ async function toggle(enabled: boolean) {
   if (!enabled && !window.confirm('關閉個人化會立即清除最近瀏覽紀錄，之後也不再記錄。確定關閉？')) { personal.value = true; return }
   busy.value = true; error.value = ''
   try { personal.value = (await reviews.setPersonalization(enabled)).enabled; if (!enabled) viewed.value = []; notice.value = enabled ? '已開啟個人化推薦。' : '已關閉個人化並清除紀錄。' }
-  catch (e) { error.value = failure(e); await load() } finally { busy.value = false }
+  catch (e) { const message = failure(e); await load(); error.value = error.value ? `${message}（${error.value}）` : message } finally { busy.value = false }
 }
 </script>
 
