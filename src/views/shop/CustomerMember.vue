@@ -48,6 +48,7 @@ onMounted(load)
 </script>
 <template><section class="member-center">
  <div class="head"><div><p><router-link to="/shop/account">← 我的帳號</router-link></p><h1>會員中心</h1></div><button class="shop-button" :disabled="busy" @click="load">重新載入</button></div>
+ <p><router-link to="/shop/invoice-settings">發票設定（模擬）</router-link> · <router-link to="/shop/invoices">我的發票（模擬）</router-link></p>
  <p v-if="error" class="shop-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p><p v-if="busy" role="status">處理中…</p>
  <template v-if="summary && ready"><p v-if="!summary.enabled" class="disabled-note">會員回饋功能尚未啟用，目前無法使用點數、購物金與推薦功能。</p><LoyaltySummary :summary="summary" />
   <div class="details"><section class="card"><h2>生日</h2><p>生日只能自行設定一次，如需更正請聯絡客服，由員工協助處理。生日禮依目前等級於生日當月發放。</p>

@@ -317,6 +317,7 @@ onMounted(() => { catalog.load(); void load() })
  <section class="checkout">
   <div class="head">
    <h1>結帳</h1>
+   <p><router-link to="/shop/invoice-settings">發票設定（模擬）→</router-link></p>
    <ol class="steps" aria-label="結帳步驟">
     <li v-if="kind === 'cart'"><router-link to="/shop/cart">1 購物車</router-link></li>
     <li aria-current="step">{{ kind === 'cart' ? '2' : '1' }} 確認訂單</li><li>{{ kind === 'cart' ? '3' : '2' }} 付款</li>
