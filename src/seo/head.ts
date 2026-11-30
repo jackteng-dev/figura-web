@@ -35,7 +35,8 @@ export function installSeo(router: Router) {
   router.afterEach(async to => {
     const n = ++seq
     // One-use OIDC credentials must not be forwarded to SEO or written into head metadata.
-    if (/^\/shop\/oidc\/[^/]+\/callback$/.test(to.path)) {
+    // Matched by route metadata, so trailing-slash / case variants accepted by the router are covered too.
+    if (to.matched.some(r => r.meta.oidcCallback) || /^\/shop\/oidc\//i.test(to.path)) {
       setMeta('name', 'referrer', 'no-referrer')
       privatePage('第三方帳號｜Figura'); return
     }

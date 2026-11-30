@@ -4,7 +4,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { CustomerApiError, getCustomer } from '@/api/customer'
 import { useCustomerStore } from '@/stores/customer'
 import { inbox, markRead, preferences, savePreferences, type Notice, type Preferences } from '@/api/engagement'
-import { unreadCount } from './useNotices'
+import { unreadCount, setUnread } from './useNotices'
 import { readAllNotifications } from '@/api/notify'
 import { CATEGORY_LABELS, CHANNEL_LABELS, NOTIFY_CATEGORIES, NOTIFY_CHANNELS, newestNoticeBefore, preferenceGrid, preferenceLocked, type ChannelPreference } from '@/utils/notify'
 import PushDevices from './PushDevices.vue'
@@ -15,7 +15,7 @@ const items = ref<Notice[]>([]), total = ref(0), page = ref(1), onlyUnread = ref
 async function load(p = page.value) {
   if (loading.value || reading.value) return
   loading.value = true; error.value = ''
-  try { const r = await inbox(p, PAGE, onlyUnread.value); items.value = r.items; total.value = r.total; page.value = r.page; unreadCount.value = r.unread }
+  try { const r = await inbox(p, PAGE, onlyUnread.value); items.value = r.items; total.value = r.total; page.value = r.page; setUnread(r.unread) }
   catch (e) { error.value = e instanceof Error ? e.message : '通知暫時無法載入' }
   finally { loading.value = false }
 }
@@ -27,7 +27,7 @@ function target(n: Notice) {
 }
 async function open(n: Notice) {
   if (reading.value || readPending.value) return
-  if (!n.readAt) { try { unreadCount.value = (await markRead({ ids: [n.id] })).unread; n.readAt = new Date().toISOString() } catch { /* 標記失敗不阻擋查看 */ } }
+  if (!n.readAt) { try { setUnread((await markRead({ ids: [n.id] })).unread); n.readAt = new Date().toISOString() } catch { /* 標記失敗不阻擋查看 */ } }
   const to = target(n); if (to) await router.push(to)
 }
 const readPending = shallowRef<{ requestId: string; before: string }>(), reading = ref(false), readMsg = ref('')
@@ -43,7 +43,7 @@ async function readAll() {
     if (!owner || (await getCustomer()).id !== owner) throw new CustomerApiError(401, '登入會員已變更，請重新載入後核對通知。')
     const result = await readAllNotifications(readPending.value)
     if (!Number.isFinite(result?.unread) || !Number.isFinite(result?.updated)) throw new Error('無法確認標記結果')
-    unreadCount.value = result.unread
+    setUnread(result.unread)
     readPending.value = undefined; readMsg.value = '已標記本次載入時間以前的通知。'
   } catch (e) {
     if (e instanceof CustomerApiError && [400,401,403,404,409,422].includes(e.status)) { readPending.value = undefined; readMsg.value = e.message }

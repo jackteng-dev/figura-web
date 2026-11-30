@@ -3,6 +3,8 @@
 <!-- [Head] start -->
 
 <head>
+  <!-- OIDC callback URLs carry one-use code/state: drop Referer before any asset loads (gateway also sends Referrer-Policy, see docs/SEO_DEPLOYMENT.md) -->
+  <script>if(/^\/shop\/oidc\//i.test(location.pathname)){var m=document.createElement('meta');m.name='referrer';m.content='no-referrer';document.head.appendChild(m)}</script>
   <!-- SEO：正式 gateway 開啟 nginx SSI 時，以 /__seo/head（API /seo/head）取代下方預設值；未開啟 SSI 時這些註解不作用，顯示預設值。見 docs/SEO_DEPLOYMENT.md -->
   <!--# block name="seo_head_default" -->
   <title>Figura｜公仔與收藏品</title>

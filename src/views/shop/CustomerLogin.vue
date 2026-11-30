@@ -4,11 +4,12 @@ import { useRouter, useRoute } from 'vue-router'
 import { loginCustomer, CustomerApiError } from '@/api/customer'
 import PasswordField from '@/components/PasswordField.vue'
 import { useCustomerStore } from '@/stores/customer'
-import { guestLines, mergeGuestCart, takeReturn, reloadGuest } from './guestCart'
+import { takeReturn } from './guestCart'
+import { reconcileGuestData } from './postLogin'
+import { takeLoginIdentifier } from './oidcFlow'
 import SocialLogin from './SocialLogin.vue'
-import { mergeGuestFavorites } from './useFavorites'
 const router=useRouter(),route=useRoute(),store=useCustomerStore()
-const identifier=ref(typeof route.query.login==='string'?route.query.login:''),password=ref(''),remember=ref(false),pending=ref(false),error=ref('')
+const identifier=ref(takeLoginIdentifier()||(typeof route.query.login==='string'?route.query.login:'')),password=ref(''),remember=ref(false),pending=ref(false),error=ref('')
 async function submit() {
   if(pending.value)return
   pending.value=true;error.value=''
@@ -17,10 +18,7 @@ async function submit() {
     store.profile=await loginCustomer({username:identifier.value.trim(),password:password.value,deviceId,rememberMe:remember.value})
     password.value=''
     // 有訪客購物車就合併進本人購物車；結果在購物車頁顯示，不阻擋登入
-    reloadGuest()
-    const hadGuest=guestLines.value.length>0
-    if(hadGuest&&store.profile)await mergeGuestCart(store.profile.id).catch(()=>null)
-    await mergeGuestFavorites()
+    const hadGuest=await reconcileGuestData(store.profile?.id)
     await router.replace(takeReturn()||(hadGuest?'/shop/cart':'/shop/account'))
   } catch(e) {
     // 401：一律只說帳號或密碼不正確，不透露帳號是否存在、是否為其他身分（如員工）的帳號

@@ -75,3 +75,11 @@ location / { try_files $uri $uri/ /index.html; }
 - 移除 `user-scalable=0`，允許縮放（無障礙）。`lang` 改為 `zh-Hant-TW`。
 - 商品圖已有 320／640／1024 衍生尺寸；OG 圖使用 1024 寬。
 - 待辦：`index.html` 仍同步載入 Google Fonts 與後台用的 `simplebar`；商店頁可改為延後載入。這些檔案在 `src/assets` 下（不可修改），需作者決定搬遷方式。
+
+## 第三方登入回呼（Commerce V3 P6）
+
+`/shop/oidc/{provider}/callback?code=…&state=…` 的網址帶有一次性登入憑證。正式 gateway 需要：
+
+- 對 `/shop/oidc/` 開頭的路徑回應 `Referrer-Policy: no-referrer`（`index.html` 也會在最前面以 script 補 meta，但 HTTP header 才能涵蓋首批資源請求）。
+- 對這些路徑**跳過** `<!--# include virtual="/__seo/head" -->` 的 SSI（不要把 `$request_uri` 轉送給 SEO API），並避免在 access log 記錄完整 query（或對該路徑遮罩 query）。
+- 各 provider 申請時，網站 redirect URI 設為 `https://<站點>/shop/oidc/{provider}/callback`。

@@ -7,6 +7,7 @@ import { useCustomerStore } from '@/stores/customer'
 import { sanitizeReturnTo } from '@/utils/notify'
 import { claimCallback, offerRegistrationEmail } from './oidcFlow'
 import { rememberReturn, takeReturn } from './guestCart'
+import { reconcileGuestData } from './postLogin'
 const route = useRoute(), router = useRouter(), customer = useCustomerStore()
 const status = ref('PENDING'), returnTo = ref('/shop/account'), email = ref<string | null>(null)
 // Capture once, then remove all query/fragment data without causing another router navigation.
@@ -14,6 +15,8 @@ const provider = typeof route.params.provider === 'string' ? route.params.provid
 let code = typeof route.query.code === 'string' ? route.query.code : ''
 let state = typeof route.query.state === 'string' ? route.query.state : ''
 window.history.replaceState(window.history.state, '', route.path)
+// Also scrub the router's own copy (route.fullPath), which other code may read (e.g. login return paths).
+void router.replace({ path: route.path, query: {}, hash: '' })
 const failure = '第三方登入未能完成。請回登入頁重新開始；不會自動重試此回呼。'
 onMounted(async () => {
   if (!provider || !code || !state || !claimCallback(state)) { status.value = 'FAILED'; code = ''; state = ''; return }
@@ -24,6 +27,8 @@ onMounted(async () => {
       // A profile/route failure must never exchange the one-use code again.
       customer.profile = await getCustomer()
       takeReturn()
+      // Same guest cart/favorites reconciliation as password login, before leaving the callback.
+      await reconcileGuestData(customer.profile?.id)
       await router.replace(returnTo.value)
     } else if (result.status === 'UNLINKED') {
       email.value = result.email || null

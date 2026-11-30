@@ -60,7 +60,13 @@ async function execute() {
     pending.value = undefined; notice.value = '裝置已登錄。派送目前只有模擬，不會實際送出。'
     try { await read() } catch { ready.value = false; error.value = '登錄已確認，裝置讀取失敗。請重新載入核對。' }
   } catch (e) {
-    if (e instanceof CustomerApiError && [400,401,403,404,409,422].includes(e.status)) { pending.value = undefined; error.value = e.message }
+    if (e instanceof CustomerApiError && e.status === 409) {
+      // Definitive ownership conflict (subscription registered by another member on this browser): drop it so the
+      // next attempt creates a fresh subscription with a new request ID.
+      pending.value = undefined
+      try { const reg = await navigator.serviceWorker.getRegistration('/push/'); await (await reg?.pushManager.getSubscription())?.unsubscribe() } catch { /* best effort */ }
+      error.value = '此瀏覽器的推播訂閱已被其他會員登錄，已重設本機訂閱。請再按一次啟用。'
+    } else if (e instanceof CustomerApiError && [400,401,403,404,422].includes(e.status)) { pending.value = undefined; error.value = e.message }
     else error.value = '登錄結果未確認。請重試原操作；保留同一編號及訂閱資料，勿重新整理。'
   } finally { busy.value = false }
 }

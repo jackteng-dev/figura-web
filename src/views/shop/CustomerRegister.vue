@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { registerCustomer, normalizePhone } from '@/api/customer'
 import PasswordField from '@/components/PasswordField.vue'
 import SocialLogin from './SocialLogin.vue'
-import { takeRegistrationEmail } from './oidcFlow'
+import { offerLoginIdentifier, takeRegistrationEmail } from './oidcFlow'
 const router=useRouter(),phone=ref(''),email=ref(takeRegistrationEmail()),password=ref(''),pending=ref(false),error=ref('')
 // 台灣手機：與後端／App 相同的正規化規則（允許空白、連字號、括號、+886／886）
 const phoneOk=(v:string)=>normalizePhone(v)!==null
@@ -16,7 +16,8 @@ async function submit() {
  try {
   const created=await registerCustomer({phone:phone.value.trim(),email:email.value.trim(),password:password.value})
   password.value=''
-  await router.replace({path:'/shop/login',query:{registered:'1',login:created.email||email.value.trim()}})
+  offerLoginIdentifier(created.email||email.value.trim())
+  await router.replace({path:'/shop/login',query:{registered:'1'}})
  }
  catch(e){error.value=e instanceof Error?e.message:'建立帳號失敗，請稍後再試'}
  finally{pending.value=false}
