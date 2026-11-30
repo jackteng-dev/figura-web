@@ -138,14 +138,14 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <span v-if="product.specs?.limited" class="avail a-limited">限定</span>
             <span v-if="isAiConcept" class="ai-tag">AI 虛構展示商品</span>
           </p>
-          <div class="price-row"><span class="price">{{ preorderOnly ? preorderPrice : displayPrice }}</span><span class="muted">含稅・運費 NT$ 0</span></div>
+          <div class="price-row"><span class="price">{{ preorderOnly ? preorderPrice : displayPrice }}</span><span class="muted" data-testid="shipping-rule">含稅・運費依配送方式於結帳時計算</span></div>
           <div class="engage-row"><FavoriteButton :product-id="product.id" :title="product.title" /></div>
           <ProductAlertPanel :product-id="product.id" />
 
           <template v-if="preorderOnly">
             <div class="preorder-only">
               <span class="po-pill">預購中</span>
-              <p>此商品目前接受預購，最近一批 <b>{{ shortDate(batches[0].deadlineAt) }}</b> 截單、剩餘配額 <b>{{ batches[0].availableQuota }}</b> 件。預購不需加入購物車，請從下方批次直接下單。</p>
+              <p>此商品目前接受預購，最近一批 <b>{{ shortDate(batches[0].deadlineAt) }}</b> 截單、剩餘配額 <b>{{ batches[0].availableQuota }}</b> 件。可以加入購物車和現貨一起結帳，也可以從下方批次直接預購下單。</p>
               <a class="shop-button primary" :href="'#batch-' + batches[0].id">選擇預購批次 ↓</a>
             </div>
           </template>
