@@ -3,16 +3,7 @@ import { resolveLocale, navigationLang, isShopPath } from '@/utils/i18n'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Permission } from '@/types/user'
-import LayoutVue from '@/components/layout/BaseLayout.vue'
-import MainVue from '@/components/layout/Main.vue'
 import NotFound from '@/views/NotFound.vue'
-import LoginVue from '@/views/Login.vue'
-import UserResetPasswordVue from '@/views/user/UserResetPassword.vue'
-import UserInfoVue from '@/views/user/UserInfo.vue'
-import UserAccountVue from '@/views/account/UserAccount.vue'
-import RoleListVue from '@/views/role/RoleList.vue'
-import PermissionListVue from '@/views/role/PermissionList.vue'
-import { getUserInfoService } from '@/api/user'
 import { getCustomer } from '@/api/customer'
 import { rememberReturn } from '@/views/shop/guestCart'
 import { useCustomerStore } from '@/stores/customer'
@@ -20,6 +11,15 @@ import { loyaltyAdminPath } from '@/utils/loyalty'
 import { BUSINESS_REPORT_CODES, businessReportsAnchor, businessReportsPath } from '@/utils/imports'
 import { aiAdminPath } from '@/utils/ai'
 
+// P12: admin-only views are lazy so shop visitors do not download them (or Element Plus) up front.
+const LayoutVue = () => import('@/components/layout/BaseLayout.vue')
+const MainVue = () => import('@/components/layout/Main.vue')
+const LoginVue = () => import('@/views/Login.vue')
+const UserResetPasswordVue = () => import('@/views/user/UserResetPassword.vue')
+const UserInfoVue = () => import('@/views/user/UserInfo.vue')
+const UserAccountVue = () => import('@/views/account/UserAccount.vue')
+const RoleListVue = () => import('@/views/role/RoleList.vue')
+const PermissionListVue = () => import('@/views/role/PermissionList.vue')
 const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/shop', component: () => import('@/views/shop/ShopLayout.vue'), meta: { audience: 'customer' }, children: [
     { path: '', component: () => import('@/views/shop/ShopHome.vue'), meta: { public: true } },
@@ -140,6 +140,8 @@ router.beforeEach(async (to, from) => {
     return true
   }
   try {
+    // Loaded on demand: the staff API client (and Element Plus messages) is not part of the shop entry.
+    const { getUserInfoService } = await import('@/api/user')
     const result = await getUserInfoService()
     store.setInfo(result.data); store.setPermissions(result.data.permissions || [])
     // 系統管理員／店長尚未完成備援碼保存確認：只能停在帳號安全頁（伺服器也會拒絕業務 API）
