@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { computed, onMounted, ref } from 'vue'
 import * as imports from '@/api/imports'
 import { importFileError, importStatus, importTypes } from '@/utils/imports'
@@ -85,7 +87,7 @@ onMounted(load)
  <template v-if="ready && jobs"><h2>工作列表</h2><div class="table-scroll"><table><thead><tr><th>檔案／工作編號</th><th>類型</th><th>狀態</th><th>總列／驗證通過／完成／失敗</th><th>建立時間</th><th>操作</th></tr></thead><tbody>
   <tr v-for="job in jobs.items" :key="job.id"><td>{{ job.fileName }}<br>{{ job.id }}</td><td>{{ importTypes[job.type] }}</td><td>{{ importStatus(job.status) }}</td><td>{{ job.rowCount }}／{{ job.validCount }}／{{ job.doneCount }}／{{ job.failedCount }}</td><td>{{ loyaltyTime(job.createdAt) }}</td><td><button v-if="has('imports.detail')" :disabled="frozen" @click="open(job.id)">詳情</button></td></tr>
   <tr v-if="!jobs.items.length"><td colspan="6">尚無匯入工作。</td></tr>
- </tbody></table></div><div class="actions"><button :disabled="frozen || jobs.page <= 1" @click="listPage(jobs.page - 1)">上一頁</button><span>第 {{ jobs.page }} 頁 · 共 {{ jobs.total }} 筆</span><button :disabled="frozen || jobs.page * jobs.pageSize >= jobs.total" @click="listPage(jobs.page + 1)">下一頁</button></div></template>
+ </tbody></table></div><div class="actions"><button :disabled="frozen || jobs.page <= 1" @click="listPage(jobs.page - 1)">{{ tr("上一頁") }}</button><span>第 {{ jobs.page }} 頁 · 共 {{ jobs.total }} 筆</span><button :disabled="frozen || jobs.page * jobs.pageSize >= jobs.total" @click="listPage(jobs.page + 1)">{{ tr("下一頁") }}</button></div></template>
  <section v-if="ready && detail"><h2>工作詳情</h2><p>{{ detail.fileName }} · {{ detail.id }} · {{ importTypes[detail.type] }} · {{ importStatus(detail.status) }} · 版本 {{ detail.version }}</p>
   <p>總列 {{ detail.rowCount }} · 驗證通過 {{ detail.validCount }} · 完成 {{ detail.doneCount }} · 失敗 {{ detail.failedCount }}</p><p>{{ detail.note }}</p>
   <p v-if="detail.status === 'QUEUED' || detail.status === 'RUNNING'">請重新載入查看進度；已排程不代表執行完成，工作排程器未啟用時會維持等待。</p>

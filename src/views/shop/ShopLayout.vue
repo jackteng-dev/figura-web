@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+import CurrencySelector from '@/components/CurrencySelector.vue'
+import TranslationNotice from '@/components/TranslationNotice.vue'
+import { locale } from '@/i18n'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCustomerStore } from '@/stores/customer'
@@ -15,14 +20,15 @@ watch(() => route.fullPath, () => { if (customer.profile) void refreshUnread() }
 const cartCount = computed(() => customer.profile ? (serverCount.value ?? 0) : guestCount.value)
 // 從頁首點登入：登入後回到目前頁面
 const loginFromHere = () => rememberReturn(route.fullPath)
+watch(locale, () => { void load(true) })
 const navCategories = computed(() => categories.value.slice(0, 6))
 // 暱稱與帳號名稱已停用：登入後一律顯示「會員中心」
-const memberName = computed(() => customer.profile ? '會員中心' : '')
+const memberName = computed(() => customer.profile ? tr('會員中心') : '')
 function search() {
   const q = keyword.value.trim()
   router.push({ path: '/shop/products', query: q ? { q } : {} })
 }
-const isActive = (query: Record<string, string>) => route.path === '/shop/products' && Object.entries(query).every(([k, v]) => route.query[k] === v) && Object.keys(route.query).filter(k => k !== 'page').length === Object.keys(query).length
+const isActive = (query: Record<string, string>) => route.path === '/shop/products' && Object.entries(query).every(([k, v]) => route.query[k] === v) && Object.keys(route.query).filter(k => k !== 'page' && k !== 'lang').length === Object.keys(query).length
 // 靜默讀取登入狀態，只用於頁首顯示會員名稱；未登入時忽略錯誤。
 onMounted(() => {
   load()
@@ -36,65 +42,66 @@ onMounted(() => {
 
 <template>
   <div class="shop-shell">
-    <a class="skip-link" href="#shop-main">跳到主要內容</a>
-    <div class="shop-notice">現貨下單保留庫存 30 分鐘・預購截單前保留配額<span class="hide-sm">・本站付款與配送為模擬演練，不會實際收款</span></div>
+    <a class="skip-link" href="#shop-main">{{ tr("跳到主要內容") }}</a>
+    <div class="shop-notice">{{ tr("現貨下單保留庫存 30 分鐘・預購截單前保留配額") }}<span class="hide-sm">{{ tr("・本站付款與配送為模擬演練，不會實際收款") }}</span></div>
 
     <header class="shop-header">
       <div class="shop-header-row">
-        <router-link class="shop-logo" to="/shop" aria-label="Figura 首頁">
+        <router-link class="shop-logo" to="/shop" :aria-label='tr("Figura 首頁")'>
           <span class="shop-logo-mark" aria-hidden="true">F</span>
           <span class="shop-logo-text">Figura<span>.</span></span>
         </router-link>
         <form class="shop-search" role="search" @submit.prevent="search">
-          <label for="shop-search-input" class="visually-hidden">搜尋商品</label>
-          <input id="shop-search-input" v-model="keyword" type="search" placeholder="輸入角色、作品、品牌" autocomplete="off">
-          <button type="submit">搜尋</button>
+          <label for="shop-search-input" class="visually-hidden">{{ tr("搜尋商品") }}</label>
+          <input id="shop-search-input" v-model="keyword" type="search" :placeholder='tr("輸入角色、作品、品牌")' autocomplete="off">
+          <button type="submit">{{ tr("搜尋") }}</button>
         </form>
-        <nav class="shop-member" aria-label="會員">
+        <LanguageSwitcher /><CurrencySelector />
+        <nav class="shop-member" :aria-label='tr("會員")'>
           <router-link v-if="memberName" to="/shop/account" class="member-link">{{ memberName }}</router-link>
-          <router-link v-else to="/shop/login" class="member-link" @click="loginFromHere">登入 / 註冊</router-link>
-          <router-link to="/shop/promotions" class="member-link">優惠活動</router-link><router-link v-if="customer.profile" to="/shop/coupons" class="member-link hide-sm">優惠券</router-link><router-link to="/shop/favorites" class="member-link hide-sm">收藏</router-link>
-          <router-link v-if="customer.profile" to="/shop/notifications" class="member-link">通知<span v-if="unreadCount" class="notice-count"><span class="visually-hidden">，未讀</span>{{ unreadCount > 99 ? '99+' : unreadCount }}<span class="visually-hidden"> 則</span></span></router-link>
-          <router-link to="/shop/my-orders" class="member-link hide-sm">我的訂單</router-link>
-          <router-link to="/shop/cart" class="cart-link">購物車<span v-if="cartCount" class="cart-count"><span class="visually-hidden">，</span>{{ cartCount > 99 ? '99+' : cartCount }}<span class="visually-hidden"> 件</span></span></router-link>
+          <router-link v-else to="/shop/login" class="member-link" @click="loginFromHere">{{ tr("登入 / 註冊") }}</router-link>
+          <router-link to="/shop/promotions" class="member-link">{{ tr("優惠活動") }}</router-link><router-link v-if="customer.profile" to="/shop/coupons" class="member-link hide-sm">{{ tr("優惠券") }}</router-link><router-link to="/shop/favorites" class="member-link hide-sm">{{ tr("收藏") }}</router-link>
+          <router-link v-if="customer.profile" to="/shop/notifications" class="member-link">{{ tr("通知") }}<span v-if="unreadCount" class="notice-count"><span class="visually-hidden">{{ tr("，未讀") }}</span>{{ unreadCount > 99 ? '99+' : unreadCount }}<span class="visually-hidden"> {{ tr("則") }}</span></span></router-link>
+          <router-link to="/shop/my-orders" class="member-link hide-sm">{{ tr("我的訂單") }}</router-link>
+          <router-link to="/shop/cart" class="cart-link">{{ tr("購物車") }}<span v-if="cartCount" class="cart-count"><span class="visually-hidden">，</span>{{ cartCount > 99 ? '99+' : cartCount }}<span class="visually-hidden"> {{ tr("件") }}</span></span></router-link>
         </nav>
       </div>
-      <nav class="shop-cats" aria-label="商品分類">
+      <nav class="shop-cats" :aria-label='tr("商品分類")'>
         <div class="shop-cats-row">
-          <router-link to="/shop/preorders" :class="{ on: route.path.startsWith('/shop/preorders') }">預購情報</router-link>
-          <router-link to="/shop/calendar" :class="{ on: route.path.startsWith('/shop/calendar') }">發售行事曆</router-link>
-          <router-link :to="{ path: '/shop/products', query: { type: 'stock' } }" :class="{ on: isActive({ type: 'stock' }) }">現貨商品</router-link>
-          <router-link to="/shop/products" :class="{ on: isActive({}) }">所有商品</router-link>
-          <router-link v-for="c in navCategories" :key="c.name" :to="{ path: '/shop/products', query: { category: c.name } }" :class="{ on: isActive({ category: c.name }) }">{{ c.name }}</router-link>
+          <router-link to="/shop/preorders" :class="{ on: route.path.startsWith('/shop/preorders') }">{{ tr("預購情報") }}</router-link>
+          <router-link to="/shop/calendar" :class="{ on: route.path.startsWith('/shop/calendar') }">{{ tr("發售行事曆") }}</router-link>
+          <router-link :to="{ path: '/shop/products', query: { type: 'stock' } }" :class="{ on: isActive({ type: 'stock' }) }">{{ tr("現貨商品") }}</router-link>
+          <router-link to="/shop/products" :class="{ on: isActive({}) }">{{ tr("所有商品") }}</router-link>
+          <router-link v-for="c in navCategories" :key="c.name" :to="{ path: '/shop/products', query: { category: c.name } }" :class="{ on: isActive({ category: c.name }) }">{{ c.name }}<TranslationNotice :content="c" :fields="{name: c.name}" /></router-link>
         </div>
       </nav>
     </header>
 
     <main id="shop-main" class="shop-main"><router-view /></main>
 
-    <section class="shop-trust" aria-label="購物保障">
-      <div><span class="ico blue" aria-hidden="true">正</span><span><b>正版商品</b><br>只賣品牌正規通路商品</span></div>
-      <div><span class="ico orange" aria-hidden="true">預</span><span><b>配額保留</b><br>預購下單保留配額 30 分鐘</span></div>
-      <div><span class="ico blue" aria-hidden="true">貨</span><span><b>進度可查</b><br>到貨、分配、出貨即時更新</span></div>
-      <div><span class="ico orange" aria-hidden="true">退</span><span><b>未出貨可退款</b><br>整筆申請（模擬演練）</span></div>
+    <section class="shop-trust" :aria-label='tr("購物保障")'>
+      <div><span class="ico blue" aria-hidden="true">{{ tr("正") }}</span><span><b>{{ tr("正版商品") }}</b><br>{{ tr("只賣品牌正規通路商品") }}</span></div>
+      <div><span class="ico orange" aria-hidden="true">{{ tr("預") }}</span><span><b>{{ tr("配額保留") }}</b><br>{{ tr("預購下單保留配額 30 分鐘") }}</span></div>
+      <div><span class="ico blue" aria-hidden="true">{{ tr("貨") }}</span><span><b>{{ tr("進度可查") }}</b><br>{{ tr("到貨、分配、出貨即時更新") }}</span></div>
+      <div><span class="ico orange" aria-hidden="true">{{ tr("退") }}</span><span><b>{{ tr("未出貨可退款") }}</b><br>{{ tr("整筆申請（模擬演練）") }}</span></div>
     </section>
 
     <footer class="shop-footer">
       <div class="shop-footer-grid">
-        <div><div class="foot-logo">Figura<span>.</span></div>公仔・PVC・GK 收藏專門店</div>
-        <div><div class="foot-title">購物</div><router-link to="/shop/products">所有商品</router-link><br><router-link to="/shop/preorders">預購情報</router-link><br><router-link to="/shop/cart">購物車</router-link></div>
-        <div><div class="foot-title">會員</div><router-link to="/shop/member">會員中心</router-link><br><router-link to="/shop/my-orders">我的訂單（現貨＋預購）</router-link><br><router-link to="/shop/addresses">收件地址</router-link><br><router-link to="/shop/favorites">我的收藏</router-link><br><router-link to="/shop/notifications">通知與設定</router-link><br><router-link to="/shop/coupons">我的優惠券／領券中心</router-link></div>
-        <div><div class="foot-title">指南</div><router-link to="/shop/guides/shopping">購物流程與常見問題</router-link><br><router-link to="/shop/guides/preorder">預購怎麼運作</router-link><br><router-link to="/shop/guides/materials">公仔常見材質</router-link><br><router-link to="/shop/guides/scale">比例與尺寸</router-link><br><router-link to="/shop/guides/ai-concept">AI 概念展示商品</router-link></div>
-        <div><div class="foot-title">其他</div><router-link to="/shop/account">會員中心</router-link><br><router-link to="/shop/support">客服中心</router-link><br><router-link to="/shop/pages">政策與說明</router-link></div>
+        <div><div class="foot-logo">Figura<span>.</span></div>{{ tr("公仔・PVC・GK 收藏專門店") }}</div>
+        <div><div class="foot-title">{{ tr("購物") }}</div><router-link to="/shop/products">{{ tr("所有商品") }}</router-link><br><router-link to="/shop/preorders">{{ tr("預購情報") }}</router-link><br><router-link to="/shop/cart">{{ tr("購物車") }}</router-link></div>
+        <div><div class="foot-title">{{ tr("會員") }}</div><router-link to="/shop/member">{{ tr("會員中心") }}</router-link><br><router-link to="/shop/my-orders">{{ tr("我的訂單（現貨＋預購）") }}</router-link><br><router-link to="/shop/addresses">{{ tr("收件地址") }}</router-link><br><router-link to="/shop/favorites">{{ tr("我的收藏") }}</router-link><br><router-link to="/shop/notifications">{{ tr("通知與設定") }}</router-link><br><router-link to="/shop/coupons">{{ tr("我的優惠券／領券中心") }}</router-link></div>
+        <div><div class="foot-title">{{ tr("指南") }}</div><router-link to="/shop/guides/shopping">{{ tr("購物流程與常見問題") }}</router-link><br><router-link to="/shop/guides/preorder">{{ tr("預購怎麼運作") }}</router-link><br><router-link to="/shop/guides/materials">{{ tr("公仔常見材質") }}</router-link><br><router-link to="/shop/guides/scale">{{ tr("比例與尺寸") }}</router-link><br><router-link to="/shop/guides/ai-concept">{{ tr("AI 概念展示商品") }}</router-link></div>
+        <div><div class="foot-title">{{ tr("其他") }}</div><router-link to="/shop/account">{{ tr("會員中心") }}</router-link><br><router-link to="/shop/support">{{ tr("客服中心") }}</router-link><br><router-link to="/shop/pages">{{ tr("政策與說明") }}</router-link></div>
       </div>
-      <p class="foot-note">付款、配送、退貨與退款皆為模擬演練，不會實際收款或轉帳。</p>
+      <p class="foot-note">{{ tr("付款、配送、退貨與退款皆為模擬演練，不會實際收款或轉帳。") }}</p>
     </footer>
 
-    <nav class="shop-tabbar" aria-label="快速導覽">
-      <router-link to="/shop" :class="{ on: route.path === '/shop' }"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></svg>首頁</router-link>
-      <router-link to="/shop/products" :class="{ on: route.path.startsWith('/shop/products') }"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" /><rect x="13" y="4" width="7" height="7" /><rect x="4" y="13" width="7" height="7" /><rect x="13" y="13" width="7" height="7" /></svg>商品</router-link>
-      <router-link to="/shop/my-orders" :class="{ on: ['/shop/my-orders','/shop/orders','/shop/preorder-orders'].some(p => route.path.startsWith(p)) }"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>我的訂單</router-link>
-      <router-link to="/shop/account" :class="{ on: route.path.startsWith('/shop/account') }"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>會員</router-link>
+    <nav class="shop-tabbar" :aria-label='tr("快速導覽")'>
+      <router-link to="/shop" :class="{ on: route.path === '/shop' }"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></svg>{{ tr("首頁") }}</router-link>
+      <router-link to="/shop/products" :class="{ on: route.path.startsWith('/shop/products') }"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" /><rect x="13" y="4" width="7" height="7" /><rect x="4" y="13" width="7" height="7" /><rect x="13" y="13" width="7" height="7" /></svg>{{ tr("商品") }}</router-link>
+      <router-link to="/shop/my-orders" :class="{ on: ['/shop/my-orders','/shop/orders','/shop/preorder-orders'].some(p => route.path.startsWith(p)) }"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>{{ tr("我的訂單") }}</router-link>
+      <router-link to="/shop/account" :class="{ on: route.path.startsWith('/shop/account') }"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>{{ tr("會員") }}</router-link>
     </nav>
   </div>
 </template>

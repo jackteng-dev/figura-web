@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { computed, ref } from 'vue'
 import { useFavorites } from './useFavorites'
 const props = defineProps<{ productId: string; title: string }>()
@@ -7,17 +8,17 @@ const on = computed(() => fav.has(props.productId))
 const error = ref('')
 async function click() {
   error.value = ''
-  try { await fav.toggle(props.productId) } catch (e) { error.value = e instanceof Error ? e.message : '收藏失敗，請稍後再試' }
+  try { await fav.toggle(props.productId) } catch (e) { error.value = e instanceof Error ? e.message : tr('收藏失敗，請稍後再試') }
 }
 </script>
 <template>
   <span class="fav-wrap">
     <button type="button" class="fav" :class="{ on }" :aria-pressed="on" :disabled="fav.pending.value.has(productId)" :aria-label="(on ? '取消收藏 ' : '收藏 ') + title" @click="click">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.8 3.6 4.5 7 4.5c2 0 3.6 1.1 5 2.9 1.4-1.8 3-2.9 5-2.9 3.4 0 5.6 3.3 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" /></svg>
-      {{ on ? '已收藏' : '收藏' }}
+      {{ on ? tr('已收藏') : tr('收藏') }}
     </button>
-    <small v-if="on && fav.guest.value" class="muted">（暫存在這台裝置，登入後會合併）</small>
-    <small v-if="error" class="shop-error" role="alert">{{ error }}</small>
+    <small v-if="on && fav.guest.value" class="muted">{{ tr("（暫存在這台裝置，登入後會合併）") }}</small>
+    <small v-if="error" class="shop-error" role="alert">{{ tr(error) }}</small>
   </span>
 </template>
 <style scoped>

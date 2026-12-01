@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+import ReferencePrice from '@/components/ReferencePrice.vue'
+import TranslationNotice from '@/components/TranslationNotice.vue'
 import { computed,onBeforeUnmount,onMounted,reactive,ref,watch } from 'vue'
 import { onBeforeRouteLeave,useRouter } from 'vue-router'
 import { CustomerApiError, getCustomer } from '@/api/customer'
@@ -16,7 +19,7 @@ async function load(){if(busy.value)return;busy.value=true;error.value='';pendin
 /** 輸入框鍵：現貨用 skuId，預購用 B:<batchId>。 */
 const preKey=(batchId:string)=>'B:'+batchId
 const serverQuantities=(c:CartView):Record<string,number>=>Object.fromEntries([...c.items.map(i=>[i.skuId,i.quantity] as const),...(c.preorders||[]).map(p=>[preKey(p.batchId),p.quantity] as const)])
-async function failure(e:unknown){error.value=e instanceof Error?e.message:'操作失敗';if(e instanceof CustomerApiError&&e.status===401){rememberReturn('/shop/cart');await router.replace('/shop/login')}}
+async function failure(e:unknown){error.value=e instanceof Error?e.message:tr('操作失敗');if(e instanceof CustomerApiError&&e.status===401){rememberReturn('/shop/cart');await router.replace('/shop/login')}}
 // 數量用 −／＋ 或直接輸入，停手約 0.35 秒後自動儲存（不用另按「更新」）。
 // quantities 是輸入框顯示的草稿；pending 才是已驗證、排隊要送的數量。每次仍是「整車版本＋絕對數量」寫入，
 // 一次只送一筆；送出中再按的數量排隊，等這次回應後用新版本送最新值。
@@ -32,7 +35,7 @@ function flush(){
  for(const [skuId,q] of [...pending]){pending.delete(skuId);const now=serverQty(skuId);if(now!==undefined&&now!==q){void change(skuId,false,q);return}}
 }
 function bump(skuId:string,delta:number){const draft=quantities.value[skuId],base=pending.get(skuId)??(validFor(skuId,draft)?draft:serverQty(skuId)??1),q=base+delta;if(!validFor(skuId,q))return;error.value='';quantities.value[skuId]=q;queue(skuId,q)}
-function typed(skuId:string){const q=quantities.value[skuId];if(!validFor(skuId,q)){error.value=`數量需為 1–${maxOf(skuId)} 的整數。`;quantities.value[skuId]=pending.get(skuId)??serverQty(skuId)??1;return}error.value='';queue(skuId,q,0)}
+function typed(skuId:string){const q=quantities.value[skuId];if(!validFor(skuId,q)){error.value=tr('數量需為 1–{max} 的整數。',{max:maxOf(skuId)});quantities.value[skuId]=pending.get(skuId)??serverQty(skuId)??1;return}error.value='';queue(skuId,q,0)}
 // 400：只有這一款數量不合法，還原這一款，其他排隊的照送。
 // 409：伺服器明確拒絕（庫存不足、別處改過購物車），沒有寫入；自動重讀一次顯示實際數量，不重送。
 // 其他（網路中斷、回應無法判讀）：結果未知，鎖住直到手動「重新核對購物車」。
@@ -52,7 +55,7 @@ async function change(skuId:string,remove=false,q?:number){
  }
  finally{
   busy.value=false;saving.value=false;inflight=null;done()
-  if(rejected){const why=error.value;await load();if(!needsReload.value&&!error.value)error.value=why.replace(/[，,]?\s*請重新核對$/,'')+'，已改回購物車目前的數量。'}
+  if(rejected){const why=error.value;await load();if(!needsReload.value&&!error.value)error.value=why.replace(/[，,]?\s*請重新核對$/,'')+tr('，已改回購物車目前的數量。')}
   else if(pending.size&&!timer)flush()
  }
 }
@@ -62,7 +65,7 @@ onBeforeRouteLeave(async to=>{
  if(timer){clearTimeout(timer);flush()}
  const until=Date.now()+8000
  while(inflight&&Date.now()<until)await Promise.race([inflight,new Promise(r=>setTimeout(r,300))])
- return !(inflight||pending.size)||window.confirm('購物車數量還在儲存，確定要離開嗎？')
+ return !(inflight||pending.size)||window.confirm(tr('購物車數量還在儲存，確定要離開嗎？'))
 })
 const warnUnload=(e:BeforeUnloadEvent)=>{if(inflight||pending.size)e.preventDefault()}
 window.addEventListener('beforeunload',warnUnload)
@@ -88,8 +91,8 @@ onMounted(start)
 onBeforeUnmount(()=>{lastMerge.value=null})
 // 合併結果：成功件數、未加入的款式與原因、需要核對的款式（結果未確認）與錯誤，全部顯示給顧客
 // 商品或款式查不到（已下架、目錄讀取失敗）時，以款式編號前 8 碼辨識
-const titleOf=(productId:string,skuId?:string)=>{const p=catalog.products.value.find(x=>x.id===productId);const s=p?.skus.find(x=>x.id===skuId);const code=skuId?`（款式編號 ${skuId.slice(0,8)}）`:'';if(!p)return '已下架商品'+code;return s?`${p.title}・${s.label}`:p.title+code}
-const mergeMerged=computed(()=>mergeNote.value?.merged?`已把登入前加入的 ${mergeNote.value.merged} 種款式合併進你的購物車（同款數量相加）。`:'')
+const titleOf=(productId:string,skuId?:string)=>{const p=catalog.products.value.find(x=>x.id===productId);const s=p?.skus.find(x=>x.id===skuId);const code=skuId?`（款式編號 ${skuId.slice(0,8)}）`:'';if(!p)return tr('已下架商品')+code;return s?`${p.title}・${s.label}`:p.title+code}
+const mergeMerged=computed(()=>mergeNote.value?.merged?tr('已把登入前加入的 {count} 種款式合併進你的購物車（同款數量相加）。',{count:mergeNote.value.merged}):'')
 const guestQty=ref<Record<string,number>>({})
 // 訪客預購品項：價格、配額、截單狀態取公開批次資料（讀不到視為已下架）
 const guestBatches=ref<Record<string,PublicBatch|null>>({})
@@ -101,11 +104,11 @@ const guestView=computed(()=>{
   if(l.batchId){
    const b=guestBatches.value[l.batchId]
    const issue=b===undefined?null:!b?'UNAVAILABLE':!b.orderingEnabled?'CLOSED':l.quantity>b.availableQuota?'INSUFFICIENT_QUOTA':null
-   return {...l,key,pre:true,title:b?.productTitle||'預購商品',label:b?`${b.name}・${b.skuLabel}`:'—',price:b?.priceTwd??null,image:products.get(l.productId)?.image,issue,arrival:b?`${b.arrivalFrom} ～ ${b.arrivalTo}`:'',lineTotal:b&&!issue?b.priceTwd*l.quantity:null}
+   return {...l,key,pre:true,content:undefined,title:b?.productTitle||tr('預購商品'),label:b?`${b.name}・${b.skuLabel}`:'—',price:b?.priceTwd??null,image:products.get(l.productId)?.image,issue,arrival:b?`${b.arrivalFrom} ～ ${b.arrivalTo}`:'',lineTotal:b&&!issue?b.priceTwd*l.quantity:null}
   }
   const p=products.get(l.productId),sku=p?.skus.find(s=>s.id===l.skuId)
   const issue=!p||!sku?'UNAVAILABLE':!sku.available?'SOLD_OUT':null
-  return {...l,key,pre:false,title:p?.title||'已下架商品',label:sku?.label||'—',price:sku?.priceTwd??null,image:p?.image,issue,arrival:'',lineTotal:sku&&!issue?sku.priceTwd*l.quantity:null}
+  return {...l,key,pre:false,content:p,title:p?.title||tr('已下架商品'),label:sku?.label||'—',price:sku?.priceTwd??null,image:p?.image,issue,arrival:'',lineTotal:sku&&!issue?sku.priceTwd*l.quantity:null}
  })
 })
 const guestIssueText=(item:{pre:boolean;issue:string|null})=>item.pre?preorderIssueText(item.issue as any):issueText(item.issue as any)
@@ -127,85 +130,85 @@ function goLogin(path:'/shop/login'|'/shop/register'){rememberReturn('/shop/chec
 <template>
  <section class="cart-page">
   <div class="cart-head">
-   <h1>我的購物車</h1>
-   <ol class="steps" aria-label="結帳步驟"><li aria-current="step">1 購物車</li><li>2 建立訂單</li><li>3 付款</li></ol>
+   <h1>{{ tr("我的購物車") }}</h1>
+   <ol class="steps" :aria-label='tr("結帳步驟")'><li aria-current="step">{{ tr("1 購物車") }}</li><li>{{ tr("2 建立訂單") }}</li><li>{{ tr("3 付款") }}</li></ol>
   </div>
-  <p v-if="error" role="alert" class="shop-error">{{ error }}</p><p v-if="success" role="status" class="shop-success">{{ success }}</p>
+  <p v-if="error" role="alert" class="shop-error">{{ tr(error) }}</p><p v-if="success" role="status" class="shop-success">{{ tr(success) }}</p>
   <div v-if="mode==='member'&&mergeNote" class="merge-note" data-testid="merge-result">
    <p v-if="mergeMerged" class="shop-success" role="status">{{ mergeMerged }}</p>
    <p v-if="mergeNote.error" class="shop-error" role="alert">{{ mergeNote.error }}</p>
   </div>
   <div v-if="mode==='member'&&reviewItems.length" class="review-box" data-testid="merge-review">
    <div v-if="reviewItems.some(r=>r.kind==='uncertain')" class="shop-error" role="alert">
-    <p>以下款式在登入前加入購物車，但合併結果未確認，可能已經加入。請核對下方購物車數量，需要時自行調整：</p>
-    <ul><li v-for="m in reviewItems.filter(r=>r.kind==='uncertain')" :key="'u'+guestKey(m)"><template v-if="m.batchId">預購・{{ batchTitleOf(m.batchId,m.productId) }}</template><template v-else>現貨・{{ titleOf(m.productId,m.skuId) }}</template>（登入前加入 {{ m.quantity }} 件）：{{ m.reason }}</li></ul>
+    <p>{{ tr("以下款式在登入前加入購物車，但合併結果未確認，可能已經加入。請核對下方購物車數量，需要時自行調整：") }}</p>
+    <ul><li v-for="m in reviewItems.filter(r=>r.kind==='uncertain')" :key="'u'+guestKey(m)"><template v-if="m.batchId">{{ tr("預購・") }}{{ batchTitleOf(m.batchId,m.productId) }}</template><template v-else>{{ tr("現貨・") }}{{ titleOf(m.productId,m.skuId) }}</template>{{ tr("（登入前加入") }} {{ m.quantity }} {{ tr("件）：") }}{{ m.reason }}</li></ul>
    </div>
-   <div v-if="reviewItems.some(r=>r.kind==='skipped')" class="merge-skipped" role="status"><p>以下款式沒有加入購物車：</p>
-    <ul><li v-for="m in reviewItems.filter(r=>r.kind==='skipped')" :key="'s'+guestKey(m)"><template v-if="m.batchId">預購・{{ batchTitleOf(m.batchId,m.productId) }}</template><template v-else>現貨・{{ titleOf(m.productId,m.skuId) }}</template>（{{ m.quantity }} 件）：{{ m.reason }}</li></ul>
+   <div v-if="reviewItems.some(r=>r.kind==='skipped')" class="merge-skipped" role="status"><p>{{ tr("以下款式沒有加入購物車：") }}</p>
+    <ul><li v-for="m in reviewItems.filter(r=>r.kind==='skipped')" :key="'s'+guestKey(m)"><template v-if="m.batchId">{{ tr("預購・") }}{{ batchTitleOf(m.batchId,m.productId) }}</template><template v-else>{{ tr("現貨・") }}{{ titleOf(m.productId,m.skuId) }}</template>（{{ m.quantity }} {{ tr("件）：") }}{{ m.reason }}</li></ul>
    </div>
-   <button type="button" class="shop-button ghost" @click="clearReview">我已了解</button>
+   <button type="button" class="shop-button ghost" @click="clearReview">{{ tr("我已了解") }}</button>
   </div>
-  <p v-if="mode==='loading'&&!error" role="status">正在載入…</p>
-  <button v-if="mode==='loading'&&error" class="shop-button" @click="start">重新載入</button>
+  <p v-if="mode==='loading'&&!error" role="status">{{ tr("正在載入…") }}</p>
+  <button v-if="mode==='loading'&&error" class="shop-button" @click="start">{{ tr("重新載入") }}</button>
 
   <!-- 訪客購物車 -->
   <div v-if="mode==='guest'" class="cart-layout">
    <div class="cart-lines">
-    <div class="cart-toolbar"><span>尚未登入：購物車先存在這台裝置，結帳時再登入；價格與庫存以下單時伺服器核對為準。</span></div>
-    <p v-if="!guestView.length" data-testid="guest-cart-empty" class="shop-empty">購物車目前是空的。<router-link to="/shop/products">探索收藏商品 →</router-link></p>
+    <div class="cart-toolbar"><span>{{ tr("尚未登入：購物車先存在這台裝置，結帳時再登入；價格與庫存以下單時伺服器核對為準。") }}</span></div>
+    <p v-if="!guestView.length" data-testid="guest-cart-empty" class="shop-empty">{{ tr("購物車目前是空的。") }}<router-link to="/shop/products">{{ tr("探索收藏商品 →") }}</router-link></p>
     <article v-for="item in guestView" :key="item.key" class="cart-line" :class="{ issue: item.issue }" :data-testid="item.pre?'guest-cart-pre-'+item.batchId:'guest-cart-'+item.skuId">
-     <router-link class="thumb" :to="'/shop/products/'+item.productId" :aria-label="'查看商品 '+item.title"><ProductCover :image="item.image" /></router-link>
-     <div class="line-info"><p class="kind-tag" :class="item.pre?'pre':'stock'">{{ item.pre?'預購':'現貨' }}</p><h2>{{ item.title }}</h2><p>{{ item.pre?'批次':'款式' }}：{{ item.label }}</p><p v-if="item.arrival">預計到貨 {{ item.arrival }}</p><p>{{ item.price===null?'下架款式暫不計價':money(item.price)+'／件' }}</p><p v-if="item.issue" class="shop-error">{{ guestIssueText(item) }}</p></div>
-     <div class="qty-step" role="group" :aria-label="'數量：'+item.title"><button type="button" aria-label="減少數量" :disabled="item.issue==='UNAVAILABLE'||guestQty[item.key]<=1" @click="guestBump(item.key,-1)">−</button><input :id="'gqty-'+item.key" aria-label="數量" v-model.number="guestQty[item.key]" type="number" inputmode="numeric" min="1" :max="item.pre?MAX_PRE_QTY:MAX_QTY" step="1" :disabled="item.issue==='UNAVAILABLE'" @change="guestUpdate(item.key)" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"><button type="button" aria-label="增加數量" :disabled="item.issue==='UNAVAILABLE'||guestQty[item.key]>=(item.pre?MAX_PRE_QTY:MAX_QTY)" @click="guestBump(item.key,1)">+</button></div>
-     <div class="line-end"><strong class="line-total">{{ item.lineTotal===null?'不計價':money(item.lineTotal) }}</strong><button class="remove-button" @click="guestRemove(item.key)">移除</button></div>
+     <router-link class="thumb" :to="'/shop/products/'+item.productId" :aria-label="tr('查看商品 {title}', {title: item.title})"><ProductCover :image="item.image" /></router-link>
+     <div class="line-info"><p class="kind-tag" :class="item.pre?'pre':'stock'">{{ item.pre?tr('預購'):tr('現貨') }}</p><h2>{{ item.title }}</h2><TranslationNotice v-if="item.content" :content="item.content" :fields="{title: item.title}" /><p>{{ item.pre?tr('批次'):tr('款式') }}：{{ item.label }}</p><p v-if="item.arrival">{{ tr("預計到貨") }} {{ item.arrival }}</p><p>{{ item.price===null?tr('下架款式暫不計價'):money(item.price)+tr('／件') }}</p><p v-if="item.issue" class="shop-error">{{ tr(guestIssueText(item)) }}</p></div>
+     <div class="qty-step" role="group" :aria-label="tr('數量：{title}', {title: item.title})"><button type="button" :aria-label='tr("減少數量")' :disabled="item.issue==='UNAVAILABLE'||guestQty[item.key]<=1" @click="guestBump(item.key,-1)">−</button><input :id="'gqty-'+item.key" :aria-label='tr("數量")' v-model.number="guestQty[item.key]" type="number" inputmode="numeric" min="1" :max="item.pre?MAX_PRE_QTY:MAX_QTY" step="1" :disabled="item.issue==='UNAVAILABLE'" @change="guestUpdate(item.key)" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"><button type="button" :aria-label='tr("增加數量")' :disabled="item.issue==='UNAVAILABLE'||guestQty[item.key]>=(item.pre?MAX_PRE_QTY:MAX_QTY)" @click="guestBump(item.key,1)">+</button></div>
+     <div class="line-end"><strong class="line-total">{{ item.lineTotal===null?tr('不計價'):money(item.lineTotal) }}</strong><button class="remove-button" @click="guestRemove(item.key)">{{ tr("移除") }}</button></div>
     </article>
-    <p v-if="guestView.some(i=>i.issue)" class="issue-note">有問題的款式未計入小計，請調整或移除。</p>
-    <div class="pre-hint">現貨與預購可以放在同一個購物車；結帳時系統會自動拆成現貨訂單與各預購批次的訂單。</div>
+    <p v-if="guestView.some(i=>i.issue)" class="issue-note">{{ tr("有問題的款式未計入小計，請調整或移除。") }}</p>
+    <div class="pre-hint">{{ tr("現貨與預購可以放在同一個購物車；結帳時系統會自動拆成現貨訂單與各預購批次的訂單。") }}</div>
    </div>
    <aside v-if="guestView.length" class="checkout-panel" aria-labelledby="guest-checkout-title">
-    <h2 id="guest-checkout-title">結帳</h2>
-    <div class="sum-row"><span>預估商品小計</span><span data-testid="guest-cart-subtotal">{{ money(guestSubtotal) }}</span></div>
-    <div class="sum-row"><span>運費</span><span>結帳時顯示</span></div>
-    <div class="sum-row total"><span>預估金額</span><strong>{{ money(guestSubtotal) }}</strong></div>
-    <p class="fine">登入後購物車會自動合併到你的帳號並進入結帳頁，由伺服器重新核對價格與庫存，再確認收件資料下單。</p>
-    <button class="shop-button primary checkout-btn" :disabled="!guestReady" @click="goLogin('/shop/login')">登入後結帳</button>
-    <p class="fine guest-register">還沒有帳號？<a href="/shop/register" @click.prevent="goLogin('/shop/register')">建立顧客帳號</a></p>
+    <h2 id="guest-checkout-title">{{ tr("結帳") }}</h2>
+    <div class="sum-row"><span>{{ tr("預估商品小計") }}</span><span data-testid="guest-cart-subtotal">{{ money(guestSubtotal) }}</span></div>
+    <div class="sum-row"><span>{{ tr("運費") }}</span><span>{{ tr("結帳時顯示") }}</span></div>
+    <div class="sum-row total"><span>{{ tr("預估金額") }}</span><strong>{{ money(guestSubtotal) }}<ReferencePrice :twd="guestSubtotal" notice /></strong></div>
+    <p class="fine">{{ tr("登入後購物車會自動合併到你的帳號並進入結帳頁，由伺服器重新核對價格與庫存，再確認收件資料下單。") }}</p>
+    <button class="shop-button primary checkout-btn" :disabled="!guestReady" @click="goLogin('/shop/login')">{{ tr("登入後結帳") }}</button>
+    <p class="fine guest-register">{{ tr("還沒有帳號？") }}<a href="/shop/register" @click.prevent="goLogin('/shop/register')">{{ tr("建立顧客帳號") }}</a></p>
    </aside>
   </div>
 
   <div v-if="mode==='member'" class="cart-layout">
    <div class="cart-lines">
-    <div class="cart-toolbar"><span>價格與商品狀態由伺服器重新核對，購物車不保留庫存。</span><button class="shop-button ghost" :disabled="busy" @click="load">重新核對購物車</button></div>
-    <p v-if="busy&&!cart" role="status">正在載入…</p>
+    <div class="cart-toolbar"><span>{{ tr("價格與商品狀態由伺服器重新核對，購物車不保留庫存。") }}</span><button class="shop-button ghost" :disabled="busy" @click="load">{{ tr("重新核對購物車") }}</button></div>
+    <p v-if="busy&&!cart" role="status">{{ tr("正在載入…") }}</p>
     <template v-if="cart">
-     <p v-if="!hasLines" data-testid="cart-empty" class="shop-empty">購物車目前是空的。<router-link to="/shop/products">探索收藏商品 →</router-link></p>
+     <p v-if="!hasLines" data-testid="cart-empty" class="shop-empty">{{ tr("購物車目前是空的。") }}<router-link to="/shop/products">{{ tr("探索收藏商品 →") }}</router-link></p>
      <article v-for="item in cart.items" :key="item.skuId" class="cart-line" :class="{ issue: item.issue }" :data-testid="'cart-'+item.skuId">
-      <router-link class="thumb" :to="'/shop/products/'+item.productId" :aria-label="'查看商品 '+item.title"><ProductCover :image="imageOf(item.productId)" /></router-link>
-      <div class="line-info"><h2>{{ item.title }}</h2><p>款式：{{ item.label }}</p><p>{{ item.unitPriceTwd===null?'下架款式暫不計價':money(item.unitPriceTwd)+'／件' }}</p><p v-if="item.issue" class="shop-error">{{ issueText(item.issue) }}</p></div>
-      <div class="qty-step" role="group" :aria-label="'數量：'+item.title"><button type="button" aria-label="減少數量" :disabled="(busy&&!saving)||needsReload||item.issue==='UNAVAILABLE'||quantities[item.skuId]<=1" @click="bump(item.skuId,-1)">−</button><input :id="'qty-'+item.skuId" aria-label="數量" v-model.number="quantities[item.skuId]" type="number" inputmode="numeric" min="1" max="99" step="1" :disabled="(busy&&!saving)||needsReload||item.issue==='UNAVAILABLE'" @focus="editing=item.skuId" @blur="editing=''" @change="typed(item.skuId)" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"><button type="button" aria-label="增加數量" :disabled="(busy&&!saving)||needsReload||item.issue==='UNAVAILABLE'||quantities[item.skuId]>=99" @click="bump(item.skuId,1)">+</button></div>
-      <div class="line-end"><strong class="line-total">{{ item.lineTotalTwd===null?'不計價':money(item.lineTotalTwd) }}</strong><button class="remove-button" :disabled="busy||needsReload" @click="change(item.skuId,true)">移除款式</button></div>
+      <router-link class="thumb" :to="'/shop/products/'+item.productId" :aria-label="tr('查看商品 {title}', {title: item.title})"><ProductCover :image="imageOf(item.productId)" /></router-link>
+      <div class="line-info"><h2>{{ item.title }}</h2><p>{{ tr("款式：") }}{{ item.label }}</p><p>{{ item.unitPriceTwd===null?tr('下架款式暫不計價'):money(item.unitPriceTwd)+tr('／件') }}</p><p v-if="item.issue" class="shop-error">{{ tr(issueText(item.issue)) }}</p></div>
+      <div class="qty-step" role="group" :aria-label="tr('數量：{title}', {title: item.title})"><button type="button" :aria-label='tr("減少數量")' :disabled="(busy&&!saving)||needsReload||item.issue==='UNAVAILABLE'||quantities[item.skuId]<=1" @click="bump(item.skuId,-1)">−</button><input :id="'qty-'+item.skuId" :aria-label='tr("數量")' v-model.number="quantities[item.skuId]" type="number" inputmode="numeric" min="1" max="99" step="1" :disabled="(busy&&!saving)||needsReload||item.issue==='UNAVAILABLE'" @focus="editing=item.skuId" @blur="editing=''" @change="typed(item.skuId)" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"><button type="button" :aria-label='tr("增加數量")' :disabled="(busy&&!saving)||needsReload||item.issue==='UNAVAILABLE'||quantities[item.skuId]>=99" @click="bump(item.skuId,1)">+</button></div>
+      <div class="line-end"><strong class="line-total">{{ item.lineTotalTwd===null?tr('不計價'):money(item.lineTotalTwd) }}</strong><button class="remove-button" :disabled="busy||needsReload" @click="change(item.skuId,true)">{{ tr("移除款式") }}</button></div>
      </article>
-     <h2 v-if="cart.preorders.length" class="section-title">預購（結帳時每個批次各成一張訂單）</h2>
+     <h2 v-if="cart.preorders.length" class="section-title">{{ tr("預購（結帳時每個批次各成一張訂單）") }}</h2>
      <article v-for="p in cart.preorders" :key="'pre-'+p.batchId" class="cart-line" :class="{ issue: p.issue }" :data-testid="'cart-pre-'+p.batchId">
-      <router-link class="thumb" :to="'/shop/products/'+p.productId+'#batch-'+p.batchId" :aria-label="'查看預購 '+p.title"><ProductCover :image="imageOf(p.productId)" /></router-link>
-      <div class="line-info"><p class="kind-tag pre">預購</p><h2>{{ p.title }}</h2><p>批次：{{ p.batchName }}・{{ p.label }}</p><p>預計到貨 {{ p.arrivalFrom }} ～ {{ p.arrivalTo }}</p><p>{{ money(p.unitPriceTwd) }}／件 · 剩餘配額 {{ p.availableQuota }}</p><p v-if="p.issue" class="shop-error">{{ preorderIssueText(p.issue) }}</p></div>
-      <div class="qty-step" role="group" :aria-label="'數量：'+p.title"><button type="button" aria-label="減少數量" :disabled="(busy&&!saving)||needsReload||p.issue==='UNAVAILABLE'||quantities[preKey(p.batchId)]<=1" @click="bump(preKey(p.batchId),-1)">−</button><input :id="'qty-pre-'+p.batchId" aria-label="數量" v-model.number="quantities[preKey(p.batchId)]" type="number" inputmode="numeric" min="1" :max="MAX_PRE_QTY" step="1" :disabled="(busy&&!saving)||needsReload||p.issue==='UNAVAILABLE'" @focus="editing=preKey(p.batchId)" @blur="editing=''" @change="typed(preKey(p.batchId))" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"><button type="button" aria-label="增加數量" :disabled="(busy&&!saving)||needsReload||p.issue==='UNAVAILABLE'||quantities[preKey(p.batchId)]>=MAX_PRE_QTY" @click="bump(preKey(p.batchId),1)">+</button></div>
-      <div class="line-end"><strong class="line-total">{{ p.issue?'不計價':money(p.lineTotalTwd) }}</strong><button class="remove-button" :disabled="busy||needsReload" @click="change(preKey(p.batchId),true)">移除</button></div>
+      <router-link class="thumb" :to="'/shop/products/'+p.productId+'#batch-'+p.batchId" :aria-label="tr('查看預購 {title}', {title: p.title})"><ProductCover :image="imageOf(p.productId)" /></router-link>
+      <div class="line-info"><p class="kind-tag pre">{{ tr("預購") }}</p><h2>{{ p.title }}</h2><p>{{ tr("批次：") }}{{ p.batchName }}・{{ p.label }}</p><p>{{ tr("預計到貨") }} {{ p.arrivalFrom }} ～ {{ p.arrivalTo }}</p><p>{{ money(p.unitPriceTwd) }}{{ tr("／件 · 剩餘配額") }} {{ p.availableQuota }}</p><p v-if="p.issue" class="shop-error">{{ tr(preorderIssueText(p.issue)) }}</p></div>
+      <div class="qty-step" role="group" :aria-label="tr('數量：{title}', {title: p.title})"><button type="button" :aria-label='tr("減少數量")' :disabled="(busy&&!saving)||needsReload||p.issue==='UNAVAILABLE'||quantities[preKey(p.batchId)]<=1" @click="bump(preKey(p.batchId),-1)">−</button><input :id="'qty-pre-'+p.batchId" :aria-label='tr("數量")' v-model.number="quantities[preKey(p.batchId)]" type="number" inputmode="numeric" min="1" :max="MAX_PRE_QTY" step="1" :disabled="(busy&&!saving)||needsReload||p.issue==='UNAVAILABLE'" @focus="editing=preKey(p.batchId)" @blur="editing=''" @change="typed(preKey(p.batchId))" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"><button type="button" :aria-label='tr("增加數量")' :disabled="(busy&&!saving)||needsReload||p.issue==='UNAVAILABLE'||quantities[preKey(p.batchId)]>=MAX_PRE_QTY" @click="bump(preKey(p.batchId),1)">+</button></div>
+      <div class="line-end"><strong class="line-total">{{ p.issue?tr('不計價'):money(p.lineTotalTwd) }}</strong><button class="remove-button" :disabled="busy||needsReload" @click="change(preKey(p.batchId),true)">{{ tr("移除") }}</button></div>
      </article>
-     <p v-if="cart.items.some(i=>i.issue)||cart.preorders.some(p=>p.issue)" class="issue-note">有問題的品項未計入小計，請調整或移除。</p>
+     <p v-if="cart.items.some(i=>i.issue)||cart.preorders.some(p=>p.issue)" class="issue-note">{{ tr("有問題的品項未計入小計，請調整或移除。") }}</p>
     </template>
-    <div class="pre-hint">現貨與預購可以放在同一個購物車；結帳時系統會自動拆成現貨訂單與各預購批次的訂單，購物車不保留庫存或配額。</div>
+    <div class="pre-hint">{{ tr("現貨與預購可以放在同一個購物車；結帳時系統會自動拆成現貨訂單與各預購批次的訂單，購物車不保留庫存或配額。") }}</div>
    </div>
 
    <aside v-if="cart&&hasLines" class="checkout-panel" aria-labelledby="checkout-title">
-    <h2 id="checkout-title">購物車小計</h2>
-    <div class="sum-row"><span>現貨小計</span><span data-testid="cart-subtotal">可用款式小計：{{ money(cart.subtotalTwd) }}</span></div>
-    <div v-if="cart.preorders.length" class="sum-row"><span>預購小計</span><span data-testid="cart-pre-subtotal">{{ money(cart.preorderSubtotalTwd) }}</span></div>
-    <div class="sum-row"><span>運費</span><span>結帳時顯示</span></div>
-    <div class="sum-row total"><span>預估金額</span><strong data-testid="cart-total">{{ money(cart.totalTwd) }}</strong></div>
-    <button class="shop-button primary checkout-btn" data-testid="go-checkout" :disabled="busy||pending.size>0||needsReload||!cart.checkoutReady" @click="goCheckout">前往結帳</button>
-    <p v-if="!cart.checkoutReady" class="fine warn">有品項無法購買，請調整或移除後再結帳。</p>
-    <p class="fine">收件資料與付款方式在下一步填寫；前往結帳不會保留庫存，按「確認下單」時才保留。</p>
+    <h2 id="checkout-title">{{ tr("購物車小計") }}</h2>
+    <div class="sum-row"><span>{{ tr("現貨小計") }}</span><span data-testid="cart-subtotal">{{ tr("可用款式小計：") }}{{ money(cart.subtotalTwd) }}</span></div>
+    <div v-if="cart.preorders.length" class="sum-row"><span>{{ tr("預購小計") }}</span><span data-testid="cart-pre-subtotal">{{ money(cart.preorderSubtotalTwd) }}</span></div>
+    <div class="sum-row"><span>{{ tr("運費") }}</span><span>{{ tr("結帳時顯示") }}</span></div>
+    <div class="sum-row total"><span>{{ tr("預估金額") }}</span><strong data-testid="cart-total">{{ money(cart.totalTwd) }}<ReferencePrice :twd="cart.totalTwd" notice /></strong></div>
+    <button class="shop-button primary checkout-btn" data-testid="go-checkout" :disabled="busy||pending.size>0||needsReload||!cart.checkoutReady" @click="goCheckout">{{ tr("前往結帳") }}</button>
+    <p v-if="!cart.checkoutReady" class="fine warn">{{ tr("有品項無法購買，請調整或移除後再結帳。") }}</p>
+    <p class="fine">{{ tr("收件資料與付款方式在下一步填寫；前往結帳不會保留庫存，按「確認下單」時才保留。") }}</p>
    </aside>
   </div>
  </section>

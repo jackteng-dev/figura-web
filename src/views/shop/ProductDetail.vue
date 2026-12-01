@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+import { locale } from '@/i18n'
+import ReferencePrice from '@/components/ReferencePrice.vue'
+import TranslationNotice from '@/components/TranslationNotice.vue'
 import FavoriteButton from './FavoriteButton.vue'
 import ProductAlertPanel from './ProductAlertPanel.vue'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -14,7 +18,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { publicProduct, money, scaleLabel, MATERIAL_LABELS, TYPE_LABELS, EDITION_LABELS, AVAILABILITY_LABELS, type PublicProduct } from '@/api/catalog'
 import { getCart,setCartItem,setCartPreorder } from '@/api/shopping'
 import { getCustomer,CustomerApiError } from '@/api/customer'
-import { taipeiTime, termsText } from '@/api/preorders'
+import { taipeiTime } from '@/api/preorders'
 import { useCatalog, daysLeft, shortDate } from './useCatalog'
 import { addGuest, serverCount, countOf, MAX_PRE_QTY } from './guestCart'
 const quantity=ref(1),adding=ref(false),message=ref(''),addError=ref(''),uncertain=ref(false)
@@ -24,15 +28,15 @@ const isAiConcept = computed(() => product.value?.contentOrigin === 'AI_CONCEPT'
 const specRows = computed(() => {
   const p = product.value; if (!p) return [] as { k: string; v: string }[]
   const s = p.specs
-  const release = s?.releaseDate ? s.releaseDate.replace(/-/g, '/') : s?.releaseMonth ? s.releaseMonth.replace('-', ' 年 ') + ' 月' : ''
+  const release = s?.releaseDate || s?.releaseMonth || ''
   const rows: [string, string | null | undefined][] = [
-    ['角色', s?.characterName], ['作品／系列', p.work], ['品牌', p.brand], ['製造商', s?.manufacturer], ['分類', p.category],
-    ['商品類型', s?.productType ? TYPE_LABELS[s.productType] || s.productType : null], ['比例', s?.scale ? scaleLabel(s.scale) : null],
-    ['全高', s?.heightMm ? `約 ${s.heightMm} mm` : null], ['尺寸', s?.dimensions],
-    ['材質', s?.materials?.length ? s.materials.map(m => MATERIAL_LABELS[m] || m).join('、') : null],
-    ['設定材質（概念）', isAiConcept.value && s?.conceptMaterials?.length ? s.conceptMaterials.map(m => MATERIAL_LABELS[m] || m).join('、') + '（AI 概念設定，非實際製造規格）' : null],
-    ['版本', s?.edition ? EDITION_LABELS[s.edition] || s.edition : null], ['限定商品', s?.limited ? '是' : null],
-    ['預計發售', release ? release + '（預定，可能變更）' : null], ['款式', p.skus.map(x => x.label).join('、')]
+    [tr('角色'), s?.characterName], [tr('作品／系列'), p.work], [tr('品牌'), p.brand], [tr('製造商'), s?.manufacturer], [tr('分類'), p.category],
+    [tr('商品類型'), s?.productType ? tr(TYPE_LABELS[s.productType] || s.productType) : null], [tr('比例'), s?.scale ? tr(scaleLabel(s.scale)) : null],
+    [tr('全高'), s?.heightMm ? tr('約 {amount}', {amount: s.heightMm + ' mm'}) : null], [tr('尺寸'), s?.dimensions],
+    [tr('材質'), s?.materials?.length ? s.materials.map(m => tr(MATERIAL_LABELS[m] || m)).join('、') : null],
+    [tr('設定材質（概念）'), isAiConcept.value && s?.conceptMaterials?.length ? s.conceptMaterials.map(m => tr(MATERIAL_LABELS[m] || m)).join('、') + tr('（AI 概念設定，非實際製造規格）') : null],
+    [tr('版本'), s?.edition ? tr(EDITION_LABELS[s.edition] || s.edition) : null], [tr('限定商品'), s?.limited ? tr('是') : null],
+    [tr('預計發售'), release ? release + tr('（預定，可能變更）') : null], [tr('款式'), p.skus.map(x => x.label).join('、')]
   ]
   return rows.filter(([, v]) => v).map(([k, v]) => ({ k, v: v as string }))
 })
@@ -55,14 +59,14 @@ async function load() {
 async function add(){
   if(adding.value||uncertain.value||!selected.value)return;adding.value=true;message.value='';addError.value=''
   const skuId=selected.value,amount=quantity.value
-  if(!Number.isInteger(amount)||amount<1||amount>99){addError.value='數量需為 1–99 的整數。';adding.value=false;return}
+  if(!Number.isInteger(amount)||amount<1||amount>99){addError.value=tr('數量需為 1–99 的整數。');adding.value=false;return}
   try{
     // 未登入：放進這台裝置的訪客購物車，結帳時再登入
-    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,skuId,amount);message.value='已加入購物車。';return}throw e}
+    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,skuId,amount);message.value=tr('已加入購物車。');return}throw e}
     const cart=await getCart();const old=cart.items.find(i=>i.skuId===skuId);const total=(old?.quantity||0)+amount
-    if(!Number.isInteger(total)||total<1||total>99)throw new Error('同款式最多 99 件，請核對購物車數量。')
-    serverCount.value=countOf(await setCartItem(skuId,total,cart.version));message.value='已加入購物車。'
-  }catch(e){if(e instanceof CustomerApiError&&e.status===401){addError.value='登入狀態已失效，請重新加入或先登入。'}else if(e instanceof TypeError||e instanceof SyntaxError||(e instanceof CustomerApiError&&e.status>=500)){uncertain.value=true;addError.value='回應未確認，請先到購物車核對，再決定是否加入。'}else addError.value=e instanceof Error?e.message:'操作失敗，請核對購物車。'}finally{adding.value=false}
+    if(!Number.isInteger(total)||total<1||total>99)throw new Error(tr('同款式最多 99 件，請核對購物車數量。'))
+    serverCount.value=countOf(await setCartItem(skuId,total,cart.version));message.value=tr('已加入購物車。')
+  }catch(e){if(e instanceof CustomerApiError&&e.status===401){addError.value=tr('登入狀態已失效，請重新加入或先登入。')}else if(e instanceof TypeError||e instanceof SyntaxError||(e instanceof CustomerApiError&&e.status>=500)){uncertain.value=true;addError.value=tr('回應未確認，請先到購物車核對，再決定是否加入。')}else addError.value=e instanceof Error?e.message:tr('操作失敗，請核對購物車。')}finally{adding.value=false}
 }
 /**
  * 預購加入購物車（每個批次一個品項；和現貨一起結帳時，系統自動拆成各批次的預購訂單）。購物車不保留配額。
@@ -72,30 +76,30 @@ const preBusy=ref(''),preMessage=ref<Record<string,string>>({}),preError=ref<Rec
 async function addPreorder(b:{id:string;skuLabel:string;availableQuota:number}){
   if(preBusy.value||preUncertain.value)return;preBusy.value=b.id;preMessage.value={};preError.value={}
   try{
-    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,product.value!.skus.find(s=>s.label===b.skuLabel)?.id||'',1,b.id);preMessage.value={[b.id]:'已加入購物車。'};return}throw e}
+    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,product.value!.skus.find(s=>s.label===b.skuLabel)?.id||'',1,b.id);preMessage.value={[b.id]:tr('已加入購物車。')};return}throw e}
     const cart=await getCart();const old=(cart.preorders||[]).find(p=>p.batchId===b.id);const total=(old?.quantity||0)+1
-    if(total>MAX_PRE_QTY)throw new Error(`同一批次最多 ${MAX_PRE_QTY} 件，請核對購物車數量。`)
-    serverCount.value=countOf(await setCartPreorder(b.id,total,cart.version));preMessage.value={[b.id]:'已加入購物車。'}
+    if(total>MAX_PRE_QTY)throw new Error(tr('同一批次最多 {max} 件，請核對購物車數量。', {max: MAX_PRE_QTY}))
+    serverCount.value=countOf(await setCartPreorder(b.id,total,cart.version));preMessage.value={[b.id]:tr('已加入購物車。')}
   }catch(e){
-    if(e instanceof TypeError||e instanceof SyntaxError||(e instanceof CustomerApiError&&e.status>=500)){preUncertain.value=true;preError.value={[b.id]:'回應未確認，請先到購物車核對，再決定是否加入。'}}
-    else preError.value={[b.id]:e instanceof Error?e.message:'無法加入購物車'}
+    if(e instanceof TypeError||e instanceof SyntaxError||(e instanceof CustomerApiError&&e.status>=500)){preUncertain.value=true;preError.value={[b.id]:tr('回應未確認，請先到購物車核對，再決定是否加入。')}}
+    else preError.value={[b.id]:e instanceof Error?e.message:tr('無法加入購物車')}
   }finally{preBusy.value=''}
 }
 /** 直接購買：只買這一款、不放進購物車，進入結帳頁。未登入時路由會先導向登入，登入後回到結帳頁。 */
 async function buyNow(){
   if(adding.value||uncertain.value||!selected.value)return
   const amount=quantity.value
-  if(!Number.isInteger(amount)||amount<1||amount>99){addError.value='數量需為 1–99 的整數。';return}
+  if(!Number.isInteger(amount)||amount<1||amount>99){addError.value=tr('數量需為 1–99 的整數。');return}
   await router.push({path:'/shop/checkout',query:{product:product.value!.id,sku:selected.value,qty:String(amount)}})
 }
-watch(() => route.params.id, load, { immediate: true })
+watch(() => [route.params.id, locale.value], load, { immediate: true })
 
 const selectedSku = computed(() => product.value?.skus.find(s => s.id === selected.value))
 const displayPrice = computed(() => {
   if (!product.value?.skus.length) return ''
   if (selectedSku.value) return money(selectedSku.value.priceTwd)
   const prices = product.value.skus.map(s => s.priceTwd)
-  return money(Math.min(...prices)) + (new Set(prices).size > 1 ? ' 起' : '')
+  return money(Math.min(...prices)) + (new Set(prices).size > 1 ? tr(' 起') : '')
 })
 const batches = computed(() => product.value ? catalog.batchesByProduct.value.get(product.value.id) || [] : [])
 // 僅預購：沒有任何現貨款式但有開放中的預購批次。此時不顯示現貨庫存與購物車，改引導到預購批次。
@@ -114,7 +118,7 @@ watch([() => route.fullPath, product, loading, () => batches.value.length], asyn
 }, { immediate: true })
 const preorderPrice = computed(() => {
   const prices = batches.value.map(b => b.priceTwd)
-  return prices.length ? money(Math.min(...prices)) + (new Set(prices).size > 1 ? ' 起' : '') : ''
+  return prices.length ? money(Math.min(...prices)) + (new Set(prices).size > 1 ? tr(' 起') : '') : ''
 })
 const related = computed(() => {
   const p = product.value
@@ -127,12 +131,12 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
 </script>
 
 <template>
-  <nav class="shop-crumbs" aria-label="麵包屑">
-    <router-link to="/shop">首頁</router-link> ／ <router-link to="/shop/products">所有商品</router-link>
+  <nav class="shop-crumbs" :aria-label='tr("麵包屑")'>
+    <router-link to="/shop">{{ tr("首頁") }}</router-link> ／ <router-link to="/shop/products">{{ tr("所有商品") }}</router-link>
     <template v-if="product"> ／ <router-link :to="{ path: '/shop/products', query: { category: product.category } }">{{ product.category }}</router-link></template>
   </nav>
-  <p v-if="loading" role="status">正在載入商品…</p>
-  <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load">重新載入</button> <router-link to="/shop/products">← 返回商品列表</router-link></div>
+  <p v-if="loading" role="status">{{ tr("正在載入商品…") }}</p>
+  <div v-else-if="error" class="shop-error" role="alert">{{ tr(error) }} <button class="shop-button" @click="load">{{ tr("重新載入") }}</button> <router-link to="/shop/products">{{ tr("← 返回商品列表") }}</router-link></div>
   <template v-else-if="product">
     <article class="product-detail">
       <div class="gallery">
@@ -150,111 +154,113 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <router-link :to="{ path: '/shop/products', query: { category: product.category } }">{{ product.category }}</router-link>
           </div>
           <h1>{{ product.title }}</h1>
+          <TranslationNotice :content="product" :fields="{title: product.title, description: product.description, brand: product.brand, category: product.category, work: product.work, specNote: product.specs?.specNote}" />
           <p v-if="product.availability || isAiConcept" class="status-line">
-            <span v-if="product.availability" class="avail" :class="'a-' + product.availability">{{ AVAILABILITY_LABELS[product.availability] }}</span>
-            <span v-if="product.specs?.limited" class="avail a-limited">限定</span>
-            <span v-if="isAiConcept" class="ai-tag">AI 虛構展示商品</span>
+            <span v-if="product.availability" class="avail" :class="'a-' + product.availability">{{ tr(AVAILABILITY_LABELS[product.availability]) }}</span>
+            <span v-if="product.specs?.limited" class="avail a-limited">{{ tr("限定") }}</span>
+            <span v-if="isAiConcept" class="ai-tag">{{ tr("AI 虛構展示商品") }}</span>
           </p>
-          <div class="price-row"><span class="price">{{ preorderOnly ? preorderPrice : displayPrice }}</span><span class="muted" data-testid="shipping-rule">含稅・運費依配送方式於結帳時計算</span></div>
+          <div class="price-row"><span class="price">{{ preorderOnly ? preorderPrice : displayPrice }}</span><span class="muted" data-testid="shipping-rule">{{ tr("含稅・運費依配送方式於結帳時計算") }}</span></div>
+          <ReferencePrice :twd="preorderOnly ? Math.min(...batches.map(b => b.priceTwd)) : selectedSku?.priceTwd ?? Math.min(...product.skus.map(s => s.priceTwd))" notice />
           <div class="engage-row"><FavoriteButton :product-id="product.id" :title="product.title" /></div>
           <ProductAlertPanel :product-id="product.id" />
 
           <template v-if="preorderOnly">
             <div class="preorder-only">
-              <span class="po-pill">預購中</span>
-              <p>此商品目前接受預購，最近一批 <b>{{ shortDate(batches[0].deadlineAt) }}</b> 截單、剩餘配額 <b>{{ batches[0].availableQuota }}</b> 件。可以加入購物車和現貨一起結帳，也可以從下方批次直接預購下單。</p>
-              <a class="shop-button primary" :href="'#batch-' + batches[0].id">選擇預購批次 ↓</a>
+              <span class="po-pill">{{ tr("預購中") }}</span>
+              <p>{{ tr("此商品目前接受預購，最近一批") }} <b>{{ shortDate(batches[0].deadlineAt) }}</b> {{ tr("截單、剩餘配額") }} <b>{{ batches[0].availableQuota }}</b> {{ tr("件。可以加入購物車和現貨一起結帳，也可以從下方批次直接預購下單。") }}</p>
+              <a class="shop-button primary" :href="'#batch-' + batches[0].id">{{ tr("選擇預購批次 ↓") }}</a>
             </div>
           </template>
           <template v-else>
           <fieldset v-if="product.skus.length" class="sku-options">
-            <legend>選擇款式</legend>
+            <legend>{{ tr("選擇款式") }}</legend>
             <label v-for="sku in product.skus" :key="sku.id" class="sku-choice" :class="{ on: selected === sku.id, off: !sku.available }">
               <input v-model="selected" type="radio" name="sku" :value="sku.id" :disabled="!sku.available">
-              <span class="sku-name">{{ sku.label }}<small class="sku-availability" :class="sku.available ? 'ok' : 'none'">{{ sku.available ? '有庫存' : '暫無庫存' }}</small></span>
+              <span class="sku-name">{{ sku.label }}<small class="sku-availability" :class="sku.available ? 'ok' : 'none'">{{ sku.available ? tr('有庫存') : tr('暫無庫存') }}</small></span>
               <strong>{{ money(sku.priceTwd) }}</strong>
             </label>
           </fieldset>
 
-          <div v-if="selectedSku" class="stock-note">現貨供應中・確認下單後保留庫存 30 分鐘，付款後安排出貨</div>
-          <div v-else-if="product.skus.length" class="stock-note none">目前所有款式暫無現貨<template v-if="batches.length">，可參考下方預購批次</template></div>
+          <div v-if="selectedSku" class="stock-note">{{ tr("現貨供應中・確認下單後保留庫存 30 分鐘，付款後安排出貨") }}</div>
+          <div v-else-if="product.skus.length" class="stock-note none">{{ tr("目前所有款式暫無現貨") }}<template v-if="batches.length">{{ tr("，可參考下方預購批次") }}</template></div>
 
           <form class="add-form" @submit.prevent="add()">
             <div class="qty-row">
-              <label for="purchase-quantity">加入數量</label>
+              <label for="purchase-quantity">{{ tr("加入數量") }}</label>
               <div class="stepper">
-                <button type="button" aria-label="減少數量" :disabled="adding||uncertain||!selected||quantity<=1" @click="step(-1)">−</button>
+                <button type="button" :aria-label='tr("減少數量")' :disabled="adding||uncertain||!selected||quantity<=1" @click="step(-1)">−</button>
                 <input id="purchase-quantity" v-model.number="quantity" type="number" min="1" max="99" step="1" required :disabled="adding||uncertain||!selected">
-                <button type="button" aria-label="增加數量" :disabled="adding||uncertain||!selected||quantity>=99" @click="step(1)">+</button>
+                <button type="button" :aria-label='tr("增加數量")' :disabled="adding||uncertain||!selected||quantity>=99" @click="step(1)">+</button>
               </div>
             </div>
             <div class="actions">
-              <button class="shop-button ghost" :disabled="adding||uncertain||!selected">加入購物車</button>
-              <button type="button" class="shop-button primary" data-testid="buy-now" :disabled="adding||uncertain||!selected" @click="buyNow">直接購買</button>
+              <button class="shop-button ghost" :disabled="adding||uncertain||!selected">{{ tr("加入購物車") }}</button>
+              <button type="button" class="shop-button primary" data-testid="buy-now" :disabled="adding||uncertain||!selected" @click="buyNow">{{ tr("直接購買") }}</button>
             </div>
-            <p class="purchase-note">優惠券與優惠碼僅適用購物車結帳；直接購買以原價、免運下單。</p>
+            <p class="purchase-note">{{ tr("優惠券與優惠碼僅適用購物車結帳；直接購買以原價、免運下單。") }}</p>
           </form>
-          <p v-if="message" class="shop-success" role="status">{{ message }} <router-link to="/shop/cart">查看購物車 →</router-link></p>
-          <p v-if="addError" class="shop-error" role="alert">{{ addError }} <router-link to="/shop/cart">核對購物車 →</router-link></p>
-          <p class="purchase-note">加入購物車不保留庫存，價格與可用狀態會在下單時重新核對。付款為綠界測試環境或模擬、配送為模擬演練，不會實際收款或出貨。</p>
+          <p v-if="message" class="shop-success" role="status">{{ tr(message) }} <router-link to="/shop/cart">{{ tr("查看購物車 →") }}</router-link></p>
+          <p v-if="addError" class="shop-error" role="alert">{{ tr(addError) }} <router-link to="/shop/cart">{{ tr("核對購物車 →") }}</router-link></p>
+          <p class="purchase-note">{{ tr("加入購物車不保留庫存，價格與可用狀態會在下單時重新核對。付款為綠界測試環境或模擬、配送為模擬演練，不會實際收款或出貨。") }}</p>
           </template>
         </section>
 
-        <section v-for="b in batches" :id="'batch-' + b.id" :key="b.id" class="preorder-box" :class="{ flash: highlighted === b.id }" :aria-label="'預購批次 ' + b.name">
-          <div class="pre-head"><span class="pre-title">預購批次：{{ b.name }}</span><span class="pre-days">剩 {{ daysLeft(b.deadlineAt) }} 天截單</span></div>
-          <p class="pre-sku">款式：{{ b.skuLabel }}・<b>{{ money(b.priceTwd) }}</b></p>
+        <section v-for="b in batches" :id="'batch-' + b.id" :key="b.id" class="preorder-box" :class="{ flash: highlighted === b.id }" :aria-label="tr('預購批次 {name}', {name: b.name})">
+          <div class="pre-head"><span class="pre-title">{{ tr("預購批次：") }}{{ b.name }}</span><span class="pre-days">{{ tr("剩") }} {{ daysLeft(b.deadlineAt) }} {{ tr("天截單") }}</span></div>
+          <p class="pre-sku">{{ tr("款式：") }}{{ b.skuLabel }}・<b>{{ money(b.priceTwd) }}</b></p>
           <dl class="pre-grid">
-            <div><dt>截單（台北）</dt><dd>{{ taipeiTime(b.deadlineAt) }}</dd></div>
-            <div><dt>預計到貨</dt><dd>{{ b.arrivalFrom }} ～ {{ b.arrivalTo }}</dd></div>
-            <div><dt>付款方式</dt><dd :data-testid="'pre-terms-' + b.id">{{ termsText(b) }}</dd></div>
-            <div><dt>剩餘配額</dt><dd>{{ b.availableQuota }} 件</dd></div>
+            <div><dt>{{ tr("截單（台北）") }}</dt><dd>{{ taipeiTime(b.deadlineAt) }}</dd></div>
+            <div><dt>{{ tr("預計到貨") }}</dt><dd>{{ b.arrivalFrom }} ～ {{ b.arrivalTo }}</dd></div>
+            <div><dt>{{ tr("付款方式") }}</dt><dd :data-testid="'pre-terms-' + b.id">{{ b.paymentMode === 'DEPOSIT' && b.depositTwd ? tr('訂金 {amount}／件，到貨通知後 {days} 天內付尾款', {amount: money(b.depositTwd), days: b.balanceDays ?? 0}) : tr('下單時付清全額') }}</dd></div>
+            <div><dt>{{ tr("剩餘配額") }}</dt><dd>{{ b.availableQuota }} {{ tr("件") }}</dd></div>
           </dl>
-          <p class="pre-note">可以加入購物車和現貨一起結帳（系統自動拆成這個批次的預購訂單），也可以直接預購下單。下單才保留配額，請於時限內付款，到貨前可整筆退款。</p>
+          <p class="pre-note">{{ tr("可以加入購物車和現貨一起結帳（系統自動拆成這個批次的預購訂單），也可以直接預購下單。下單才保留配額，請於時限內付款，到貨前可整筆退款。") }}</p>
           <div class="actions">
-            <button type="button" class="shop-button ghost" :data-testid="'pre-add-' + b.id" :disabled="!!preBusy || preUncertain || b.availableQuota < 1" @click="addPreorder(b)">{{ preBusy === b.id ? '加入中…' : '加入購物車' }}</button>
-            <router-link class="shop-button primary" :to="'/shop/preorders/' + b.id + '/checkout'">直接預購下單</router-link>
+            <button type="button" class="shop-button ghost" :data-testid="'pre-add-' + b.id" :disabled="!!preBusy || preUncertain || b.availableQuota < 1" @click="addPreorder(b)">{{ preBusy === b.id ? tr('加入中…') : tr('加入購物車') }}</button>
+            <router-link class="shop-button primary" :to="'/shop/preorders/' + b.id + '/checkout'">{{ tr("直接預購下單") }}</router-link>
           </div>
-          <p v-if="preMessage[b.id]" role="status" class="shop-success">{{ preMessage[b.id] }} <router-link to="/shop/cart">查看購物車 →</router-link></p>
-          <p v-if="preError[b.id]" role="alert" class="shop-error">{{ preError[b.id] }}</p>
+          <p v-if="preMessage[b.id]" role="status" class="shop-success">{{ tr(preMessage[b.id]) }} <router-link to="/shop/cart">{{ tr("查看購物車 →") }}</router-link></p>
+          <p v-if="preError[b.id]" role="alert" class="shop-error">{{ tr(preError[b.id]) }}</p>
         </section>
       </div>
     </article>
 
     <section class="shop-card desc" aria-labelledby="desc-title">
-      <h2 id="desc-title">商品介紹</h2>
+      <h2 id="desc-title">{{ tr("商品介紹") }}</h2>
       <div class="desc-body">
-        <p class="product-description">{{ product.description || '尚無商品介紹。' }}</p>
+        <p class="product-description">{{ product.description || tr('尚無商品介紹。') }}</p>
         <div class="spec-block">
-          <h3 id="spec-title">商品規格</h3>
+          <h3 id="spec-title">{{ tr("商品規格") }}</h3>
           <table aria-labelledby="spec-title" data-testid="spec-table">
             <tbody>
               <tr v-for="r in specRows" :key="r.k"><th scope="row">{{ r.k }}</th><td>{{ r.v }}</td></tr>
             </tbody>
           </table>
           <template v-if="product.specs?.accessories?.length">
-            <h3>配件與附屬品</h3>
+            <h3>{{ tr("配件與附屬品") }}</h3>
             <ul class="accessories"><li v-for="a in product.specs.accessories" :key="a">{{ a }}</li></ul>
           </template>
           <p v-if="product.specs?.specNote" class="spec-note">{{ product.specs.specNote }}</p>
-          <p v-if="isAiConcept" class="ai-note" role="note">此為 AI 生成的虛構展示商品，名稱、系列、圖片與設定皆為概念內容，非實物攝影，也不是實際製造規格。</p>
-          <p v-else-if="specRows.length < 6" class="muted spec-missing">未列出的規格目前尚未提供。</p>
+          <p v-if="isAiConcept" class="ai-note" role="note">{{ tr("此為 AI 生成的虛構展示商品，名稱、系列、圖片與設定皆為概念內容，非實物攝影，也不是實際製造規格。") }}</p>
+          <p v-else-if="specRows.length < 6" class="muted spec-missing">{{ tr("未列出的規格目前尚未提供。") }}</p>
         </div>
       </div>
     </section>
 
     <ProductReviews :product-id="product.id" :summary="product.ratingSummary" :ai-concept="isAiConcept" />
     <section v-if="recommended.length" class="related" aria-labelledby="recommend-title">
-      <div class="shop-section-head"><h2 id="recommend-title">推薦商品</h2></div>
+      <div class="shop-section-head"><h2 id="recommend-title">{{ tr("推薦商品") }}</h2></div>
       <div class="shop-grid">
         <div v-for="r in recommended" :key="r.card.productId" class="rec">
-          <span class="rec-reason">{{ recommendationLabel(r.card.reason) }}</span>
+          <span class="rec-reason">{{ tr(recommendationLabel(r.card.reason)) }}</span>
           <ProductCard v-if="r.product" :product="r.product" compact />
-          <router-link v-else :to="'/shop/products/' + r.card.productId" class="rec-link">{{ r.card.title }}</router-link>
+          <template v-else><router-link :to="'/shop/products/' + r.card.productId" class="rec-link">{{ r.card.title }}</router-link><TranslationNotice :content="r.card" :fields="{title: r.card.title}" /></template>
         </div>
       </div>
     </section>
     <section v-else-if="related.length" class="related" aria-labelledby="related-title">
-      <div class="shop-section-head"><h2 id="related-title">{{ product.work ? '同作品・同品牌商品' : '同品牌商品' }}</h2></div>
+      <div class="shop-section-head"><h2 id="related-title">{{ product.work ? tr('同作品・同品牌商品') : tr('同品牌商品') }}</h2></div>
       <div class="shop-grid"><ProductCard v-for="p in related" :key="p.id" :product="p" compact /></div>
     </section>
   </template>

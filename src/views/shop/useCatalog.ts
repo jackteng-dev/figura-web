@@ -1,3 +1,4 @@
+import { locale } from '@/i18n'
 import { computed, ref } from 'vue'
 import { publicProducts, type ProductImage, type PublicProduct } from '@/api/catalog'
 import { publicBatches, type PublicBatch } from '@/api/preorders'
@@ -13,6 +14,8 @@ const error = ref('')
 const truncated = ref(false)
 let pending: Promise<void> | null = null
 let loadedAt = 0
+let loadedLocale = locale.value
+let generation = 0
 
 async function readAll<T>(read: (page: number) => Promise<{ items: T[]; pageSize: number; total: number }>) {
   const items: T[] = []
@@ -28,26 +31,30 @@ async function readAll<T>(read: (page: number) => Promise<{ items: T[]; pageSize
 }
 
 async function fetchAll() {
+  const seq = ++generation, language = locale.value
   loading.value = true; error.value = ''
   try {
     const [p, b] = await Promise.all([
       readAll(publicProducts),
       readAll(publicBatches).catch(() => ({ items: [] as PublicBatch[], complete: true }))
     ])
+    if (seq !== generation || language !== locale.value) return
+    loadedLocale = language
     products.value = p.items
     batches.value = b.items
     truncated.value = !p.complete
     loadedAt = Date.now()
   } catch (e: any) {
+    if (seq !== generation || language !== locale.value) return
     error.value = e?.message || '商品暫時無法載入，請稍後重試。'
   } finally {
-    loading.value = false
-    pending = null
+    if (seq === generation) { loading.value = false; pending = null }
   }
 }
 
 /** 讀取共用商品資料；60 秒內重複呼叫沿用快取，force 時重新讀取。 */
 export function loadCatalog(force = false) {
+  if (loadedLocale !== locale.value) { pending = null; loadedAt = 0; loadedLocale = locale.value; products.value = [] }
   if (pending) return pending
   if (!force && loadedAt && Date.now() - loadedAt < 60_000) return Promise.resolve()
   pending = fetchAll()
@@ -101,14 +108,15 @@ export function buyState(p: PublicProduct): BuyState {
   return full ? { kind: 'pre-full', batch: full } : { kind: 'out' }
 }
 
-function countBy(key: (p: PublicProduct) => string | null) {
+function countBy(field: 'category' | 'brand' | 'work') {
   const m = new Map<string, number>()
-  for (const p of products.value) { const k = key(p); if (k) m.set(k, (m.get(k) || 0) + 1) }
-  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant')).map(([name, count]) => ({ name, count }))
+  for (const p of products.value) { const k = p[field]; if (k) m.set(k, (m.get(k) || 0) + 1) }
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], locale.value)).map(([name, count]) => ({ name, count,
+    translatedFields: products.value.filter(p => p[field] === name).every(p => p.translatedFields?.includes(field)) ? ['name'] : [] }))
 }
-export const categories = computed(() => countBy(p => p.category))
-export const brands = computed(() => countBy(p => p.brand))
-export const works = computed(() => countBy(p => p.work))
+export const categories = computed(() => countBy('category'))
+export const brands = computed(() => countBy('brand'))
+export const works = computed(() => countBy('work'))
 
 /** 距截單天數（無條件進位）；已過期回傳 0。 */
 export function daysLeft(deadlineAt: string) {
@@ -116,7 +124,7 @@ export function daysLeft(deadlineAt: string) {
   return Math.max(0, Math.ceil(ms / 86_400_000))
 }
 export function shortDate(value: string) {
-  return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric' }).format(new Date(value))
+  return new Intl.DateTimeFormat(locale.value, { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric' }).format(new Date(value))
 }
 
 /** 預購入口連到商品頁並捲到該批次（商品頁就能選批次下單，不必多經過批次頁）。 */

@@ -1,3 +1,5 @@
+import { localeUrl } from '@/i18n'
+import type { LocalizedContent, Locale } from '@/utils/i18n'
 import api from '@/api/api'
 import type { PublicModel } from '@/api/models'
 
@@ -21,7 +23,7 @@ export const EDITION_LABELS: Record<string, string> = { STANDARD: '一般版', L
 export const AVAILABILITY_LABELS: Record<Availability, string> = { IN_STOCK: '現貨', PREORDER: '預購中', SOLD_OUT: '售完' }
 export interface ProductWrite { title: string; brand: string; category: string; description: string; expectedVersion: number; skus: Sku[]; brandId?:string; categoryId?:string; workId?:string|null; specs?: ProductSpecs }
 export interface AdminProduct extends Omit<ProductWrite, 'expectedVersion'> { id: string; status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; version: number; image:ProductImage|null; brandId:string; categoryId:string; workId:string|null; work:string|null; specs: ProductSpecs; contentOrigin: 'REAL' | 'AI_CONCEPT' }
-export interface PublicProduct { id: string; title: string; brand: string; category: string; description: string; work:string|null; image:ProductImage|null; skus: { id: string; label: string; priceTwd: number; available: boolean }[]
+export interface PublicProduct extends LocalizedContent { id: string; title: string; brand: string; category: string; description: string; work:string|null; image:ProductImage|null; skus: { id: string; label: string; priceTwd: number; available: boolean }[]
   specs?: ProductSpecs; contentOrigin?: 'REAL' | 'AI_CONCEPT'; availability?: Availability; minPriceTwd?: number | null; preorder?: PreorderSummary | null; updatedAt?: string | null
   /** Only on product detail (Commerce V3 P5); null average means no approved reviews. */
   ratingSummary?: { average: number | null; stars: Record<string, number>; total: number } | null
@@ -29,7 +31,7 @@ export interface PublicProduct { id: string; title: string; brand: string; categ
 /** 後端搜尋條件（GET /catalog/products）。 */
 export interface ProductSearch { q?: string; brandId?: string[]; workId?: string[]; categoryId?: string[]; manufacturer?: string[]; availability?: Availability[]; priceMin?: number; priceMax?: number
   scale?: string[]; material?: string[]; productType?: string[]; edition?: string[]; limited?: boolean; sort?: string; page?: number; pageSize?: number }
-export interface FacetValue { value: string; label: string; count: number }
+export interface FacetValue extends LocalizedContent { value: string; label: string; count: number }
 export interface Facets { brands: FacetValue[]; works: FacetValue[]; categories: FacetValue[]; manufacturers: FacetValue[]; availability: FacetValue[]; scales: FacetValue[]; materials: FacetValue[]; productTypes: FacetValue[]; editions: FacetValue[]; priceMin: number | null; priceMax: number | null; total: number }
 function searchQuery(s: ProductSearch) {
   const u = new URLSearchParams()
@@ -40,19 +42,19 @@ function searchQuery(s: ProductSearch) {
   }
   return u.toString()
 }
-async function publicGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch('/api/catalog' + path, { credentials: 'same-origin', signal })
+async function publicGet<T>(path: string, signal?: AbortSignal, language?: Locale): Promise<T> {
+  const response = await fetch(localeUrl('/api/catalog' + path, language), { credentials: 'same-origin', signal })
   const result = await response.json().catch(() => ({}))
   if (!response.ok || result.code !== 0) throw new Error(response.status === 400 ? (result.message || '搜尋條件不正確') : '商品暫時無法載入，請稍後重試。')
   return result.data
 }
 export const searchProducts = (s: ProductSearch, signal?: AbortSignal) => publicGet<Page<PublicProduct>>('/products?' + searchQuery(s), signal)
-export const productFacets = (s: ProductSearch, signal?: AbortSignal) => { const { sort, page, pageSize, ...rest } = s; return publicGet<Facets>('/facets?' + searchQuery(rest), signal) }
+export const productFacets = (s: ProductSearch, signal?: AbortSignal, language?: Locale) => { const { sort, page, pageSize, ...rest } = s; return publicGet<Facets>('/facets?' + searchQuery(rest), signal, language) }
 export interface Page<T> { items: T[]; page: number; pageSize: number; total: number }
 
 // Public reads never enter the staff refresh / redirect interceptor.
 async function publicRead<T>(path: string): Promise<T> {
-  const response = await fetch('/api/catalog/products' + path, { credentials: 'same-origin' })
+  const response = await fetch(localeUrl('/api/catalog/products' + path), { credentials: 'same-origin' })
   const result = await response.json()
   if (!response.ok || result.code !== 0) throw new Error(response.status === 404 ? '找不到商品，可能已下架。' : '商品暫時無法載入，請稍後重試。')
   return result.data

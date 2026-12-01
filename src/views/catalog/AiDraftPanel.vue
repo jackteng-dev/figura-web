@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { onMounted, ref, watch } from 'vue'
 import { aiStatus, createProductDraft, productDrafts, type Draft } from '@/api/ai'
 import type { Page } from '@/api/catalog'
@@ -44,7 +46,7 @@ async function turn(next: number) { if (frozen.value || props.disabled) return; 
 <template><section v-if="has('ai.product-drafts.create') || has('ai.product-drafts.read')" class="ai-drafts">
   <h3>AI 商品草稿</h3><p>AI 草稿，請逐項確認。套用只會複製到編輯表單，仍須使用正常「儲存草稿」以目前商品版本儲存。</p>
   <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p><p v-if="busy" role="status">處理中，請等待完成後再切換或新增商品。</p>
-  <button type="button" :disabled="disabled || frozen" @click="load">重新載入</button>
+  <button type="button" :disabled="disabled || frozen" @click="load">{{ tr("重新載入") }}</button>
   <template v-if="pending"><p>未確認操作：{{ pending.label }} · {{ pending.requestId }}</p>
     <p v-if="!busy" role="alert">此商品的 AI 草稿結果尚未確認，已保留原操作編號與完整內容。切換商品後再返回仍可重試；重整頁面會清除記憶體，請先核對歷史草稿。</p>
     <button type="button" :disabled="disabled || busy" @click="execute">重試原操作（相同 requestId 與內容）</button>
@@ -63,7 +65,7 @@ async function turn(next: number) { if (frozen.value || props.disabled) return; 
   </template>
   <template v-if="productId && has('ai.product-drafts.read')"><h4>此商品歷史 AI 草稿</h4><p v-if="previous && !previous.items.length">尚無草稿。</p>
     <ul><li v-for="d in previous?.items" :key="d.id"><button type="button" :disabled="disabled || frozen" @click="draft = d">{{ d.output.title || '未命名草稿' }}・{{ d.actorUsername }}・{{ loyaltyTime(d.createdAt) }}</button></li></ul>
-    <div v-if="previous && previous.total > previous.pageSize"><button type="button" :disabled="disabled || frozen || page <= 1" @click="turn(page - 1)">上一頁</button> 第 {{ page }} 頁 <button type="button" :disabled="disabled || frozen || page * previous.pageSize >= previous.total" @click="turn(page + 1)">下一頁</button></div>
+    <div v-if="previous && previous.total > previous.pageSize"><button type="button" :disabled="disabled || frozen || page <= 1" @click="turn(page - 1)">{{ tr("上一頁") }}</button> 第 {{ page }} 頁 <button type="button" :disabled="disabled || frozen || page * previous.pageSize >= previous.total" @click="turn(page + 1)">{{ tr("下一頁") }}</button></div>
   </template>
   <p v-else-if="has('ai.product-drafts.read') && !productId">先儲存商品後，可查看與此商品關聯的歷史草稿。</p>
 </section></template>

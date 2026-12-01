@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { computed, onMounted, ref } from 'vue'
 import { reconBatches, reconDetail, createRecon, importStatement, resolveRecon, closeRecon, financeSummary, reconExportUrl, type ReconBatch, type ReconDetail, type FinanceSummary, type Provider } from '@/api/finance'
 import { financeStatus, financePeriod, CSV_HEADER, csvTextError, readStatementFile } from '@/utils/finance'
@@ -49,7 +51,7 @@ async function report() {
 onMounted(load)
 </script>
 <template><section class="phase9"><h1>財務對帳 <span class="mock-badge">模擬</span></h1><p>模擬對帳與收退款報表。期間以台北時間計算，起含迄不含，最多 366 天。列表最近 500 筆。</p>
- <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="notice" role="status" class="success">{{ notice }}</p><p v-if="busy" role="status">處理中…</p><button :disabled="frozen" @click="load">重新載入</button><template v-if="pending"><p>未確認操作：{{ pending.label }} · {{ pending.requestId }}。請重試原操作；表單與選取已鎖定。</p><button :disabled="busy" @click="execute">重試原操作</button></template>
+ <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="notice" role="status" class="success">{{ notice }}</p><p v-if="busy" role="status">處理中…</p><button :disabled="frozen" @click="load">{{ tr("重新載入") }}</button><template v-if="pending"><p>未確認操作：{{ pending.label }} · {{ pending.requestId }}。請重試原操作；表單與選取已鎖定。</p><button :disabled="busy" @click="execute">重試原操作</button></template>
  <fieldset :disabled="frozen"><legend>期間與來源</legend><label>起始時間（台北）<input v-model="from" type="datetime-local" required></label><label>結束時間（不含）<input v-model="to" type="datetime-local" required></label><label>來源<select v-model="provider"><option value="MOCK">MOCK（模擬）</option><option value="ECPAY_TEST">綠界測試（模擬）</option></select></label><button v-if="has('finance.recon.create')" :disabled="!ready" @click="create">建立模擬對帳批次</button><button v-if="has('finance.summary')" @click="report">查詢財務摘要</button></fieldset>
  <section v-if="summaryReady"><h2>期間財務摘要</h2><div class="table-scroll"><table><thead><tr><th>來源</th><th>收款</th><th>退款</th><th>手續費</th><th>淨額</th></tr></thead><tbody><tr v-for="s in summary" :key="s.provider"><td><span v-if="s.mock" class="mock-badge">模擬</span> {{ s.provider }} · {{ s.label }}</td><td>{{ money(s.receiptsTwd) }}</td><td>{{ money(s.refundsTwd) }}</td><td>{{ money(s.feesTwd) }}</td><td>{{ money(s.netTwd) }}</td></tr></tbody></table></div></section>
  <template v-if="ready"><h2>模擬對帳批次</h2><div class="table-scroll"><table><thead><tr><th>來源／編號</th><th>期間</th><th>狀態</th><th>系統／對帳單</th><th>操作</th></tr></thead><tbody><tr v-for="b in rows" :key="b.id"><td><span class="mock-badge">模擬</span> {{ b.provider }}<br>{{ b.id }}</td><td>{{ loyaltyTime(b.fromAt) }} ～ {{ loyaltyTime(b.toAt) }}</td><td>{{ financeStatus(b.status) }}</td><td>{{ b.systemCount }} 筆 · {{ money(b.systemTwd) }}<br>{{ b.statementCount }} 筆 · {{ money(b.statementTwd) }}</td><td><button v-if="has('finance.recon.detail')" :disabled="frozen" @click="open(b.id)">詳情</button></td></tr><tr v-if="!rows.length"><td colspan="5">尚無批次。</td></tr></tbody></table></div></template>

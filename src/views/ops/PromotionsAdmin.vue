@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -106,7 +108,7 @@ watch(id, async () => { editing.value = false; detail.value = undefined; error.v
 <template><section class="card promotions-admin"><div class="card-body">
  <p v-if="id"><router-link to="/admin/promotions">← 行銷活動列表</router-link></p><h1>{{ id ? '行銷活動詳情' : '行銷活動' }}</h1>
  <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="success" role="status" class="success">{{ success }}</p><p v-if="busy" role="status">處理中…</p>
- <button :disabled="frozen" @click="load">重新載入</button><button v-if="pending" :disabled="busy" @click="execute">重試原操作：{{ pending.label }}</button>
+ <button :disabled="frozen" @click="load">{{ tr("重新載入") }}</button><button v-if="pending" :disabled="busy" @click="execute">重試原操作：{{ pending.label }}</button>
  <template v-if="!id"><div class="actions"><label>活動狀態<select v-model="filter" :disabled="frozen" @change="load"><option value="">全部</option><option value="DRAFT">草稿</option><option value="ACTIVE">已啟用（含尚未開始／已到期）</option><option value="PAUSED">已暫停</option><option value="ENDED">已結束</option></select></label><button v-if="has('promotions.create')" :disabled="frozen || !ready" @click="editing = true">建立活動</button></div>
   <div class="table-scroll"><table><thead><tr><th>活動／類型</th><th>實際狀態</th><th>期間（台北）</th><th>使用／上限</th><th>預算使用／上限</th><th>已發券／上限</th><th>操作</th></tr></thead><tbody><tr v-for="p in rows" :key="p.id"><td>{{ p.name }}<br>{{ promotionKinds[p.kind] }} · {{ { AUTO: '自動', CODE: '優惠碼', CLAIM: '領券' }[p.triggerMode] }}</td><td>{{ promotionStatuses[p.effectiveStatus] }}</td><td>{{ promotionTime(p.startsAt) }}<br>～ {{ promotionTime(p.endsAt) }}</td><td>{{ p.usedCount }}／{{ p.totalLimit ?? '不限' }}</td><td>{{ money(p.usedTwd) }}／{{ p.budgetTwd == null ? '不限' : money(p.budgetTwd) }}</td><td>{{ p.issuedCount }}／{{ p.issueLimit ?? '不限' }}</td><td><router-link v-if="has('promotions.detail') && !pending" :to="'/admin/promotions/' + p.id">查看詳情</router-link></td></tr></tbody></table></div><p v-if="ready && !rows.length">沒有符合條件的活動。</p>
  </template>

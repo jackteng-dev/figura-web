@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import '@/style.css'
+import { i18n } from '@/i18n'
 import App from '@/App.vue'
 import router from '@/router/index'
 import { installSeo } from '@/seo/head'
@@ -48,6 +49,7 @@ pinia.use(piniaPluginPersistedstate)
 //     sessionStorage.setItem('isPageRefresh', 'true')  // 用字串 'true'
 //   });
 app.use(pinia)
+app.use(i18n)
 app.use(router)
 installSeo(router)
 app.mount('#app')

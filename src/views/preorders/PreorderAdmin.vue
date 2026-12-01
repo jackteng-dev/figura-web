@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { adminProducts, type AdminProduct } from '@/api/catalog'
@@ -114,7 +116,7 @@ onMounted(load)
     <p v-if="!has('preorders.create') && !has('preorders.update')">目前為唯讀，不能新增或編輯批次。</p>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p><p v-if="loading" role="status">載入中…</p>
     <div class="actions"><button :disabled="loading || sending" @click="load">重讀資料</button><button v-if="has('preorders.create')" :disabled="!ready || locked" @click="begin()">新增預購批次</button></div>
-    <p v-if="pending">待核對操作：{{ pending.body.requestId }}</p><button v-if="pending" :disabled="sending" @click="send">重試同一操作</button>
+    <p v-if="pending">待核對操作：{{ pending.body.requestId }}</p><button v-if="pending" :disabled="sending" @click="send">{{ tr("重試同一操作") }}</button>
     <form v-if="editing" @submit.prevent="save">
       <h2>{{ editId ? '編輯草稿' : '新增預購批次' }}</h2>
       <fieldset :disabled="locked || stale">
@@ -129,10 +131,10 @@ onMounted(load)
         <div class="columns"><label>預計到貨起日<input v-model="form.arrivalFrom" type="date" required></label><label>預計到貨迄日<input v-model="form.arrivalTo" type="date" required></label></div>
         <label>異動原因<textarea v-model="form.note" required maxlength="500" /></label>
       </fieldset>
-      <button type="submit" :disabled="locked || stale || !ready">保存批次草稿</button><button type="button" :disabled="locked" @click="editing = false">關閉編輯</button>
+      <button type="submit" :disabled="locked || stale || !ready">保存批次草稿</button><button type="button" :disabled="locked" @click="editing = false">{{ tr("關閉編輯") }}</button>
     </form>
     <div class="batch-list"><article v-for="b in rows" :key="b.id"><h2>{{ b.name }}</h2><p>{{ b.productTitle }} · {{ b.skuLabel }}</p><p>{{ states[b.status] }} · NT$ {{ b.priceTwd.toLocaleString() }} · 配額 {{ b.capacity }} · 版本 {{ b.version }}</p><p>{{ termsText(b) }}</p><p>截止：{{ taipeiTime(b.deadlineAt) }}（台北）</p><button v-if="has('preorders.detail')" :disabled="!ready || locked || loading" @click="inspect(b)">查看 {{ b.name }}</button></article><p v-if="ready && !rows.length">尚無預購批次。</p></div>
-    <div class="actions"><button :disabled="page === 1 || loading || locked" @click="page--; load()">上一頁</button><span>第 {{ page }} 頁 · 共 {{ total }} 筆</span><button :disabled="page * 20 >= total || loading || locked" @click="page++; load()">下一頁</button></div>
+    <div class="actions"><button :disabled="page === 1 || loading || locked" @click="page--; load()">{{ tr("上一頁") }}</button><span>第 {{ page }} 頁 · 共 {{ total }} 筆</span><button :disabled="page * 20 >= total || loading || locked" @click="page++; load()">{{ tr("下一頁") }}</button></div>
     <section v-if="selected" class="batch-detail"><h2>批次詳情：{{ selected.name }}</h2><p>{{ selected.description }}</p><p>配額 {{ selected.capacity }} · 保留 {{ selected.heldQuantity }} · 已付款 {{ selected.paidQuantity }}（獨立預購配額）</p><p>預計到貨：{{ selected.arrivalFrom }} ～ {{ selected.arrivalTo }}</p><p>付款條件：{{ termsText(selected) }}<template v-if="selected.balanceCalledAt"> · 已於 {{ taipeiTime(selected.balanceCalledAt) }} 通知尾款</template> · 已登記到貨 {{ selected.receivedQuantity }}</p>
       <div class="actions"><button v-if="selected.status === 'DRAFT' && has('preorders.update')" :disabled="!ready || locked || stale" @click="begin(selected)">編輯批次草稿</button><router-link v-if="selected.openedAt" :to="'/shop/preorders/' + selected.id">查看顧客頁</router-link></div>
       <form v-if="!editing && selected.status !== 'CLOSED' && (has('preorders.open') || has('preorders.close'))" @submit.prevent>

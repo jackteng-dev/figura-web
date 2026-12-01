@@ -1,3 +1,5 @@
+import { localeUrl } from '@/i18n'
+import type { LocalizedContent } from '@/utils/i18n'
 import api from './api'
 import { customerRequest } from './customer'
 
@@ -14,8 +16,8 @@ export interface PublicReview {
 export interface OwnReview { id: string; productId: string; rating: number; title: string; body: string; status: ReviewStatus; version: number; images: ReviewImage[] }
 export interface RatingSummary { average: number | null; stars: Record<string, number>; total: number }
 export interface Applied { id: string; status: ReviewStatus; version: number; replayed: boolean }
-export interface Card { productId: string; title: string; reason: RecommendationReason }
-export interface CalendarEvent {
+export interface Card extends LocalizedContent { productId: string; title: string; reason: RecommendationReason }
+export interface CalendarEvent extends LocalizedContent {
   type: 'RELEASE' | 'PREORDER_DEADLINE' | 'PREORDER_ARRIVAL' | string; id: string; productId: string | null; title: string
   start: string | null; end: string | null; allDay: boolean; monthOnly: boolean; month: string | null; estimated: boolean
 }
@@ -24,7 +26,7 @@ export interface ReviewWrite { requestId: string; expectedVersion: number; ratin
 export interface Command { requestId: string; expectedVersion: number }
 
 async function publicGet<T>(path: string): Promise<T> {
-  const response = await fetch('/api/catalog' + path, { credentials: 'same-origin' })
+  const response = await fetch(localeUrl('/api/catalog' + path), { credentials: 'same-origin' })
   const result = await response.json().catch(() => ({}))
   if (!response.ok || result.code !== 0) throw new Error(result.message || '資料暫時無法載入，請稍後重試。')
   return result.data
@@ -34,7 +36,7 @@ export const productReviews = (product: string, page = 1) => publicGet<PublicRev
 export const recommendations = (product: string) => publicGet<Card[]>(`/products/${id(product)}/recommendations`)
 export const homeSections = () => publicGet<HomeSections>('/home-sections')
 export const calendarEvents = (from: string, months: number) => publicGet<CalendarEvent[]>(`/calendar?from=${id(from)}&months=${months}`)
-export const publicIcsUrl = (from: string, months: number) => `/api/catalog/calendar.ics?from=${id(from)}&months=${months}`
+export const publicIcsUrl = (from: string, months: number) => localeUrl(`/api/catalog/calendar.ics?from=${id(from)}&months=${months}`)
 export const privateIcsUrl = (from: string, months: number) => `/api/customer/calendar.ics?from=${id(from)}&months=${months}`
 
 export const ownReviews = () => customerRequest<OwnReview[]>('/reviews')
@@ -50,7 +52,7 @@ export const deleteReviewImage = (review: string, position: number, body: Comman
 export const voteReview = (review: string, body: Command & { helpful: boolean }) => customerRequest<Applied>(`/reviews/${id(review)}/vote`, 'PUT', body)
 export const reportReview = (review: string, body: Command & { reason: ReportReason; note: string }) => customerRequest<Applied>(`/reviews/${id(review)}/reports`, 'POST', body)
 export const recordBrowsing = (product: string) => customerRequest<void>(`/browsing/${id(product)}`, 'POST')
-export const browsing = () => customerRequest<Card[]>('/browsing')
+export const browsing = () => customerRequest<Card[]>(localeUrl('/api/customer/browsing').replace('/api/customer', ''))
 export const clearBrowsing = () => customerRequest<void>('/browsing', 'DELETE')
 export const personalization = () => customerRequest<{ enabled: boolean }>('/personalization')
 export const setPersonalization = (enabled: boolean) => customerRequest<{ enabled: boolean }>('/personalization', 'PUT', { enabled })

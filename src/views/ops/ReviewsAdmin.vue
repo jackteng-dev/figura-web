@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { computed, onMounted, ref } from 'vue'
 import * as reviews from '@/api/reviews'
 import { REPORT_REASON_LABELS, reviewStatus, stars } from '@/utils/reviews'
@@ -46,7 +48,7 @@ const demo = (r: reviews.StaffReview) => r.is_demo === true || r.is_demo === 1
 <template><section class="phase9"><h1>評價審核</h1>
  <p>只有核准的評價會公開；顧客名字公開時會遮罩，商家回覆不顯示員工姓名。累積 3 筆未處理檢舉的評價會自動退回待審核，需先處理檢舉才能再核准。</p>
  <StockActionStatus :busy="busy" :frozen="frozen" :error="error" :notice="notice" :pending="pending" @reload="load" @retry="execute" />
- <form @submit.prevent="filter"><fieldset :disabled="frozen"><legend>篩選</legend><label>狀態<select v-model="status"><option value="">全部</option><option v-for="s in ['PENDING', 'APPROVED', 'REJECTED', 'HIDDEN', 'DELETED']" :key="s" :value="s">{{ reviewStatus(s) }}</option></select></label><button>查詢</button></fieldset></form>
+ <form @submit.prevent="filter"><fieldset :disabled="frozen"><legend>篩選</legend><label>狀態<select v-model="status"><option value="">全部</option><option v-for="s in ['PENDING', 'APPROVED', 'REJECTED', 'HIDDEN', 'DELETED']" :key="s" :value="s">{{ reviewStatus(s) }}</option></select></label><button>{{ tr("查詢") }}</button></fieldset></form>
  <p v-if="has('reviews.reports.list')">未處理檢舉：{{ openReports.length }} 筆<template v-if="openReports.length">（<button class="link" :disabled="frozen" v-for="r in openReports.slice(0, 5)" :key="r.id" @click="open(r.review_id)">{{ REPORT_REASON_LABELS[r.reason] }}</button>）</template></p>
  <div v-if="ready" class="table-scroll"><table><thead><tr><th>評分／標題</th><th>狀態</th><th>有幫助</th><th>未處理檢舉</th><th>建立時間</th><th></th></tr></thead><tbody>
   <tr v-for="r in rows" :key="r.id" :class="{ selected: r.id === selected }"><td>{{ stars(r.rating) }} {{ r.title || '（已刪除）' }}<span v-if="demo(r)">（示範）</span></td><td>{{ reviewStatus(r.status) }}</td><td>{{ r.helpful_count }}</td><td>{{ r.report_open_count }}</td><td>{{ r.created_at }}</td>

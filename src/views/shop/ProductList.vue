@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+import { locale } from '@/i18n'
+import TranslationNotice from '@/components/TranslationNotice.vue'
 // 商品列表：搜尋、篩選、排序與分頁都由後端處理（GET /catalog/products、/catalog/facets），
 // 網址參數是唯一狀態來源，可分享、可上一頁。舊網址參數（type、category／brand／work 名稱、min、max、sort）照常可用。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -36,7 +39,6 @@ function setQuery(patch: Record<string, string | undefined>) {
   if (!('page' in patch)) delete next.page
   router.push({ path: '/shop/products', query: next })
 }
-const toggle = (k: string, v: string) => setQuery({ [k]: str(k) === v ? undefined : v })
 /** 多選代碼（比例、材質、類型、版本）以逗號存在網址。 */
 function toggleMulti(k: string, v: string) { const cur = list(k); setQuery({ [k]: (cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]).join(',') || undefined }) }
 
@@ -53,6 +55,7 @@ const criteria = computed<ProductSearch>(() => ({
 // 全站選項（不帶任何條件查詢一次）只用來把網址上的名稱對應成 ID；條件內選項與筆數另外查
 const allFacets = ref<Facets>()
 let controller: AbortController | undefined
+watch(locale, () => { allFacets.value = undefined; products.value = []; facets.value = undefined })
 async function run() {
   controller?.abort(); controller = new AbortController(); const signal = controller.signal
   loading.value = true; error.value = ''; aiNote.value = ''; aiResults.value = false
@@ -72,14 +75,30 @@ async function run() {
       } catch (e) { if (signal.aborted) return; aiNote.value = semanticFallbackNote('KEYWORD', 'UNAVAILABLE') }
     }
     if (!allFacets.value && (category.value || brand.value || work.value)) allFacets.value = await productFacets({}, signal)
-    const ids = { categoryId: [idOf(allFacets.value?.categories, category.value)].filter(Boolean) as string[], brandId: [idOf(allFacets.value?.brands, brand.value)].filter(Boolean) as string[], workId: [idOf(allFacets.value?.works, work.value)].filter(Boolean) as string[] }
+    const legacy = {category: category.value, brand: brand.value, work: work.value}
+    const sources = [allFacets.value]
+    const resolve = () => ({category: idOf(sources.flatMap(f => f?.categories || []), legacy.category), brand: idOf(sources.flatMap(f => f?.brands || []), legacy.brand), work: idOf(sources.flatMap(f => f?.works || []), legacy.work)})
+    let resolved = resolve()
+    // Old shared URLs contain names. Resolve across UI locales once, then keep stable
+    // IDs in the URL so changing language cannot silently change the selected master.
+    for (const language of ['zh-Hant', 'en', 'ja'] as const) {
+      if (!Object.values(resolved).includes('unknown')) break
+      if (language !== locale.value) { sources.push(await productFacets({}, signal, language)); resolved = resolve() }
+    }
+    if (signal.aborted) return
+    if (Object.values(legacy).some(Boolean) && !Object.values(resolved).includes('unknown')) {
+      const query: LocationQueryRaw = {...route.query}
+      for (const key of ['category', 'brand', 'work'] as const) if (legacy[key]) { delete query[key]; query[key + 'Id'] = resolved[key] }
+      await router.replace({path: route.path, query}); return
+    }
+    const ids = { categoryId: list('categoryId').length ? list('categoryId') : [resolved.category].filter(Boolean) as string[], brandId: list('brandId').length ? list('brandId') : [resolved.brand].filter(Boolean) as string[], workId: list('workId').length ? list('workId') : [resolved.work].filter(Boolean) as string[] }
     if ([...ids.categoryId, ...ids.brandId, ...ids.workId].includes('unknown')) { products.value = []; total.value = 0; facets.value = await productFacets({ ...criteria.value }, signal); return }
     const s = { ...criteria.value, ...ids, page: page.value, pageSize: PAGE_SIZE }
     const [result, f] = await Promise.all([searchProducts(s, signal), productFacets(s, signal)])
     if (signal.aborted) return
     products.value = result.items; total.value = result.total; facets.value = f
   } catch (e: any) {
-    if (e?.name !== 'AbortError') error.value = e?.message || '商品暫時無法載入，請稍後重試。'
+    if (e?.name !== 'AbortError') error.value = e?.message || tr('商品暫時無法載入，請稍後重試。')
   } finally { if (!signal.aborted) loading.value = false }
 }
 watch(() => route.fullPath, () => { if (route.path === '/shop/products') run() }, { immediate: true })
@@ -87,18 +106,19 @@ onBeforeUnmount(() => controller?.abort())
 
 const pageCount = computed(() => aiResults.value ? 1 : Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const pages = computed(() => { const n = pageCount.value, c = page.value; const set = new Set([1, n, c - 1, c, c + 1].filter(x => x >= 1 && x <= n)); return [...set].sort((a, b) => a - b) })
-const heading = computed(() => q.value ? `「${q.value}」的搜尋結果` : category.value || work.value || brand.value || (type.value === 'stock' ? '現貨商品' : type.value === 'pre' ? '預購中商品' : type.value === 'out' ? '已售完商品' : '所有商品'))
+const heading = computed(() => q.value ? tr('搜尋結果：{query}', {query: q.value}) : category.value || work.value || brand.value || tr(type.value === 'stock' ? '現貨商品' : type.value === 'pre' ? '預購中商品' : type.value === 'out' ? '已售完商品' : '所有商品'))
 const chips = computed(() => [
-  q.value && { k: 'q', label: '關鍵字：' + q.value },
-  type.value && { k: 'type', label: AVAILABILITY_LABELS[TYPES[type.value]] || type.value },
+  ...(['categoryId', 'brandId', 'workId'] as const).flatMap((key, i) => list(key).length ? [{k: key, label: list(key).map(id => [facets.value?.categories, facets.value?.brands, facets.value?.works][i]?.find(x => x.value === id)?.label || id).join(', ')}] : []),
+  q.value && { k: 'q', label: tr('關鍵字：') + q.value },
+  type.value && { k: 'type', label: tr(AVAILABILITY_LABELS[TYPES[type.value]] || type.value) },
   category.value && { k: 'category', label: category.value },
   work.value && { k: 'work', label: work.value },
   brand.value && { k: 'brand', label: brand.value },
-  list('scale').length && { k: 'scale', label: '比例：' + list('scale').map(scaleLabel).join('、') },
-  list('material').length && { k: 'material', label: '材質：' + list('material').map(x => MATERIAL_LABELS[x] || x).join('、') },
-  list('ptype').length && { k: 'ptype', label: '類型：' + list('ptype').map(x => TYPE_LABELS[x] || x).join('、') },
-  list('edition').length && { k: 'edition', label: '版本：' + list('edition').map(x => EDITION_LABELS[x] || x).join('、') },
-  str('limited') === '1' && { k: 'limited', label: '只看限定' },
+  list('scale').length && { k: 'scale', label: tr('比例：') + list('scale').map(x => tr(scaleLabel(x))).join('、') },
+  list('material').length && { k: 'material', label: tr('材質：') + list('material').map(x => tr(MATERIAL_LABELS[x] || x)).join('、') },
+  list('ptype').length && { k: 'ptype', label: tr('類型：') + list('ptype').map(x => tr(TYPE_LABELS[x] || x)).join('、') },
+  list('edition').length && { k: 'edition', label: tr('版本：') + list('edition').map(x => tr(EDITION_LABELS[x] || x)).join('、') },
+  str('limited') === '1' && { k: 'limited', label: tr('只看限定') },
   (minP.value || maxP.value) && { k: 'price', label: `NT$ ${minP.value || 0}–${maxP.value || '∞'}` }
 ].filter(Boolean) as { k: string; label: string }[])
 function clearChip(k: string) { k === 'price' ? setQuery({ min: undefined, max: undefined }) : setQuery({ [k]: undefined }) }
@@ -113,72 +133,72 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
 
 <template>
   <section class="list-page">
-    <nav class="shop-crumbs" aria-label="麵包屑"><router-link to="/shop">首頁</router-link> ／ <span>{{ heading }}</span></nav>
+    <nav class="shop-crumbs" :aria-label='tr("麵包屑")'><router-link to="/shop">{{ tr("首頁") }}</router-link> ／ <span>{{ heading }}</span></nav>
     <div class="list-head">
       <h1>{{ heading }}</h1>
-      <span class="total" role="status">共 {{ total }} 件商品</span>
-      <button type="button" class="shop-button ghost filter-toggle" :aria-expanded="showFilters" aria-controls="list-filters" @click="showFilters = !showFilters">篩選條件</button>
+      <span class="total" role="status">{{tr('共 {count} 件商品', {count: total})}}</span>
+      <button type="button" class="shop-button ghost filter-toggle" :aria-expanded="showFilters" aria-controls="list-filters" @click="showFilters = !showFilters">{{ tr("篩選條件") }}</button>
     </div>
     <div class="toolbar">
-      <label v-if="!semanticDisabled"><input v-model="smart" type="checkbox" @change="run"> 智慧搜尋（實驗）</label>
-      <span v-if="smart && !smartEligible" class="muted">輸入 1–200 字、未選篩選條件且使用相關度排序時可用；目前使用一般搜尋。</span>
-      <router-link v-if="!imageSearchDisabled" to="/shop/image-search">以圖搜圖（實驗）</router-link>
+      <label v-if="!semanticDisabled"><input v-model="smart" type="checkbox" @change="run"> {{ tr("智慧搜尋（實驗）") }}</label>
+      <span v-if="smart && !smartEligible" class="muted">{{ tr("輸入 1–200 字、未選篩選條件且使用相關度排序時可用；目前使用一般搜尋。") }}</span>
+      <router-link v-if="!imageSearchDisabled" to="/shop/image-search">{{ tr("以圖搜圖（實驗）") }}</router-link>
     </div>
     <p v-if="aiNote" class="muted" role="status">{{ aiNote }}</p>
-    <p v-if="aiResults" class="muted">智慧搜尋最多顯示 24 件；選擇篩選或其他排序會使用一般搜尋。</p>
+    <p v-if="aiResults" class="muted">{{ tr("智慧搜尋最多顯示 24 件；選擇篩選或其他排序會使用一般搜尋。") }}</p>
 
     <div class="layout">
-      <aside id="list-filters" class="filters" :class="{ open: showFilters }" aria-label="篩選條件">
+      <aside id="list-filters" class="filters" :class="{ open: showFilters }" :aria-label='tr("篩選條件")'>
         <form class="search-box" role="search" @submit.prevent="submitSearch">
-          <label for="list-q" class="visually-hidden">搜尋商品</label>
-          <input id="list-q" v-model="searchInput" type="search" maxlength="80" placeholder="名稱、作品、角色、品牌">
-          <button class="shop-button" type="submit">搜尋</button>
+          <label for="list-q" class="visually-hidden">{{ tr("搜尋商品") }}</label>
+          <input id="list-q" v-model="searchInput" type="search" maxlength="80" :placeholder='tr("名稱、作品、角色、品牌")'>
+          <button class="shop-button" type="submit">{{ tr("搜尋") }}</button>
         </form>
         <fieldset>
-          <legend>購買方式</legend>
-          <label class="check"><input type="radio" name="type" :checked="!type" @change="setQuery({ type: undefined })"> 全部</label>
-          <label class="check"><input type="radio" name="type" :checked="type === 'stock'" @change="setQuery({ type: 'stock' })"> 現貨 <span>{{ countOf(facets?.availability, 'IN_STOCK') }}</span></label>
-          <label class="check"><input type="radio" name="type" :checked="type === 'pre'" @change="setQuery({ type: 'pre' })"> 預購中 <span>{{ countOf(facets?.availability, 'PREORDER') }}</span></label>
-          <label class="check"><input type="radio" name="type" :checked="type === 'out'" @change="setQuery({ type: 'out' })"> 已售完 <span>{{ countOf(facets?.availability, 'SOLD_OUT') }}</span></label>
+          <legend>{{ tr("購買方式") }}</legend>
+          <label class="check"><input type="radio" name="type" :checked="!type" @change="setQuery({ type: undefined })"> {{ tr("全部") }}</label>
+          <label class="check"><input type="radio" name="type" :checked="type === 'stock'" @change="setQuery({ type: 'stock' })"> {{ tr("現貨") }} <span>{{ countOf(facets?.availability, 'IN_STOCK') }}</span></label>
+          <label class="check"><input type="radio" name="type" :checked="type === 'pre'" @change="setQuery({ type: 'pre' })"> {{ tr("預購中") }} <span>{{ countOf(facets?.availability, 'PREORDER') }}</span></label>
+          <label class="check"><input type="radio" name="type" :checked="type === 'out'" @change="setQuery({ type: 'out' })"> {{ tr("已售完") }} <span>{{ countOf(facets?.availability, 'SOLD_OUT') }}</span></label>
         </fieldset>
         <fieldset v-if="facets?.categories.length">
-          <legend>分類</legend>
-          <div class="pills"><button v-for="c in facets.categories" :key="c.value" type="button" :aria-pressed="category === c.label" :class="{ on: category === c.label }" @click="toggle('category', c.label)">{{ c.label }} <small>{{ c.count }}</small></button></div>
+          <legend>{{ tr("分類") }}</legend>
+          <div class="pills"><button v-for="c in facets.categories" :key="c.value" type="button" :aria-pressed="list('categoryId').includes(c.value)" :class="{ on: list('categoryId').includes(c.value) }" @click="toggleMulti('categoryId', c.value)">{{ c.label }}<TranslationNotice :content="c" :fields="{name: c.label}" /> <small>{{ c.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.works.length">
-          <legend>作品／系列</legend>
-          <div class="pills"><button v-for="w in facets.works" :key="w.value" type="button" :aria-pressed="work === w.label" :class="{ on: work === w.label }" @click="toggle('work', w.label)">{{ w.label }} <small>{{ w.count }}</small></button></div>
+          <legend>{{ tr("作品／系列") }}</legend>
+          <div class="pills"><button v-for="w in facets.works" :key="w.value" type="button" :aria-pressed="list('workId').includes(w.value)" :class="{ on: list('workId').includes(w.value) }" @click="toggleMulti('workId', w.value)">{{ w.label }}<TranslationNotice :content="w" :fields="{name: w.label}" /> <small>{{ w.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.brands.length">
-          <legend>品牌</legend>
-          <div class="pills"><button v-for="b in facets.brands" :key="b.value" type="button" :aria-pressed="brand === b.label" :class="{ on: brand === b.label }" @click="toggle('brand', b.label)">{{ b.label }} <small>{{ b.count }}</small></button></div>
+          <legend>{{ tr("品牌") }}</legend>
+          <div class="pills"><button v-for="b in facets.brands" :key="b.value" type="button" :aria-pressed="list('brandId').includes(b.value)" :class="{ on: list('brandId').includes(b.value) }" @click="toggleMulti('brandId', b.value)">{{ b.label }}<TranslationNotice :content="b" :fields="{name: b.label}" /> <small>{{ b.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.scales.length">
-          <legend>比例</legend>
-          <div class="pills"><button v-for="x in facets.scales" :key="x.value" type="button" :aria-pressed="list('scale').includes(x.value)" :class="{ on: list('scale').includes(x.value) }" @click="toggleMulti('scale', x.value)">{{ scaleLabel(x.value) }} <small>{{ x.count }}</small></button></div>
+          <legend>{{ tr("比例") }}</legend>
+          <div class="pills"><button v-for="x in facets.scales" :key="x.value" type="button" :aria-pressed="list('scale').includes(x.value)" :class="{ on: list('scale').includes(x.value) }" @click="toggleMulti('scale', x.value)">{{ tr(scaleLabel(x.value)) }} <small>{{ x.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.materials.length">
-          <legend>材質</legend>
-          <div class="pills"><button v-for="x in facets.materials" :key="x.value" type="button" :aria-pressed="list('material').includes(x.value)" :class="{ on: list('material').includes(x.value) }" @click="toggleMulti('material', x.value)">{{ MATERIAL_LABELS[x.value] || x.value }} <small>{{ x.count }}</small></button></div>
+          <legend>{{ tr("材質") }}</legend>
+          <div class="pills"><button v-for="x in facets.materials" :key="x.value" type="button" :aria-pressed="list('material').includes(x.value)" :class="{ on: list('material').includes(x.value) }" @click="toggleMulti('material', x.value)">{{ tr(MATERIAL_LABELS[x.value] || x.value) }} <small>{{ x.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.productTypes.length">
-          <legend>商品類型</legend>
-          <div class="pills"><button v-for="x in facets.productTypes" :key="x.value" type="button" :aria-pressed="list('ptype').includes(x.value)" :class="{ on: list('ptype').includes(x.value) }" @click="toggleMulti('ptype', x.value)">{{ TYPE_LABELS[x.value] || x.value }} <small>{{ x.count }}</small></button></div>
+          <legend>{{ tr("商品類型") }}</legend>
+          <div class="pills"><button v-for="x in facets.productTypes" :key="x.value" type="button" :aria-pressed="list('ptype').includes(x.value)" :class="{ on: list('ptype').includes(x.value) }" @click="toggleMulti('ptype', x.value)">{{ tr(TYPE_LABELS[x.value] || x.value) }} <small>{{ x.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.editions.length">
-          <legend>版本</legend>
-          <div class="pills"><button v-for="x in facets.editions" :key="x.value" type="button" :aria-pressed="list('edition').includes(x.value)" :class="{ on: list('edition').includes(x.value) }" @click="toggleMulti('edition', x.value)">{{ EDITION_LABELS[x.value] || x.value }} <small>{{ x.count }}</small></button></div>
-          <label class="check"><input type="checkbox" :checked="str('limited') === '1'" @change="setQuery({ limited: str('limited') === '1' ? undefined : '1' })"> 只看限定商品</label>
+          <legend>{{ tr("版本") }}</legend>
+          <div class="pills"><button v-for="x in facets.editions" :key="x.value" type="button" :aria-pressed="list('edition').includes(x.value)" :class="{ on: list('edition').includes(x.value) }" @click="toggleMulti('edition', x.value)">{{ tr(EDITION_LABELS[x.value] || x.value) }} <small>{{ x.count }}</small></button></div>
+          <label class="check"><input type="checkbox" :checked="str('limited') === '1'" @change="setQuery({ limited: str('limited') === '1' ? undefined : '1' })"> {{ tr("只看限定商品") }}</label>
         </fieldset>
         <fieldset>
-          <legend>價格（NT$）</legend>
+          <legend>{{ tr("價格（NT$）") }}</legend>
           <form class="price-range" @submit.prevent="applyPrice">
-            <label for="price-min" class="visually-hidden">最低價</label>
-            <input id="price-min" v-model="minInput" type="number" min="0" inputmode="numeric" placeholder="最低">
+            <label for="price-min" class="visually-hidden">{{ tr("最低價") }}</label>
+            <input id="price-min" v-model="minInput" type="number" min="0" inputmode="numeric" :placeholder='tr("最低")'>
             <span aria-hidden="true">–</span>
-            <label for="price-max" class="visually-hidden">最高價</label>
-            <input id="price-max" v-model="maxInput" type="number" min="0" inputmode="numeric" placeholder="最高">
-            <button class="shop-button" type="submit">套用</button>
+            <label for="price-max" class="visually-hidden">{{ tr("最高價") }}</label>
+            <input id="price-max" v-model="maxInput" type="number" min="0" inputmode="numeric" :placeholder='tr("最高")'>
+            <button class="shop-button" type="submit">{{ tr("套用") }}</button>
           </form>
         </fieldset>
       </aside>
@@ -186,36 +206,36 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
       <div class="results">
         <div class="toolbar">
           <template v-if="chips.length">
-            <span class="muted">已選：</span>
-            <button v-for="c in chips" :key="c.k" type="button" class="chip" :aria-label="'移除條件 ' + c.label" @click="clearChip(c.k)">{{ c.label }} ✕</button>
-            <router-link to="/shop/products" class="clear">清除全部</router-link>
+            <span class="muted">{{ tr("已選：") }}</span>
+            <button v-for="c in chips" :key="c.k" type="button" class="chip" :aria-label="tr('移除條件 {label}', {label: c.label})" @click="clearChip(c.k)">{{ c.label }} ✕</button>
+            <router-link to="/shop/products" class="clear">{{ tr("清除全部") }}</router-link>
           </template>
-          <span v-else class="muted">瀏覽全部商品</span>
-          <label for="list-sort" class="sort-label">排序</label>
+          <span v-else class="muted">{{ tr("瀏覽全部商品") }}</span>
+          <label for="list-sort" class="sort-label">{{ tr("排序") }}</label>
           <select id="list-sort" :value="sort" @change="setQuery({ sort: ($event.target as HTMLSelectElement).value === (q ? 'relevance' : 'new') ? undefined : ($event.target as HTMLSelectElement).value })">
-            <option v-if="q" value="relevance">相關度</option>
-            <option value="new">最新上架</option>
-            <option value="stock">有現貨優先</option>
-            <option value="price-asc">價格低→高</option>
-            <option value="price-desc">價格高→低</option>
-            <option value="release-asc">發售日：近→遠</option>
-            <option value="release-desc">發售日：遠→近</option>
+            <option v-if="q" value="relevance">{{ tr("相關度") }}</option>
+            <option value="new">{{ tr("最新上架") }}</option>
+            <option value="stock">{{ tr("有現貨優先") }}</option>
+            <option value="price-asc">{{ tr("價格低→高") }}</option>
+            <option value="price-desc">{{ tr("價格高→低") }}</option>
+            <option value="release-asc">{{ tr("發售日：近→遠") }}</option>
+            <option value="release-desc">{{ tr("發售日：遠→近") }}</option>
           </select>
         </div>
 
-        <p v-if="loading && !products.length" role="status">正在載入商品…</p>
-        <div v-else-if="error" role="alert" class="shop-error">{{ error }} <button class="shop-button" @click="run">重新載入</button></div>
-        <div v-else-if="!products.length && !chips.length" class="shop-empty" role="status">目前沒有上架商品，歡迎稍後再來看看。</div>
-        <div v-else-if="!products.length" class="shop-empty" role="status">沒有符合條件的商品。<router-link to="/shop/products">清除條件 →</router-link></div>
+        <p v-if="loading && !products.length" role="status">{{ tr("正在載入商品…") }}</p>
+        <div v-else-if="error" role="alert" class="shop-error">{{ tr(error) }} <button class="shop-button" @click="run">{{ tr("重新載入") }}</button></div>
+        <div v-else-if="!products.length && !chips.length" class="shop-empty" role="status">{{ tr("目前沒有上架商品，歡迎稍後再來看看。") }}</div>
+        <div v-else-if="!products.length" class="shop-empty" role="status">{{ tr("沒有符合條件的商品。") }}<router-link to="/shop/products">{{ tr("清除條件 →") }}</router-link></div>
         <div v-else class="shop-grid" :aria-busy="loading"><ProductCard v-for="p in products" :key="p.id" :product="p" /></div>
 
-        <nav v-if="pageCount > 1" class="pager" aria-label="商品分頁">
-          <router-link v-if="page > 1" :to="{ query: { ...route.query, page: page - 1 === 1 ? undefined : String(page - 1) } }" aria-label="上一頁" rel="prev">‹</router-link>
+        <nav v-if="pageCount > 1" class="pager" :aria-label='tr("商品分頁")'>
+          <router-link v-if="page > 1" :to="{ query: { ...route.query, page: page - 1 === 1 ? undefined : String(page - 1) } }" :aria-label='tr("上一頁")' rel="prev">‹</router-link>
           <template v-for="(n, i) in pages" :key="n">
             <span v-if="i > 0 && n - pages[i - 1] > 1" class="gap" aria-hidden="true">…</span>
             <router-link :to="{ query: { ...route.query, page: n === 1 ? undefined : String(n) } }" :aria-current="n === page ? 'page' : undefined" :class="{ on: n === page }">{{ n }}</router-link>
           </template>
-          <router-link v-if="page < pageCount" :to="{ query: { ...route.query, page: String(page + 1) } }" aria-label="下一頁" rel="next">›</router-link>
+          <router-link v-if="page < pageCount" :to="{ query: { ...route.query, page: String(page + 1) } }" :aria-label='tr("下一頁")' rel="next">›</router-link>
         </nav>
       </div>
     </div>

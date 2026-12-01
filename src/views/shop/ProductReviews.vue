@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { computed, ref, watch } from 'vue'
 import { CustomerApiError } from '@/api/customer'
 import * as reviews from '@/api/reviews'
-import { REPORT_REASON_LABELS, ratingText, reviewInputError, reviewStatus, starRows, stars } from '@/utils/reviews'
+import { REPORT_REASON_LABELS, reviewInputError, reviewStatus, starRows, stars } from '@/utils/reviews'
 
 /** Product detail reviews (§6.2). Writes keep the same requestId until a definitive answer, and never auto-retry. */
 const props = defineProps<{ productId: string; summary: reviews.RatingSummary | null | undefined; aiConcept: boolean }>()
@@ -55,16 +56,16 @@ async function submit() {
     await reviews.writeReview(props.productId, { requestId: requestFor(key), ...body })
     pending.value = undefined; formOpen.value = false; notice.value = '已送出，審核通過後才會公開。'; await loadOwn()
   } catch (e) {
-    error.value = failure(e)
+    error.value = tr(failure(e))
     // 409: someone else changed the review; reload its version but keep the typed content for an explicit resubmit.
-    if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) { await loadOwn(); error.value += '（已重新讀取最新版本，請確認後再送出）' } }
+    if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) { await loadOwn(); error.value += tr('（已重新讀取最新版本，請確認後再送出）') } }
   } finally { busy.value = false }
 }
 async function vote(r: reviews.PublicReview, helpful: boolean) {
   if (busy.value) return
   const key = `vote:${r.id}:${r.version}:${helpful}`; busy.value = true; error.value = ''
   try { await reviews.voteReview(r.id, { requestId: requestFor(key), expectedVersion: r.version, helpful }); pending.value = undefined; notice.value = helpful ? '感謝你的回饋。' : '已取消。'; await loadList() }
-  catch (e) { error.value = failure(e); if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) await loadList() } } finally { busy.value = false }
+  catch (e) { error.value = tr(failure(e)); if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) await loadList() } } finally { busy.value = false }
 }
 async function report(r: reviews.PublicReview) {
   if (busy.value) return
@@ -72,55 +73,55 @@ async function report(r: reviews.PublicReview) {
   const key = `report:${r.id}:${r.version}:${reason.value}:${trimmed}`; busy.value = true; error.value = ''
   try { await reviews.reportReview(r.id, { requestId: requestFor(key), expectedVersion: r.version, reason: reason.value, note: trimmed }); pending.value = undefined; reporting.value = ''; note.value = ''; notice.value = '已收到檢舉，我們會盡快處理。' }
   catch (e) {
-    error.value = failure(e)
-    if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) { await loadList(); error.value += '（已重新讀取，請確認後再送出檢舉）' } }
+    error.value = tr(failure(e))
+    if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) { await loadList(); error.value += tr('（已重新讀取，請確認後再送出檢舉）') } }
   } finally { busy.value = false }
 }
 </script>
 
 <template>
  <section class="reviews" aria-labelledby="reviews-title">
-  <h2 id="reviews-title">顧客評價</h2>
+  <h2 id="reviews-title">{{ tr("顧客評價") }}</h2>
   <div class="summary">
-   <strong>{{ ratingText(summary) }}</strong>
-   <ul v-if="summary?.total" class="bars"><li v-for="row in rows" :key="row.stars"><span>{{ row.stars }} 星</span><span class="bar"><span :style="{ width: row.percent + '%' }" /></span><span>{{ row.count }}</span></li></ul>
+   <strong>{{ summary?.total && summary.average != null ? tr('{average} / 5（{count} 則評價）', {average: summary.average.toFixed(1), count: summary.total}) : tr('尚無評價') }}</strong>
+   <ul v-if="summary?.total" class="bars"><li v-for="row in rows" :key="row.stars"><span>{{ row.stars }} {{ tr("星") }}</span><span class="bar"><span :style="{ width: row.percent + '%' }" /></span><span>{{ row.count }}</span></li></ul>
   </div>
-  <p v-if="aiConcept" class="muted">概念展示商品不開放評價。</p>
+  <p v-if="aiConcept" class="muted">{{ tr("概念展示商品不開放評價。") }}</p>
   <template v-else>
-   <p v-if="signedIn === false" class="muted"><router-link to="/shop/login">登入</router-link>後，已收到商品的購買者可以撰寫評價。</p>
+   <p v-if="signedIn === false" class="muted"><router-link to="/shop/login">{{ tr("登入") }}</router-link>{{ tr("後，已收到商品的購買者可以撰寫評價。") }}</p>
    <div v-else-if="signedIn">
-    <p v-if="own" class="muted">你的評價：{{ reviewStatus(own.status) }}<template v-if="own.status !== 'DELETED'">（{{ stars(own.rating) }}）</template>　<router-link to="/shop/reviews">管理我的評價 →</router-link></p>
-    <button v-if="!formOpen && own?.status !== 'DELETED'" class="shop-button" type="button" @click="startEdit">{{ own ? '編輯我的評價' : '撰寫評價' }}</button>
+    <p v-if="own" class="muted">{{ tr("你的評價：") }}{{ tr(reviewStatus(own.status)) }}<template v-if="own.status !== 'DELETED'">（{{ stars(own.rating) }}）</template>　<router-link to="/shop/reviews">{{ tr("管理我的評價 →") }}</router-link></p>
+    <button v-if="!formOpen && own?.status !== 'DELETED'" class="shop-button" type="button" @click="startEdit">{{ own ? tr('編輯我的評價') : tr('撰寫評價') }}</button>
     <form v-if="formOpen" class="review-form" @submit.prevent="submit">
-     <fieldset :disabled="busy"><legend>{{ own ? '編輯評價（重新送審）' : '撰寫評價' }}</legend>
-      <label>評分<select v-model.number="form.rating"><option v-for="n in [5, 4, 3, 2, 1]" :key="n" :value="n">{{ stars(n) }}</option></select></label>
-      <label>標題<input v-model="form.title" maxlength="60" required></label>
-      <label>內容（10–2000 字）<textarea v-model="form.body" minlength="10" maxlength="2000" rows="5" required /></label>
-      <p class="muted">只有已出貨或已送達、且未全額退款的購買者可以評價。圖片請在「我的評價」上傳。</p>
-      <button class="shop-button">送出審核</button> <button type="button" class="link-btn" @click="formOpen = false">取消</button>
+     <fieldset :disabled="busy"><legend>{{ own ? tr('編輯評價（重新送審）') : tr('撰寫評價') }}</legend>
+      <label>{{ tr("評分") }}<select v-model.number="form.rating"><option v-for="n in [5, 4, 3, 2, 1]" :key="n" :value="n">{{ stars(n) }}</option></select></label>
+      <label>{{ tr("標題") }}<input v-model="form.title" maxlength="60" required></label>
+      <label>{{ tr("內容（10–2000 字）") }}<textarea v-model="form.body" minlength="10" maxlength="2000" rows="5" required /></label>
+      <p class="muted">{{ tr("只有已出貨或已送達、且未全額退款的購買者可以評價。圖片請在「我的評價」上傳。") }}</p>
+      <button class="shop-button">{{ tr("送出審核") }}</button> <button type="button" class="link-btn" @click="formOpen = false">{{ tr("取消") }}</button>
      </fieldset>
     </form>
    </div>
   </template>
-  <p v-if="notice" class="shop-success" role="status">{{ notice }}</p><p v-if="error" class="shop-error" role="alert">{{ error }}</p>
-  <p v-if="loadError" class="shop-error" role="alert">{{ loadError }} <button class="link-btn" @click="loadList()">重新載入</button></p>
-  <p v-else-if="!loading && !list.length" class="muted">尚無評價。</p>
+  <p v-if="notice" class="shop-success" role="status">{{ tr(notice) }}</p><p v-if="error" class="shop-error" role="alert">{{ tr(error) }}</p>
+  <p v-if="loadError" class="shop-error" role="alert">{{ tr(loadError) }} <button class="link-btn" @click="loadList()">{{ tr("重新載入") }}</button></p>
+  <p v-else-if="!loading && !list.length" class="muted">{{ tr("尚無評價。") }}</p>
   <article v-for="r in list" :key="r.id" class="review">
-   <header><span class="stars" :aria-label="r.rating + ' 顆星'">{{ stars(r.rating) }}</span> <strong>{{ r.title }}</strong></header>
-   <p class="meta">{{ r.displayName }}<span v-if="r.purchased" class="tag">已購買</span><span v-if="r.isDemo" class="tag demo">{{ r.demoLabel || '示範評價（虛構）' }}</span></p>
+   <header><span class="stars" :aria-label="tr('{count} 顆星', {count: r.rating})">{{ stars(r.rating) }}</span> <strong>{{ r.title }}</strong></header>
+   <p class="meta">{{ r.displayName }}<span v-if="r.purchased" class="tag">{{ tr("已購買") }}</span><span v-if="r.isDemo" class="tag demo">{{ r.demoLabel || tr('示範評價（虛構）') }}</span></p>
    <p class="body">{{ r.body }}</p>
-   <div v-if="r.images.length" class="images"><img v-for="img in r.images" :key="img.position" :src="img.url" :width="img.width" :height="img.height" alt="顧客上傳的評價圖片" loading="lazy"></div>
-   <div v-if="r.replyBody" class="reply"><strong>{{ r.replyLabel || '商家回覆' }}</strong><p>{{ r.replyBody }}</p></div>
+   <div v-if="r.images.length" class="images"><img v-for="img in r.images" :key="img.position" :src="img.url" :width="img.width" :height="img.height" :alt="tr('顧客上傳的評價圖片')" loading="lazy"></div>
+   <div v-if="r.replyBody" class="reply"><strong>{{ r.replyLabel || tr('商家回覆') }}</strong><p>{{ r.replyBody }}</p></div>
    <footer v-if="signedIn">
-    <button class="link-btn" :disabled="busy" @click="vote(r, true)">有幫助（{{ r.helpfulCount }}）</button>
-    <button class="link-btn" :disabled="busy" @click="vote(r, false)">取消有幫助</button>
-    <button class="link-btn" :disabled="busy" @click="reporting = reporting === r.id ? '' : r.id">檢舉</button>
-    <form v-if="reporting === r.id" class="report" @submit.prevent="report(r)"><fieldset :disabled="busy"><legend>檢舉此評價</legend>
-     <label>原因<select v-model="reason"><option v-for="(label, key) in REPORT_REASON_LABELS" :key="key" :value="key">{{ label }}</option></select></label>
-     <label>說明（選填，最多 500 字）<textarea v-model="note" maxlength="500" rows="2" /></label><button class="shop-button">送出檢舉</button></fieldset></form>
+    <button class="link-btn" :disabled="busy" @click="vote(r, true)">{{ tr("有幫助（") }}{{ r.helpfulCount }}）</button>
+    <button class="link-btn" :disabled="busy" @click="vote(r, false)">{{ tr("取消有幫助") }}</button>
+    <button class="link-btn" :disabled="busy" @click="reporting = reporting === r.id ? '' : r.id">{{ tr("檢舉") }}</button>
+    <form v-if="reporting === r.id" class="report" @submit.prevent="report(r)"><fieldset :disabled="busy"><legend>{{ tr("檢舉此評價") }}</legend>
+     <label>{{ tr("原因") }}<select v-model="reason"><option v-for="(label, key) in REPORT_REASON_LABELS" :key="key" :value="key">{{ tr(label) }}</option></select></label>
+     <label>{{ tr("說明（選填，最多 500 字）") }}<textarea v-model="note" maxlength="500" rows="2" /></label><button class="shop-button">{{ tr("送出檢舉") }}</button></fieldset></form>
    </footer>
   </article>
-  <button v-if="more" class="shop-button" :disabled="loading" @click="page++; loadList(false)">載入更多評價</button>
+  <button v-if="more" class="shop-button" :disabled="loading" @click="page++; loadList(false)">{{ tr("載入更多評價") }}</button>
  </section>
 </template>
 

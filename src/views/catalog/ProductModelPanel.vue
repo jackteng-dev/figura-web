@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { computed, onMounted, ref, watch } from 'vue'
 import { productModels, runModelCommand, type ProductModel } from '@/api/models'
 import { buildModelMeta, buildModelPatch, MODEL_SOURCES, modelFileError, modelKeepsRequestId, modelLicenseLink, modelMb, modelMetaError, type ModelPatchFields, type RetainedModelCommand } from '@/utils/models'
@@ -122,7 +124,7 @@ function cancelEdit() { if (!props.disabled && !frozen.value) resetForm() }
         <button v-if="canPatch && model.status === 'DRAFT'" type="button" class="btn btn-outline-primary" :disabled="disabled || frozen || !ready" @click="select(model)">編輯模型草稿</button>
         <button v-if="has('models.activate') && ['DRAFT', 'RETIRED'].includes(model.status)" type="button" class="btn btn-success" :disabled="disabled || frozen || !ready || model.rightsConfirmedBy === null" @click="command('activate', model)">啟用</button>
         <button v-if="has('models.activate') && has('models.activate.retire') && ['ACTIVE', 'DRAFT'].includes(model.status)" type="button" class="btn btn-outline-secondary" :disabled="disabled || frozen || !ready" @click="command('retire', model)">退役</button>
-        <button v-if="has('models.write') && has('models.write.delete') && ['DRAFT', 'RETIRED'].includes(model.status)" type="button" class="btn btn-outline-danger" :disabled="disabled || frozen || !ready" @click="command('delete', model)">刪除</button>
+        <button v-if="has('models.write') && has('models.write.delete') && ['DRAFT', 'RETIRED'].includes(model.status)" type="button" class="btn btn-outline-danger" :disabled="disabled || frozen || !ready" @click="command('delete', model)">{{ tr("刪除") }}</button>
       </div>
     </article>
     <form v-if="formVisible" @submit.prevent="submit">
@@ -143,7 +145,7 @@ function cancelEdit() { if (!props.disabled && !frozen.value) resetForm() }
           <p v-if="!has('models.activate')">公開權利確認需要模型啟用權限；既有確認的草稿亦須由具此權限者儲存。</p>
         </template>
         <button type="submit" class="btn btn-primary" :disabled="(!editId && !file) || (!!editId && fields.rightsConfirmed && !has('models.activate'))">{{ editId ? '儲存模型草稿' : '上傳模型' }}</button>
-        <button v-if="editId" type="button" class="btn btn-outline-secondary" @click="cancelEdit">取消編輯</button>
+        <button v-if="editId" type="button" class="btn btn-outline-secondary" @click="cancelEdit">{{ tr("取消編輯") }}</button>
       </fieldset>
     </form>
   </section>

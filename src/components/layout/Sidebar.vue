@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+import { menuLabels } from '@/i18n/adminMenus'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -22,7 +24,7 @@ const GROUPS: { label: string; paths: string[] }[] = [
   { label: '出貨作業', paths: ['/admin/fulfillment'] },
   { label: '預購', paths: ['/admin/preorders', '/admin/preorder-orders', '/admin/preorder-arrivals'] },
   { label: '報表', paths: ['/admin/reports', '/admin/business-reports', '/admin/ops'] },
-  { label: '設定', paths: ['/admin/shipping-methods', '/admin/site-pages', '/admin/ai'] },
+  { label: '設定', paths: ['/admin/shipping-methods', '/admin/site-pages', '/admin/ai', '/admin/exchange-rates'] },
   { label: '系統', paths: ['/admin/account', '/admin/roles', '/admin/permissions', '/admin/access/audit'] }
 ]
 const groups = computed(() => {
@@ -42,27 +44,27 @@ const active = (path: string) => route.path === path || route.path.startsWith(pa
 </script>
 
 <template>
-  <nav id="fg-sidebar" class="fg-sidebar" :class="{ open, collapsed }" aria-label="後台選單">
+  <nav id="fg-sidebar" class="fg-sidebar" :class="{ open, collapsed }" :aria-label='tr("後台選單")'>
     <div class="fg-brand-row">
       <router-link to="/home" class="fg-brand" @click="emit('close')">
         <span class="mark" aria-hidden="true">F</span>
-        <span class="words"><span class="name">Figura<span>.</span></span><span class="sub">員工後台</span></span>
+        <span class="words"><span class="name">Figura<span>.</span></span><span class="sub">{{ tr("員工後台") }}</span></span>
       </router-link>
       <!-- 桌機：收合側欄；手機：關閉選單 -->
-      <button type="button" class="fg-collapse" aria-label="收合選單" aria-controls="fg-sidebar" title="收合選單" @click="open ? emit('close') : emit('collapse')">
+      <button type="button" class="fg-collapse" :aria-label='tr("收合選單")' aria-controls="fg-sidebar" :title='tr("收合選單")' @click="open ? emit('close') : emit('collapse')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /><path d="M20 6l-6 6 6 6" /></svg>
       </button>
     </div>
     <div class="fg-nav">
       <div class="fg-group">
-        <router-link to="/home" class="fg-link" :class="{ on: route.path === '/home' }" @click="emit('close')">工作首頁</router-link>
+        <router-link to="/home" class="fg-link" :class="{ on: route.path === '/home' }" @click="emit('close')">{{ tr("工作首頁") }}</router-link>
       </div>
       <div v-for="g in groups" :key="g.label" class="fg-group">
-        <span class="fg-group-label" aria-hidden="true">{{ g.label }}</span>
-        <router-link v-for="item in g.items" :key="item.id" :to="item.adminRouter" class="fg-link" :class="{ on: active(item.adminRouter) }" @click="emit('close')">{{ item.adminRouter === '/admin/promotions' ? '行銷活動' : item.name }}</router-link>
+        <span class="fg-group-label" aria-hidden="true">{{ tr(g.label) }}</span>
+        <router-link v-for="item in g.items" :key="item.id" :to="item.adminRouter" class="fg-link" :class="{ on: active(item.adminRouter) }" @click="emit('close')">{{ tr(menuLabels[item.adminRouter] || item.name) }}</router-link>
       </div>
     </div>
-    <a href="/shop" class="fg-shop-link" target="_blank" rel="noopener">前往商店 ↗</a>
+    <a href="/shop" class="fg-shop-link" target="_blank" rel="noopener">{{ tr("前往商店 ↗") }}</a>
   </nav>
 </template>
 

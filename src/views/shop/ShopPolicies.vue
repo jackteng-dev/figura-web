@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { locale, tr } from '@/i18n'
 // 政策與說明（Commerce V2 Phase 6）：只顯示已審核發布的內容；未發布顯示「條款審核中」，不顯示草稿或推測內容。
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -16,6 +17,7 @@ const date = (v: string | null) => v ? new Date(v).toLocaleDateString('zh-TW') :
 </script>
 <template>
   <section class="shop-panel policy">
+    <p v-if="locale !== 'zh-Hant'" role="note">{{tr('本頁僅提供繁體中文版本，以中文為準')}}</p>
     <nav class="crumbs" aria-label="麵包屑"><router-link to="/shop">首頁</router-link> › <router-link v-if="current || notFound" to="/shop/pages">政策與說明</router-link><span v-else>政策與說明</span><template v-if="current"> › {{ current.title }}</template></nav>
     <p v-if="loading" role="status">載入中…</p>
     <p v-else-if="error" class="shop-error" role="alert">{{ error }}</p>

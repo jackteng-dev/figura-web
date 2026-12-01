@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 // 模擬寄信：顧客的 Email 驗證信與重設密碼信不會真的寄出，內容存在這裡供展示。
 // 連結是一次性的，點開就等於「收信後點連結」。
 import { onMounted, ref } from 'vue'
@@ -18,7 +20,7 @@ onMounted(load)
 </script>
 <template>
   <section class="card mock-mail" aria-labelledby="mock-mail-title"><div class="card-body">
-    <div class="head"><h2 id="mock-mail-title">模擬信件（Email 驗證／重設密碼）</h2><button type="button" class="btn btn-sm btn-outline-primary" :disabled="loading" @click="load">重新整理</button></div>
+    <div class="head"><h2 id="mock-mail-title">模擬信件（Email 驗證／重設密碼）</h2><button type="button" class="btn btn-sm btn-outline-primary" :disabled="loading" @click="load">{{ tr("重新整理") }}</button></div>
     <p class="text-muted">展示站不實際寄信。顧客註冊、重寄驗證信或忘記密碼時，信件內容會出現在這裡；點連結即可完成驗證或重設密碼（連結只能用一次）。</p>
     <p v-if="error" class="alert alert-danger">{{ error }}</p>
     <p v-if="!loading && !rows.length" class="text-muted">目前沒有模擬信件。</p>
@@ -31,7 +33,7 @@ onMounted(load)
         </tr>
       </tbody>
     </table>
-    <div v-if="total > 10" class="pager"><button type="button" class="btn btn-sm btn-outline-primary" :disabled="loading || page === 1" @click="page--; load()">上一頁</button><span>第 {{ page }} 頁</span><button type="button" class="btn btn-sm btn-outline-primary" :disabled="loading || page * 10 >= total" @click="page++; load()">下一頁</button></div>
+    <div v-if="total > 10" class="pager"><button type="button" class="btn btn-sm btn-outline-primary" :disabled="loading || page === 1" @click="page--; load()">{{ tr("上一頁") }}</button><span>第 {{ page }} 頁</span><button type="button" class="btn btn-sm btn-outline-primary" :disabled="loading || page * 10 >= total" @click="page++; load()">{{ tr("下一頁") }}</button></div>
   </div></section>
 </template>
 <style scoped>

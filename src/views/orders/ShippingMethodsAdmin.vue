@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 // 配送方式與運費規則（Phase 5）：每種方式的基本運費、免運門檻與是否開放；每次修改都需原因並留下稽核。
 import { onMounted, reactive, ref } from 'vue'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -52,8 +54,8 @@ onMounted(load)
     <label class="inline"><input v-model="form.enabled" type="checkbox"> 開放顧客選擇</label>
     <label>異動原因<textarea v-model="form.note" required maxlength="500" /></label>
    </fieldset>
-   <button type="submit" :disabled="sending || (!pending && !form.note.trim())">{{ pending ? '重試同一操作' : '保存運費規則' }}</button>
-   <button type="button" :disabled="sending || !!pending" @click="editing = undefined">關閉</button>
+   <button type="submit" :disabled="sending || (!pending && !form.note.trim())">{{ pending ? tr('重試同一操作') : '保存運費規則' }}</button>
+   <button type="button" :disabled="sending || !!pending" @click="editing = undefined">{{ tr("關閉") }}</button>
   </form>
  </div></section>
 </template>

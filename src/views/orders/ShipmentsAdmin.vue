@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 // 出貨單（Phase 5）：合併／分開寄的包裹，整張出貨單一起出貨與送達。測試物流，不會實際寄送。
 import { onMounted, ref } from 'vue'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -64,7 +66,7 @@ onMounted(load)
     <td><button v-if="has('shipments.detail')" :disabled="loading || sending || !!pending" @click="inspect(s)">查看 {{ s.id.slice(0, 8) }}</button></td></tr>
   </tbody></table></div>
   <p v-if="!loading && !rows.length">目前沒有出貨單（新的結帳才會建立）。</p>
-  <div class="actions"><button :disabled="page === 1 || loading || !!pending" @click="page--; load()">上一頁</button><span>第 {{ page }} 頁 · 共 {{ total }} 張</span><button :disabled="page * 20 >= total || loading || !!pending" @click="page++; load()">下一頁</button></div>
+  <div class="actions"><button :disabled="page === 1 || loading || !!pending" @click="page--; load()">{{ tr("上一頁") }}</button><span>第 {{ page }} 頁 · 共 {{ total }} 張</span><button :disabled="page * 20 >= total || loading || !!pending" @click="page++; load()">{{ tr("下一頁") }}</button></div>
 
   <section v-if="selected" class="detail" data-testid="shipment-detail">
    <h2>出貨單 {{ selected.shipment.id.slice(0, 8) }}</h2>
@@ -82,7 +84,7 @@ onMounted(load)
     <label v-if="selected.shipment.waitingFor === 'FEE'" class="waive"><input v-model="waive" type="checkbox" :disabled="sending || !!pending" data-testid="waive-fee"> 承擔運費的訂單已取消或退款、運費未收。確認免收運費並出貨其餘訂單（會寫入稽核）</label>
     <button v-if="selected.canShip && has('shipments.ship.mock') && !pending" type="button" :disabled="sending || stale || !note.trim() || (selected.shipment.waitingFor === 'FEE' && !waive)" data-testid="shipment-ship" @click="act('ship')">整張出貨（測試物流）</button>
     <button v-if="selected.canDeliver && has('shipments.deliver.mock') && !pending" type="button" :disabled="sending || stale || !note.trim()" @click="act('deliver')">整張標記送達</button>
-    <button v-if="pending" type="button" :disabled="sending" @click="act(pending.action)">重試同一操作</button>
+    <button v-if="pending" type="button" :disabled="sending" @click="act(pending.action)">{{ tr("重試同一操作") }}</button>
    </form>
    <TrackingPanel v-if="['SHIPPED', 'DELIVERED'].includes(selected.shipment.status)" :key="selected.shipment.id" :shipment-id="selected.shipment.id" :method="selected.shipment.method" staff />
    <h3>出貨紀錄</h3>
