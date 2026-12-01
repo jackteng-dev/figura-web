@@ -4,6 +4,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import ProductCard from './ProductCard.vue'
+import { semanticSearch } from '@/api/ai'
+import { semanticEligible, semanticFallbackNote } from '@/utils/ai'
+import { semanticDisabled, disableSemantic, imageSearchDisabled } from './aiAvailability'
 import { searchProducts, productFacets, scaleLabel, MATERIAL_LABELS, TYPE_LABELS, EDITION_LABELS, AVAILABILITY_LABELS, type Facets, type PublicProduct, type ProductSearch, type Availability } from '@/api/catalog'
 const route = useRoute(), router = useRouter()
 const PAGE_SIZE = 24
@@ -20,6 +23,9 @@ const work = computed(() => str('work'))
 const sort = computed(() => str('sort') || (q.value ? 'relevance' : 'new'))
 const minP = computed(() => Number(str('min')) || 0)
 const maxP = computed(() => Number(str('max')) || 0)
+const smart = ref(false), aiNote = ref(''), aiResults = ref(false)
+const hasFilters = computed(() => ['type', 'category', 'brand', 'work', 'min', 'max', 'scale', 'material', 'ptype', 'edition', 'limited', 'manufacturer', 'brandId', 'workId', 'categoryId', 'availability'].some(k => !!route.query[k]))
+const smartEligible = computed(() => semanticEligible(q.value, hasFilters.value, sort.value))
 const page = computed(() => Math.max(1, Number(str('page')) || 1))
 const SORTS: Record<string, string> = { new: 'NEWEST', 'price-asc': 'PRICE_ASC', 'price-desc': 'PRICE_DESC', 'release-asc': 'RELEASE_ASC', 'release-desc': 'RELEASE_DESC', relevance: 'RELEVANCE', stock: 'STOCK_FIRST' }
 const TYPES: Record<string, Availability> = { stock: 'IN_STOCK', pre: 'PREORDER', out: 'SOLD_OUT' }
@@ -49,13 +55,28 @@ const allFacets = ref<Facets>()
 let controller: AbortController | undefined
 async function run() {
   controller?.abort(); controller = new AbortController(); const signal = controller.signal
-  loading.value = true; error.value = ''
+  loading.value = true; error.value = ''; aiNote.value = ''; aiResults.value = false
   try {
+    if (smart.value && !semanticDisabled.value && smartEligible.value) {
+      try {
+        const result = await semanticSearch(q.value, 24, signal)
+        if (signal.aborted) return
+        if (result.mode === 'KEYWORD' && result.fallbackReason === 'DISABLED') { disableSemantic(); smart.value = false }
+        else {
+          products.value = result.items; total.value = result.items.length; aiResults.value = true
+          aiNote.value = semanticFallbackNote(result.mode, result.fallbackReason)
+          // Facet counts still come from the normal search; choosing one uses that path.
+          try { facets.value = await productFacets({ q: q.value }, signal) } catch { /* optional counts */ }
+          return
+        }
+      } catch (e) { if (signal.aborted) return; aiNote.value = semanticFallbackNote('KEYWORD', 'UNAVAILABLE') }
+    }
     if (!allFacets.value && (category.value || brand.value || work.value)) allFacets.value = await productFacets({}, signal)
     const ids = { categoryId: [idOf(allFacets.value?.categories, category.value)].filter(Boolean) as string[], brandId: [idOf(allFacets.value?.brands, brand.value)].filter(Boolean) as string[], workId: [idOf(allFacets.value?.works, work.value)].filter(Boolean) as string[] }
     if ([...ids.categoryId, ...ids.brandId, ...ids.workId].includes('unknown')) { products.value = []; total.value = 0; facets.value = await productFacets({ ...criteria.value }, signal); return }
     const s = { ...criteria.value, ...ids, page: page.value, pageSize: PAGE_SIZE }
     const [result, f] = await Promise.all([searchProducts(s, signal), productFacets(s, signal)])
+    if (signal.aborted) return
     products.value = result.items; total.value = result.total; facets.value = f
   } catch (e: any) {
     if (e?.name !== 'AbortError') error.value = e?.message || '商品暫時無法載入，請稍後重試。'
@@ -64,7 +85,7 @@ async function run() {
 watch(() => route.fullPath, () => { if (route.path === '/shop/products') run() }, { immediate: true })
 onBeforeUnmount(() => controller?.abort())
 
-const pageCount = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
+const pageCount = computed(() => aiResults.value ? 1 : Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const pages = computed(() => { const n = pageCount.value, c = page.value; const set = new Set([1, n, c - 1, c, c + 1].filter(x => x >= 1 && x <= n)); return [...set].sort((a, b) => a - b) })
 const heading = computed(() => q.value ? `「${q.value}」的搜尋結果` : category.value || work.value || brand.value || (type.value === 'stock' ? '現貨商品' : type.value === 'pre' ? '預購中商品' : type.value === 'out' ? '已售完商品' : '所有商品'))
 const chips = computed(() => [
@@ -98,6 +119,13 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
       <span class="total" role="status">共 {{ total }} 件商品</span>
       <button type="button" class="shop-button ghost filter-toggle" :aria-expanded="showFilters" aria-controls="list-filters" @click="showFilters = !showFilters">篩選條件</button>
     </div>
+    <div class="toolbar">
+      <label v-if="!semanticDisabled"><input v-model="smart" type="checkbox" @change="run"> 智慧搜尋（實驗）</label>
+      <span v-if="smart && !smartEligible" class="muted">輸入 1–200 字、未選篩選條件且使用相關度排序時可用；目前使用一般搜尋。</span>
+      <router-link v-if="!imageSearchDisabled" to="/shop/image-search">以圖搜圖（實驗）</router-link>
+    </div>
+    <p v-if="aiNote" class="muted" role="status">{{ aiNote }}</p>
+    <p v-if="aiResults" class="muted">智慧搜尋最多顯示 24 件；選擇篩選或其他排序會使用一般搜尋。</p>
 
     <div class="layout">
       <aside id="list-filters" class="filters" :class="{ open: showFilters }" aria-label="篩選條件">

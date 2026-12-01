@@ -2,6 +2,7 @@
 // 客服中心（Commerce V2 Phase 6）：本人的客服單。未知回應以同一 requestId 重送，不會重複建立。
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PolicyAssistant from './PolicyAssistant.vue'
 import { CustomerApiError } from '@/api/customer'
 import { getOrderCenter, type OrderCenterItem } from '@/api/orderCenter'
 import { myTickets, myTicket, createTicket, replyTicket, CATEGORY_LABELS, TICKET_STATUS, type Ticket, type TicketDetail } from '@/api/support'
@@ -58,6 +59,7 @@ const time = (v: string) => new Date(v).toLocaleString('zh-TW', { month: 'numeri
 <template>
   <section class="shop-panel">
     <h1>客服中心</h1>
+    <PolicyAssistant />
     <p class="muted">訂單、預購、配送、退換貨或帳號問題都可以在這裡詢問。回覆會顯示在客服單裡。政策說明請看 <router-link to="/shop/pages">政策與說明</router-link>。</p>
     <p v-if="error" class="shop-error" role="alert">{{ error }} <button v-if="pending" type="button" class="shop-button" :disabled="busy" @click="send(pending.kind)">重試</button></p>
     <p v-if="message" class="shop-success" role="status">{{ message }}</p>

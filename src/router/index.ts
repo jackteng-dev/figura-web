@@ -16,6 +16,7 @@ import { rememberReturn } from '@/views/shop/guestCart'
 import { useCustomerStore } from '@/stores/customer'
 import { loyaltyAdminPath } from '@/utils/loyalty'
 import { BUSINESS_REPORT_CODES, businessReportsAnchor, businessReportsPath } from '@/utils/imports'
+import { aiAdminPath } from '@/utils/ai'
 
 const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/shop', component: () => import('@/views/shop/ShopLayout.vue'), meta: { audience: 'customer' }, children: [
@@ -25,6 +26,7 @@ const router = createRouter({ history: createWebHistory(), routes: [
     { path: 'preorder-orders', component: () => import('@/views/shop/CustomerPreorders.vue') },
     { path: 'preorders/:id', component: () => import('@/views/shop/Preorders.vue'), meta: { public: true } },
     { path: 'products', component: () => import('@/views/shop/ProductList.vue'), meta: { public: true } },
+    { path: 'image-search', component: () => import('@/views/shop/ImageSearch.vue'), meta: { public: true } },
     { path: 'products/:id', component: () => import('@/views/shop/ProductDetail.vue'), meta: { public: true } },
     { path: 'login', component: () => import('@/views/shop/CustomerLogin.vue'), meta: { public: true } },
     { path: 'oidc/:provider/callback', name: 'oidc-callback', component: () => import('@/views/shop/OidcCallback.vue'), meta: { public: true, oidcCallback: true } },
@@ -83,6 +85,8 @@ components.set('purchasing.orders.list', () => import('@/views/ops/PurchasingAdm
 components.set('imports.list', () => import('@/views/ops/ImportsAdmin.vue'))
 components.set('reviews.list', () => import('@/views/ops/ReviewsAdmin.vue'))
 components.set('push.deliveries.list', () => import('@/views/ops/PushDeliveriesAdmin.vue'))
+components.set('ai.status.read', () => import('@/views/ops/AiAdmin.vue'))
+components.set('ai.ops.ask', () => import('@/views/ops/AiAdmin.vue'))
 for (const code of BUSINESS_REPORT_CODES) components.set(code, () => import('@/views/ops/BusinessReportsAdmin.vue'))
 let removeRoutes: (() => void)[] = []
 export function addDynamicRoutes(permissions: Permission[]) {
@@ -92,7 +96,7 @@ export function addDynamicRoutes(permissions: Permission[]) {
   const anchor = businessReportsAnchor(permissions.map(p => p.code || p.name))
   permissions.forEach(permission => {
     const component = components.get(permission.code || permission.name)
-    const path = businessReportsPath(permission.code || permission.name, anchor, loyaltyAdminPath(permission.code || permission.name, permission.adminRouter))
+    const path = aiAdminPath(permission.code || permission.name, businessReportsPath(permission.code || permission.name, anchor, loyaltyAdminPath(permission.code || permission.name, permission.adminRouter)), permissions.some(p => (p.code || p.name) === 'ai.status.read'))
     if (component && path) removeRoutes.push(router.addRoute('Layout', {
       path, name: permission.code || permission.name, component,
       meta: { title: permission.name, permission: permission.code || permission.name }

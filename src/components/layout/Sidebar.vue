@@ -5,6 +5,7 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import type { Permission } from '@/types/user'
 import { loyaltyAdminPath } from '@/utils/loyalty'
 import { businessReportsAnchor, businessReportsPath } from '@/utils/imports'
+import { aiAdminPath } from '@/utils/ai'
 
 defineProps<{ open: boolean; collapsed: boolean }>()
 const emit = defineEmits<{ close: []; collapse: [] }>()
@@ -21,12 +22,12 @@ const GROUPS: { label: string; paths: string[] }[] = [
   { label: '出貨作業', paths: ['/admin/fulfillment'] },
   { label: '預購', paths: ['/admin/preorders', '/admin/preorder-orders', '/admin/preorder-arrivals'] },
   { label: '報表', paths: ['/admin/reports', '/admin/business-reports', '/admin/ops'] },
-  { label: '設定', paths: ['/admin/shipping-methods', '/admin/site-pages'] },
+  { label: '設定', paths: ['/admin/shipping-methods', '/admin/site-pages', '/admin/ai'] },
   { label: '系統', paths: ['/admin/account', '/admin/roles', '/admin/permissions', '/admin/access/audit'] }
 ]
 const groups = computed(() => {
   const anchor = businessReportsAnchor(store.permissions.map(p => p.code || p.name))
-  const pages = store.permissions.map(p => ({ ...p, name: p.code === anchor ? '營運報表' : p.name, adminRouter: businessReportsPath(p.code || p.name, anchor, loyaltyAdminPath(p.code || p.name, p.adminRouter)) })).filter((p: Permission) => p.adminRouter)
+  const pages = store.permissions.map(p => ({ ...p, name: p.code === anchor ? '營運報表' : p.name, adminRouter: aiAdminPath(p.code || p.name, businessReportsPath(p.code || p.name, anchor, loyaltyAdminPath(p.code || p.name, p.adminRouter)), store.permissions.some(p => (p.code || p.name) === 'ai.status.read')) })).filter((p: Permission) => p.adminRouter)
   const used = new Set<string>()
   const result = GROUPS.map(g => {
     const items = g.paths.map(path => pages.find(p => p.adminRouter === path)).filter((p): p is Permission => !!p)

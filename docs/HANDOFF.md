@@ -1,5 +1,20 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-01：Commerce V3 Phase 7 Web 本機 AI（`feat/v3-ai`，未提交）
+
+- 依配對 API `feat/v3-ai` 的契約 §8、AiController、AiPublicService／AiAdminService record、V42 權限與部署文件實作；後端僅唯讀。起始 WEB `0350e00`、工作樹乾淨，保留作者指定分支。依指示 **未 commit／push／開 PR／部署**。
+- `src/api/ai.ts`：語意搜尋、圖片比對、政策問答，以及員工狀態／草稿分頁／營運問答型別與端點。公開請求獨立 fetch，不進員工攔截器；訪客 POST 帶既有 CSRF token，僅精確 CSRF_INVALID 更新 token 後重送。員工沿用 axios Cookie／CSRF／session；`src/api/api.ts` 對 AI 端點略過全域錯誤 toast，由各面板處理關閉與失敗。
+- `ProductList.vue`：預設不勾選「智慧搜尋（實驗）」，有效 1–200 字、無 facet 篩選且相關度排序才查語意端點；其餘保持原搜尋路徑。沿用 ProductCard、最多 24 件、無虛構總筆數或語意分頁；UNAVAILABLE／NOT_INDEXED／RATE_LIMITED 顯示契約的關鍵字退回註記，DISABLED 隱藏本 tab session 的開關並回正常搜尋，取消勾選亦回原搜尋。`aiAvailability.ts` 的 sessionStorage **只存兩個功能停用旗標**，不存問題、圖片或 AI 文字。
+- `ImageSearch.vue`／`/shop/image-search`：商品列表入口、PNG／JPEG 與 5 MiB 邊界檢查、multipart file POST、既有商品卡與「依外觀相似度比對，不代表同款或正版」。404 顯示尚未開放並隱藏後續列表入口，429 提示稍後重試。原生 file input 即時清空，File 僅在請求期間持有，結束清除引用；不建立 object URL／預覽、不寫儲存，換頁中止請求。
+- `PolicyAssistant.vue` 加到 CustomerSupport／ShopPolicies：2–500 Unicode 字元問題、純文字回答、slug 白名單的本地政策連結、版本與 excerpt、原文為準 disclaimer；拒答／不可用回「找不到相關政策內容」與政策／客服連結，429 局部提示。只有一次問答狀態，換頁（含 query／slug）清除並中止舊請求，不保存對話。
+- `AiAdmin.vue`／Sidebar／動態 components 註冊：`ai.status.read` 的 `/admin/ai` 顯示四旗標及各自預設 off、模型、loopback 布林、斷路器與三種索引覆蓋數，引用 API COMMERCE_V3_AI_DEPLOYMENT.md 的本機／自架與受控切換說明，不顯示連線位址或秘密。`ai.ops.ask` 才有問答分頁；只具 ask 的角色亦可進入同一路徑，且不查 status。顯示工具／params／原始 data JSON、摘要與「AI 摘要，數字以 data 為準」；tool:null 顯示無可用報表，403 顯示沒有該報表權限。
+- `AiDraftPanel.vue` 嵌入 ProductAdmin：create 權限才有事實輸入與產生（1–4000 字），read 權限才讀取此商品歷史草稿（20 筆分頁）。顯示模型／員工／時間、所有輸出、missingFacts 核對清單與「AI 草稿，請逐項確認」。每個欄位按鈕只複製到表單，**不呼叫商品儲存／發布**，既有 expectedVersion 儲存不變。現有商品表單沒有副標題、自由規格／標籤欄位，故副標題明示加入說明，規格與標籤明示加入規格備註，不猜 enum／價格／日期；超長拒絕套用，不截斷。AI 錯誤不鎖住原商品表單。
+- 草稿及營運問答沿用 `useFinanceAction` 的原 UUID／immutable body／員工核對／未知結果原操作重試／409 重讀／ACK 後僅重讀；新增可選的錯誤判定與局部訊息 hooks，其他頁預設行為不變。503 顯示「AI 服務暫時無法使用」，保守保留 UUID 與原 body，不因 5xx 換 UUID。全部 AI 輸出只用 Vue interpolation，不使用 v-html。
+- `src/utils/ai.ts`／`tests/ai.test.ts`：8 項純函式測試，涵蓋退回訊息、facet／排序路徑、MIME／5 MiB、引用路徑安全、Unicode 限長、未知回應 UUID 保留規則、逐欄套用長度與純文字、ask-only 導覽；測試只 import utils，不載入 axios。
+- 驗證：`npm.cmd test`（`node --test tests/*.test.ts`）**55 項通過，0 失敗／略過**；`npm.cmd run build`（vue-tsc＋Vite）通過；`git diff --check` 通過。保留既有 simplebar 非 module、userInfo 混合匯入、主 chunk 大小警告。無新增 npm 套件，未改 package.json、package-lock.json 或 src/assets/。
+- **尚未瀏覽器驗證（not browser-verified）**，未啟動 API／DB／Redis／Ollama、未下載模型、未做真 API／真模型品質／圖片排名／手機畫面驗收。下一步於作者隔離 V42 環境驗收停用／退回／429、CSRF、政策引用、權限、未知 ACK 與逐欄套用／版本儲存，再由作者 review 並依 PR／CI 流程提交；V42 部署需依 API 文件受控切換。
+- 遠端核對限制：`git fetch origin main` 因 `.git/FETCH_HEAD` 寫入被拒而失敗，GitHub 連接器兩項唯讀請求均回 MCP 啟動 handshake timeout；只讀到本地 origin/main `9dfd1bf8356069f3cf2308b673de1c038811e10a` 與該 ref 的 HANDOFF，**本輪無法驗證實際遠端最新 commit／tree**。未改分支／Git refs，不能把前輪遠端證據當成本輪確認。
+
 ## 2026-12-01：Commerce V3 Phase 6 Web 通知中心與 OIDC（`feat/v3-notify`，未提交）
 
 - 依配對 API `feat/v3-notify` 的契約 §7、Controller／DTO、通知偏好與 customer route allowlist 實作；API repo 僅讀取。依作者指示不 commit／push／開 PR，留在指定分支。

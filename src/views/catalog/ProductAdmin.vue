@@ -4,6 +4,8 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import InventoryPanel from './InventoryPanel.vue'
 import ImagePanel from './ImagePanel.vue'
 import SpecsEditor from './SpecsEditor.vue'
+import AiDraftPanel from './AiDraftPanel.vue'
+import { aiCopyText, type AiDraftField } from '@/utils/ai'
 const imageLocked=ref(false)
 const imageClean=computed(()=>!!selected.value&&!!form.value&&JSON.stringify(form.value)===JSON.stringify(productWrite(selected.value)))
 import { adminProducts, adminProduct, saveProduct, publishProduct, archiveProduct, catalogError, money, emptySpecs, type AdminProduct, type ProductWrite, type Page, productWrite } from '@/api/catalog'
@@ -24,6 +26,21 @@ async function open(product: AdminProduct) { await action(async () => choose(awa
 async function save() { if (!form.value || !canSave.value) return; await action(async () => { choose(await saveProduct(selected.value?.id, form.value!)); await load(1); notice.value = '商品草稿已儲存。' }) }
 async function publish(published: boolean) { if (!selected.value) return; await action(async () => { choose(await publishProduct(selected.value!, published)); await load(); notice.value = published ? '商品已上架，顧客現在可瀏覽。' : '商品已下架。' }) }
 async function archive() { if (!selected.value || !window.confirm('封存後無法再編輯或上架，確認封存此商品？')) return; await action(async () => { await archiveProduct(selected.value!); selected.value = undefined; form.value = undefined; await load(); notice.value = '商品已封存，SKU 識別資料保留。' }) }
+function applyAi(field: AiDraftField) {
+  if (!form.value || !editable.value || !canSave.value || busy.value || imageLocked.value) return
+  const f = form.value
+  if (field.target === 'specNote') {
+    f.specs ??= emptySpecs()
+    const next = aiCopyText(f.specs.specNote, field.value, !!field.append, 2000)
+    if (next === null) { error.value = '規格備註合併後超過 2000 字，請手動整理後再套用。'; return }
+    f.specs.specNote = next
+  } else {
+    const next = aiCopyText(f[field.target], field.value, !!field.append, field.target === 'title' ? 120 : 8000)
+    if (next === null) { error.value = '套用後超過欄位長度，請手動整理。'; return }
+    f[field.target] = next
+  }
+  notice.value = '已複製到表單，尚未儲存。請確認內容後儲存草稿。'
+}
 async function reloadImages(){busy.value=true;try{await load();if(selected.value)choose(await adminProduct(selected.value.id))}finally{busy.value=false}}
 async function reload() { await action(async () => { await options(); await load(); if (selected.value) choose(await adminProduct(selected.value.id)) }) }
 onMounted(() => action(async () => {await options();await load()}))
@@ -44,6 +61,7 @@ onMounted(() => action(async () => {await options();await load()}))
       <button v-if="form.skus.length < 50" type="button" class="btn btn-outline-primary" @click="form.skus.push({ code: '',label: '',priceTwd: 1,enabled: true })">新增 SKU</button><button class="btn btn-primary ms-2" type="submit">{{ busy ? '處理中…' : '儲存草稿' }}</button></fieldset></form>
       <div v-if="selected" class="publication-actions"><button v-if="canPublish && selected.status !== 'ARCHIVED'" class="btn btn-success" :disabled="busy||imageLocked" @click="publish(selected.status !== 'PUBLISHED')">{{ selected.status === 'PUBLISHED' ? '下架商品' : '上架商品' }}</button><p v-else-if="!canPublish">目前帳號沒有上架／下架權限。</p><button v-if="has('catalog.write.archive') && selected.status === 'DRAFT'" class="btn btn-outline-danger" :disabled="busy||imageLocked" @click="archive">封存商品</button></div>
       <ImagePanel v-if="selected&&has('catalog.images.read')" :key="selected.id" :product="selected" :can-edit="editable&&imageClean" :disabled="busy" :refresh="reloadImages" @locked="imageLocked=$event" />
+      <AiDraftPanel v-if="has('ai.product-drafts.create') || has('ai.product-drafts.read')" :key="selected?.id || 'new'" :product-id="selected?.id" :can-apply="editable && canSave" :disabled="busy || imageLocked" @apply="applyAi" />
       <InventoryPanel v-if="selected && has('inventory.read')" :key="selected.id" :product-id="selected.id" :skus="selected.skus" :archived="selected.status === 'ARCHIVED'" />
     </template></div></section></div>
   </div>
