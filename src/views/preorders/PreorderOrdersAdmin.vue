@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -50,7 +52,7 @@ onMounted(load)
     <button :disabled="frozen" @click="load">重讀資料</button><button v-if="pending && !pending.action" :disabled="busy" @click="refund()">重試原退款操作</button><button v-if="pending?.action" :disabled="busy" @click="fulfill()">重試原到貨履約操作</button>
     <p v-if="!has('preorder-orders.refund.mock') && !has('preorder-orders.review.mock')">目前為唯讀，不能執行預購退款或核對。</p>
     <div class="table-wrap"><table><thead><tr><th>訂單／批次</th><th>狀態／金額</th><th>操作</th></tr></thead><tbody><tr v-for="o in rows" :key="o.id"><td>{{ o.batchName }}<br><small>{{ o.id }}</small></td><td>{{ preorderStatus[o.status] }} · {{ money(o.totalTwd) }}<br><span v-if="o.paymentMode === 'DEPOSIT'">訂金制 · 尾款{{ { NOT_DUE: '未通知', DUE: '待付', PAID: '已付', NONE: '' }[o.balanceStatus || 'NONE'] }}<br></span><span v-if="o.paymentReviewRequired">有付款待核對</span></td><td><button v-if="has('preorder-orders.detail')" :disabled="frozen || !ready" @click="select(o.id)">查看 {{ o.id }}</button></td></tr></tbody></table></div>
-    <div class="pagination"><button :disabled="frozen || !ready || page === 1" @click="page--; load()">上一頁</button><span>第 {{ page }} 頁</span><button :disabled="frozen || !ready || page * 20 >= total" @click="page++; load()">下一頁</button></div>
+    <div class="pagination"><button :disabled="frozen || !ready || page === 1" @click="page--; load()">{{ tr("上一頁") }}</button><span>第 {{ page }} 頁</span><button :disabled="frozen || !ready || page * 20 >= total" @click="page++; load()">{{ tr("下一頁") }}</button></div>
     <section v-if="selected" class="preorder-order-detail"><h2>預購訂單詳情</h2><p>{{ selected.order.id }} · {{ preorderStatus[selected.order.status] }} · 版本 {{ selected.order.version }}</p><p>{{ selected.order.productTitle }} · {{ selected.order.skuLabel }} × {{ selected.order.quantity }} · {{ money(selected.order.totalTwd) }}</p><p>到貨：{{ selected.order.arrivalStatus }} · 配送：{{ selected.order.fulfillmentStatus }}（出貨與送達為模擬）</p><p>預估到貨 {{ selected.order.arrivalFrom }} ～ {{ selected.order.arrivalTo }}；保留至 {{ taipeiTime(selected.order.expiresAt) }}</p>
       <p>{{ selected.order.shipping.recipientName }} · {{ selected.order.shipping.phone }} · {{ selected.order.shipping.city }}{{ selected.order.shipping.district }}{{ selected.order.shipping.street }}</p>
       <button v-if="stale" :disabled="frozen || !ready" @click="select(selected.order.id)">重新開啟此訂單</button>

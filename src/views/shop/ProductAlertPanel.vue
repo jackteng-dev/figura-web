@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 // 到貨／開賣提醒：會員才能設定；只在狀態「轉換」時通知一次（不會重複轟炸）。
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -16,8 +17,8 @@ async function load() {
 watch(() => [customer.profile?.id, props.productId], load, { immediate: true })
 async function save() {
   pending.value = true; error.value = ''; message.value = ''
-  try { saved.value = await setProductAlerts(props.productId, kinds.value); kinds.value = [...saved.value]; message.value = saved.value.length ? '已儲存提醒設定。' : '已取消這件商品的提醒。' }
-  catch (e) { error.value = e instanceof Error ? e.message : '儲存失敗，請稍後再試' }
+  try { saved.value = await setProductAlerts(props.productId, kinds.value); kinds.value = [...saved.value]; message.value = saved.value.length ? tr('已儲存提醒設定。') : tr('已取消這件商品的提醒。') }
+  catch (e) { error.value = e instanceof Error ? e.message : tr('儲存失敗，請稍後再試') }
   finally { pending.value = false }
 }
 function toggle(k: AlertKind) { kinds.value = kinds.value.includes(k) ? kinds.value.filter(x => x !== k) : [...kinds.value, k] }
@@ -25,19 +26,19 @@ function toggle(k: AlertKind) { kinds.value = kinds.value.includes(k) ? kinds.va
 <template>
   <div class="alert-panel">
     <button type="button" class="alert-toggle" :aria-expanded="open" aria-controls="alert-body" @click="open = !open">
-      🔔 到貨／開賣提醒<span v-if="saved.length" class="count">已訂閱 {{ saved.length }} 項</span>
+      {{ tr("🔔 到貨／開賣提醒") }}<span v-if="saved.length" class="count">{{ tr("已訂閱") }} {{ saved.length }} {{ tr("項") }}</span>
     </button>
     <div v-show="open" id="alert-body" class="alert-body">
       <template v-if="customer.profile">
-        <fieldset><legend class="visually-hidden">選擇要接收的提醒</legend>
-          <label v-for="k in ALL" :key="k" class="shop-check"><input type="checkbox" :checked="kinds.includes(k)" @change="toggle(k)"> {{ ALERT_LABELS[k] }}</label>
+        <fieldset><legend class="visually-hidden">{{ tr("選擇要接收的提醒") }}</legend>
+          <label v-for="k in ALL" :key="k" class="shop-check"><input type="checkbox" :checked="kinds.includes(k)" @change="toggle(k)"> {{ tr(ALERT_LABELS[k]) }}</label>
         </fieldset>
-        <p class="hint">提醒會出現在「通知」，並可在通知設定開啟 Email。每次狀態改變只通知一次。</p>
-        <button type="button" class="shop-button" :disabled="pending" @click="save">{{ pending ? '儲存中…' : '儲存提醒' }}</button>
-        <p v-if="message" class="shop-success" role="status">{{ message }}</p>
-        <p v-if="error" class="shop-error" role="alert">{{ error }}</p>
+        <p class="hint">{{ tr("提醒會出現在「通知」，並可在通知設定開啟 Email。每次狀態改變只通知一次。") }}</p>
+        <button type="button" class="shop-button" :disabled="pending" @click="save">{{ pending ? tr('儲存中…') : tr('儲存提醒') }}</button>
+        <p v-if="message" class="shop-success" role="status">{{ tr(message) }}</p>
+        <p v-if="error" class="shop-error" role="alert">{{ tr(error) }}</p>
       </template>
-      <p v-else>請先 <router-link to="/shop/login" @click="rememberReturn(route.fullPath)">登入會員</router-link> 再設定到貨或開賣提醒。</p>
+      <p v-else>{{ tr("請先") }} <router-link to="/shop/login" @click="rememberReturn(route.fullPath)">{{ tr("登入會員") }}</router-link> {{ tr("再設定到貨或開賣提醒。") }}</p>
     </div>
   </div>
 </template>

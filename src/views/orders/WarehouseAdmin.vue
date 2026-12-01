@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 // 私人倉庫（Commerce V2 Phase 5）：顧客暫存中的出貨單。逾期只標示，不自動出貨或收費（正式政策待核定）。
 import { onMounted, ref } from 'vue'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -58,7 +60,7 @@ onMounted(load)
    <div class="actions">
     <button :disabled="sending || !note.trim() || !has('warehouse.extend')" @click="act('extend')">延長 {{ days }} 天</button>
     <button :disabled="sending || !note.trim() || !has('warehouse.release')" @click="act('release')">解除暫存</button>
-    <button :disabled="sending" @click="cancel">取消</button>
+    <button :disabled="sending" @click="cancel">{{ tr("取消") }}</button>
    </div>
    <p v-if="!has('warehouse.extend')">你的帳號只有檢視權限。</p>
   </div>

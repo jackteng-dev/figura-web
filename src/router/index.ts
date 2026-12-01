@@ -1,3 +1,5 @@
+import { locale, setLocale, storedLocale } from '@/i18n'
+import { resolveLocale, navigationLang, isShopPath } from '@/utils/i18n'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Permission } from '@/types/user'
@@ -85,6 +87,7 @@ components.set('purchasing.orders.list', () => import('@/views/ops/PurchasingAdm
 components.set('imports.list', () => import('@/views/ops/ImportsAdmin.vue'))
 components.set('reviews.list', () => import('@/views/ops/ReviewsAdmin.vue'))
 components.set('push.deliveries.list', () => import('@/views/ops/PushDeliveriesAdmin.vue'))
+components.set('fx.read', () => import('@/views/ops/ExchangeRatesAdmin.vue'))
 components.set('ai.status.read', () => import('@/views/ops/AiAdmin.vue'))
 components.set('ai.ops.ask', () => import('@/views/ops/AiAdmin.vue'))
 for (const code of BUSINESS_REPORT_CODES) components.set(code, () => import('@/views/ops/BusinessReportsAdmin.vue'))
@@ -112,7 +115,15 @@ export function addDynamicRoutes(permissions: Permission[]) {
   }))
   signature = nextSignature; return true
 }
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
+  const query = navigationLang(to.path, to.query, from.path, from.query, locale.value)
+  if (query !== to.query) return { path: to.path, query: query as typeof to.query, hash: to.hash, replace: true }
+  if (isShopPath(to.path)) {
+    const language = resolveLocale(to.path, to.query.lang, storedLocale())
+    // Persisted preferences must have an explicit SEO URL too, including direct entry.
+    if (to.query.lang === undefined && language !== 'zh-Hant') return { path: to.path, query: { ...to.query, lang: language }, hash: to.hash, replace: true }
+    setLocale(language)
+  } else setLocale(resolveLocale(to.path, to.query.lang, storedLocale()))
   if (to.meta.audience === 'customer') {
     if (to.meta.public) return true
     const customer = useCustomerStore()

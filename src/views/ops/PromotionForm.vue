@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { onMounted, ref } from 'vue'
 import type { PromotionWrite, Targets, PromotionKind } from '@/api/promotions'
 import { promotionKinds, splitIds, cleanPromotionWrite, validatePromotion } from '@/utils/promotions'
@@ -58,7 +60,7 @@ function changeKind() { if (form.value.kind === 'SALE_PRICE') form.value.trigger
   <h3>門檻與限制</h3><p>可選上限留空代表不限制。</p><div class="fields"><label>最低消費（元）<input v-model.number="form.minSubtotalTwd" type="number" min="0" max="99999999" step="1"></label><label>疊加優先順序（越小越先）<input v-model.number="form.priority" type="number" min="0" max="10000" step="1"></label><label v-for="l in limits" :key="l.key">{{ l.label }}<input v-model.number="form[l.key]" type="number" min="1" :max="l.max" step="1"></label><label class="check"><input v-model="form.stackable" type="checkbox">可與其他可疊加優惠併用</label>
    <template v-if="form.triggerMode === 'CLAIM'"><label>發券上限<input v-model.number="form.issueLimit" type="number" min="1" max="10000000" step="1"></label><label>領券有效天數（1–365，可留空）<input v-model.number="form.couponValidDays" type="number" min="1" max="365" step="1"></label></template>
    <label v-if="form.triggerMode === 'CODE' && !initial">初始優惠碼（每行一筆，最多 20 筆）<textarea v-model="codes" rows="4" required /></label>
-  </div><div class="actions"><button type="submit">儲存草稿／修改</button><button type="button" @click="emit('cancel')">取消編輯</button></div>
+  </div><div class="actions"><button type="submit">儲存草稿／修改</button><button type="button" @click="emit('cancel')">{{ tr("取消編輯") }}</button></div>
  </fieldset>
 </form></template>
 <style scoped>.promotion-form{margin:20px 0;overflow-wrap:anywhere}fieldset{border:1px solid #e3e5ec;border-radius:12px;padding:18px;min-width:0}legend{float:none;width:auto;font-size:20px}h3{font-size:18px;margin:20px 0 12px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}label{display:flex;flex-direction:column;gap:6px;font-size:14px}input,select,textarea{font:inherit;border:1px solid #cbd0dc;border-radius:6px;padding:8px;min-width:0;width:100%;box-sizing:border-box}.row-inputs,.actions{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:12px 0}.row-inputs label{flex:1;min-width:150px}.check{flex-direction:row;align-items:center}.check input{width:auto}.search-results{max-height:400px;overflow:auto;padding-left:20px}button{font:inherit;border:1px solid #cbd0dc;border-radius:6px;padding:8px 12px;background:#f5f6fa;color:#1b1f3b;white-space:normal}button:disabled{opacity:.55}button[type=submit]{background:#1b1f3b;color:#fff}</style>

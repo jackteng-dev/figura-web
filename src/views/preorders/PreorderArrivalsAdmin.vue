@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -28,7 +30,7 @@ onMounted(load)
     <button :disabled="frozen" @click="load">重讀到貨資料</button><button v-if="pending" :disabled="busy" @click="receive">重試原到貨操作</button>
     <p v-if="!has('preorders.arrivals.receive')">目前為唯讀，不能登記到貨。</p>
     <div class="table-wrap"><table><thead><tr><th>批次</th><th>到貨／分配／出貨</th><th>操作</th></tr></thead><tbody><tr v-for="s in rows" :key="s.batchId"><td>{{ s.batchName }}<small>{{ s.batchId }}</small></td><td>{{ s.receivedQuantity }}／{{ s.allocatedQuantity }}／{{ s.shippedQuantity }}</td><td><button v-if="has('preorders.arrivals.detail')" :disabled="frozen || !ready" @click="select(s.batchId)">查看到貨 {{ s.batchId }}</button></td></tr></tbody></table></div>
-    <div><button :disabled="frozen || !ready || page === 1" @click="page--; load()">上一頁</button>第 {{ page }} 頁<button :disabled="frozen || !ready || page * 20 >= total" @click="page++; load()">下一頁</button></div>
+    <div><button :disabled="frozen || !ready || page === 1" @click="page--; load()">{{ tr("上一頁") }}</button>第 {{ page }} 頁<button :disabled="frozen || !ready || page * 20 >= total" @click="page++; load()">{{ tr("下一頁") }}</button></div>
     <section v-if="selected" class="arrival-detail"><h2>到貨詳情</h2><p>{{ selected.supply.batchName }} · {{ selected.supply.batchId }} · 版本 {{ selected.supply.version }}</p><p>供應配額 {{ selected.supply.capacity }}；已到貨 {{ selected.supply.receivedQuantity }}；已分配 {{ selected.supply.allocatedQuantity }}；已出貨 {{ selected.supply.shippedQuantity }}</p><p>待分配 {{ selected.supply.unallocatedQuantity }}；尚在庫 {{ selected.supply.onHandQuantity }}（含已分配待出貨）</p>
       <button v-if="stale" :disabled="frozen || !ready" @click="select(selected.supply.batchId)">重新開啟此批次</button>
       <fieldset v-if="has('preorders.arrivals.receive')" :disabled="frozen || stale || !ready"><label>本次到貨數量<input v-model.number="quantity" aria-label="本次到貨數量" type="number" min="1" :max="selected.supply.capacity - selected.supply.receivedQuantity" step="1"></label><label>到貨登記原因<textarea v-model="note" aria-label="到貨登記原因" maxlength="500" /></label><button :disabled="selected.supply.status === 'DRAFT' || !Number.isInteger(quantity) || quantity < 1 || quantity > selected.supply.capacity - selected.supply.receivedQuantity || !note.trim()" @click="receive">登記預購到貨</button></fieldset>

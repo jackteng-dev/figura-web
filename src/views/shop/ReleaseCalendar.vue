@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { locale } from '@/i18n'
+import TranslationNotice from '@/components/TranslationNotice.vue'
 import { computed, ref, watch } from 'vue'
 import { calendarEvents, privateIcsUrl, publicIcsUrl, type CalendarEvent } from '@/api/reviews'
 import { EVENT_LABELS, eventDateText, groupByMonth, shiftMonth } from '@/utils/reviews'
@@ -7,13 +9,14 @@ import { useCustomerStore } from '@/stores/customer'
 /** Public release / preorder calendar (§6.1). Month-only releases never get an invented day. */
 const now = new Date(), start = ref(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`), months = 3
 const events = ref<CalendarEvent[]>([]), loading = ref(false), error = ref('')
+let generation = 0
 const store = useCustomerStore()
 const groups = computed(() => groupByMonth(events.value))
 async function load() {
-  loading.value = true; error.value = ''
-  try { events.value = await calendarEvents(start.value, months) } catch (e) { error.value = e instanceof Error ? e.message : '行事曆暫時無法載入'; events.value = [] } finally { loading.value = false }
+  const seq = ++generation; loading.value = true; error.value = ''
+  try { const value = await calendarEvents(start.value, months); if(seq === generation) events.value = value } catch (e) { if(seq !== generation) return; error.value = e instanceof Error ? e.message : '行事曆暫時無法載入'; events.value = [] } finally { if(seq === generation) loading.value = false }
 }
-watch(start, load, { immediate: true })
+watch([start, locale], load, { immediate: true })
 </script>
 
 <template>
@@ -29,7 +32,7 @@ watch(start, load, { immediate: true })
    <ul class="events"><li v-for="e in g.items" :key="e.type + e.id">
     <span class="type" :data-type="e.type">{{ EVENT_LABELS[e.type] || e.type }}</span>
     <span class="date">{{ eventDateText(e) }}</span>
-    <router-link v-if="e.productId" :to="'/shop/products/' + e.productId">{{ e.title }}</router-link><span v-else>{{ e.title }}</span>
+    <router-link v-if="e.productId" :to="'/shop/products/' + e.productId">{{ e.title }}</router-link><span v-else>{{ e.title }}</span><TranslationNotice :content="e" :fields="{title: e.title}" />
    </li></ul>
   </section>
  </section>

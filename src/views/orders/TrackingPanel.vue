@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 // 物流追蹤時間軸（Commerce V2 Phase 6）。目前只有測試物流：事件由店長手動新增，用來演練顯示與通知，不是真實物流資訊。
 import { ref, watch } from 'vue'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -35,7 +37,7 @@ const time = (v: string) => new Date(v).toLocaleString('zh-TW', { month: 'numeri
     </template>
     <div v-if="canAdd()" class="add">
       <select v-model="code" aria-label="測試物流事件" :disabled="!!pending"><option v-for="c in codes()" :key="c" :value="c">{{ TRACKING_LABELS[c] }}</option></select>
-      <button type="button" :disabled="sending" @click="add">{{ pending ? '重試' : '新增測試事件' }}</button>
+      <button type="button" :disabled="sending" @click="add">{{ pending ? tr('重試') : '新增測試事件' }}</button>
     </div>
   </div>
 </template>

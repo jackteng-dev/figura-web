@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import type { PublicModel } from '@/api/models'
 import { modelLicenseLink, modelMb } from '@/utils/models'
@@ -46,29 +47,29 @@ onBeforeUnmount(() => { ++generation; stopArCheck() })
 </script>
 
 <template>
-  <section class="model-media" aria-label="商品圖片與 3D 模型">
-    <div class="media-buttons" role="group" aria-label="檢視方式">
-      <button type="button" class="shop-button" :aria-pressed="!visible" @click="images">商品圖片</button>
-      <button type="button" class="shop-button secondary" :aria-pressed="visible" :disabled="failed || importing" @click="open">3D 檢視</button>
+  <section class="model-media" :aria-label='tr("商品圖片與 3D 模型")'>
+    <div class="media-buttons" role="group" :aria-label='tr("檢視方式")'>
+      <button type="button" class="shop-button" :aria-pressed="!visible" @click="images">{{ tr("商品圖片") }}</button>
+      <button type="button" class="shop-button secondary" :aria-pressed="visible" :disabled="failed || importing" @click="open">{{ tr("3D 檢視") }}</button>
     </div>
-    <p class="size">3D 模型約 {{ modelMb(model.sizeBytes) }}，點選「3D 檢視」後載入。</p>
-    <p v-if="failed" role="alert">此裝置無法顯示 3D 模型</p>
+    <p class="size">{{ tr('3D 模型約 {size}，點選「3D 檢視」後載入。', {size: modelMb(model.sizeBytes)}) }}</p>
+    <p v-if="failed" role="alert">{{ tr("此裝置無法顯示 3D 模型") }}</p>
     <div v-if="!visible"><slot /></div>
     <div v-else class="viewer-area">
-      <p v-if="importing || !loaded" role="status">正在載入 3D 模型…</p>
-      <model-viewer v-if="registered && !importing" ref="viewer" :src="model.url" :alt="title + '的 3D 模型'"
+      <p v-if="importing || !loaded" role="status">{{ tr("正在載入 3D 模型…") }}</p>
+      <model-viewer v-if="registered && !importing" ref="viewer" :src="model.url" :alt="tr('{title}的 3D 模型', {title})"
         camera-controls touch-action="pan-y" loading="lazy" reveal="auto"
         :ar="enableAr" ar-modes="webxr scene-viewer quick-look" ar-scale="fixed"
         @load="modelLoaded" @error="fallback" @ar-status="checkAr">
-        <button v-show="canAr" slot="ar-button" type="button" class="shop-button ar-button">以 AR 檢視（實際尺寸）</button>
+        <button v-show="canAr" slot="ar-button" type="button" class="shop-button ar-button">{{ tr("以 AR 檢視（實際尺寸）") }}</button>
       </model-viewer>
-      <p v-if="model.arEnabled">AR 依裝置支援而定，尺寸僅供參考</p>
+      <p v-if="model.arEnabled">{{ tr("AR 依裝置支援而定，尺寸僅供參考") }}</p>
     </div>
     <div class="model-notices">
       <p v-for="(text, index) in model.notices" :key="index">{{ text }}</p>
       <p v-if="model.attribution">{{ model.attribution }}</p>
-      <p v-if="model.licenseName || model.licenseUrl">授權：{{ model.licenseName }}
-        <a v-if="licenseLink" :href="licenseLink" target="_blank" rel="noopener noreferrer nofollow">授權說明</a>
+      <p v-if="model.licenseName || model.licenseUrl">{{ tr("授權：") }}{{ model.licenseName }}
+        <a v-if="licenseLink" :href="licenseLink" target="_blank" rel="noopener noreferrer nofollow">{{ tr("授權說明") }}</a>
         <span v-else-if="model.licenseUrl">{{ model.licenseUrl }}</span>
       </p>
     </div>

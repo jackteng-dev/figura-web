@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 // 員工登入（強制雙因素）：密碼正確後，已綁定者輸入驗證碼或備援碼；未綁定者必須先完成綁定。完成前不發 session。
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -146,7 +148,7 @@ function restart() { demoAccount.value = undefined; step.value = 'password'; cha
         </dl>
         <p class="muted">接下來會走正式的雙因素流程：用驗證器 App 掃 QR code、輸入 6 位數驗證碼、下載並確認保存備援碼。此帳號只能瀏覽工作首頁與報表，不能操作商品、訂單或其他帳號。</p>
         <button type="button" class="btn btn-primary submit" :disabled="pending" @click="useDemo">用這個帳號開始綁定</button>
-        <button type="button" class="btn btn-link" @click="restart">取消</button>
+        <button type="button" class="btn btn-link" @click="restart">{{ tr("取消") }}</button>
       </div>
       <div v-else-if="step === 'codes'" class="login-card">
         <h1>保存備援碼</h1>

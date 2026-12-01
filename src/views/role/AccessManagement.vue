@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+
 import { staffMfaReset } from '@/api/user'
 import { computed, onMounted, ref } from 'vue'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -65,14 +67,14 @@ onMounted(load)
     <label>異動原因<textarea v-model="note" required maxlength="500" /></label>
    </fieldset>
    <p>必須保留至少一位啟用且具有全部存取管理權限的管理員。版本衝突需重讀後重新編輯。</p>
-   <button type="submit" :disabled="sending||(!pending&&mode==='staff'&&!selected.length)">{{ pending?'重試同一操作':'保存設定' }}</button><button type="button" @click="editing=false;password=''" :disabled="!!pending||sending">關閉編輯</button>
+   <button type="submit" :disabled="sending||(!pending&&mode==='staff'&&!selected.length)">{{ pending?tr('重試同一操作'):'保存設定' }}</button><button type="button" @click="editing=false;password=''" :disabled="!!pending||sending">{{ tr("關閉編輯") }}</button>
    <p v-if="pending">待核對操作：{{ pending.body.requestId }}。重試使用原內容，請勿重整後直接另送一筆。</p>
   </form>
-  <div class="access-table" v-if="mode==='staff'"><table><thead><tr><th>員工</th><th>狀態</th><th>角色</th><th>版本</th><th>操作</th></tr></thead><tbody><tr v-for="u in staff" :key="u.id"><td>{{ u.username }} (#{{u.id}})</td><td>{{u.enabled?'啟用':'停用'}}</td><td>{{roleNames(u.roleIds)}}</td><td>{{u.version}}</td><td><button v-if="manager" @click="begin(u)" :disabled="!!pending||!ready">編輯 {{u.username}}</button> <button v-if="has('access.mfa.reset')&&u.id!==user.info?.id" type="button" @click="resetMfa(u)" :disabled="!!resetPending&&resetPending.id!==u.id">{{ resetPending?.id===u.id?'重試重設':'重設雙因素' }}</button></td></tr></tbody></table></div>
-  <div class="access-table" v-if="mode==='roles'"><table><thead><tr><th>角色</th><th>說明</th><th>狀態</th><th>權限數</th><th>版本</th><th>操作</th></tr></thead><tbody><tr v-for="r in roles" :key="r.id"><td>{{r.name}} (#{{r.id}})</td><td>{{r.description}}</td><td>{{r.enabled?'啟用':'停用'}}</td><td>{{r.permissionIds.length}}</td><td>{{r.version}}</td><td><button v-if="manager" @click="begin(r)" :disabled="!!pending||!ready">編輯 {{r.name}}</button></td></tr></tbody></table></div>
+  <div class="access-table" v-if="mode==='staff'"><table><thead><tr><th>員工</th><th>狀態</th><th>角色</th><th>版本</th><th>操作</th></tr></thead><tbody><tr v-for="u in staff" :key="u.id"><td>{{ u.username }} (#{{u.id}})</td><td>{{u.enabled?'啟用':'停用'}}</td><td>{{roleNames(u.roleIds)}}</td><td>{{u.version}}</td><td><button v-if="manager" @click="begin(u)" :disabled="!!pending||!ready">{{ tr("編輯") }} {{u.username}}</button> <button v-if="has('access.mfa.reset')&&u.id!==user.info?.id" type="button" @click="resetMfa(u)" :disabled="!!resetPending&&resetPending.id!==u.id">{{ resetPending?.id===u.id?'重試重設':'重設雙因素' }}</button></td></tr></tbody></table></div>
+  <div class="access-table" v-if="mode==='roles'"><table><thead><tr><th>角色</th><th>說明</th><th>狀態</th><th>權限數</th><th>版本</th><th>操作</th></tr></thead><tbody><tr v-for="r in roles" :key="r.id"><td>{{r.name}} (#{{r.id}})</td><td>{{r.description}}</td><td>{{r.enabled?'啟用':'停用'}}</td><td>{{r.permissionIds.length}}</td><td>{{r.version}}</td><td><button v-if="manager" @click="begin(r)" :disabled="!!pending||!ready">{{ tr("編輯") }} {{r.name}}</button></td></tr></tbody></table></div>
   <ul v-if="mode==='permissions'" class="capabilities"><li v-for="c in capabilities" :key="c.id"><strong>{{c.name}}</strong> · {{c.code}}<p>{{c.description}}</p></li></ul>
   <div v-if="mode==='audit'"><details v-for="e in events" :key="e.requestId" class="audit-event"><summary>{{e.createdAt}} · {{e.actorUsername}} · {{e.action}} #{{e.targetId}}</summary><p>操作 ID：{{e.requestId}}</p><p>原因：{{e.note}}</p><h3>修改前</h3><pre>{{pretty(e.beforeState)}}</pre><h3>修改後</h3><pre>{{pretty(e.afterState)}}</pre></details></div>
-  <div class="access-actions" v-if="mode!=='permissions'"><button @click="page--;load()" :disabled="page===1||loading||sending">上一頁</button><span>第 {{page}} 頁 · 共 {{total}} 筆</span><button @click="page++;load()" :disabled="page*(mode==='roles'?50:20)>=total||loading||sending">下一頁</button></div>
+  <div class="access-actions" v-if="mode!=='permissions'"><button @click="page--;load()" :disabled="page===1||loading||sending">{{ tr("上一頁") }}</button><span>第 {{page}} 頁 · 共 {{total}} 筆</span><button @click="page++;load()" :disabled="page*(mode==='roles'?50:20)>=total||loading||sending">{{ tr("下一頁") }}</button></div>
  </div></section>
 </template>
 <style scoped>
