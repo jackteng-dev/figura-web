@@ -15,7 +15,7 @@ instance.interceptors.response.use(response => {
     if (['/admin/login', '/admin/logout'].includes(response.config.url || '')) clearCsrfToken()
     return response.data
   }
-  ElMessage.error(response.data.message || '操作失敗')
+  if (!/^\/admin\/ai(?:\/|$)/.test(response.config.url || '')) ElMessage.error(response.data.message || '操作失敗')
   return Promise.reject(response.data)
 }, async error => {
   const config = error.config
@@ -37,7 +37,9 @@ instance.interceptors.response.use(response => {
   }
   // The imports write gate is an expected informational state, rendered by ImportsAdmin.
   const importsDisabled = error.response?.status === 404 && /^\/admin\/imports(?:\/|$)/.test(config?.url || '') && error.response?.data?.message === '匯入功能尚未啟用'
-  if (!importsDisabled) ElMessage.error(error.response?.data?.message || '服務暫時無法使用')
+  // AI availability and report denials are rendered locally, without global failure toasts.
+  const aiRequest = /^\/admin\/ai(?:\/|$)/.test(config?.url || '')
+  if (!importsDisabled && !aiRequest) ElMessage.error(error.response?.data?.message || '服務暫時無法使用')
   if (error.response?.status === 401 && !sessionEndpoint) {
     const { useUserInfoStore } = await import('@/stores/userInfo')
     useUserInfoStore().removeInfo()

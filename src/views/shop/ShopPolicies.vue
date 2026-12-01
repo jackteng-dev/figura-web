@@ -2,6 +2,7 @@
 // 政策與說明（Commerce V2 Phase 6）：只顯示已審核發布的內容；未發布顯示「條款審核中」，不顯示草稿或推測內容。
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import PolicyAssistant from './PolicyAssistant.vue'
 import { sitePage, sitePages, type PublicPage } from '@/api/support'
 const route = useRoute()
 const list = ref<PublicPage[]>([]), current = ref<PublicPage>(), error = ref(''), notFound = ref(false), loading = ref(false)
@@ -32,6 +33,7 @@ const date = (v: string | null) => v ? new Date(v).toLocaleDateString('zh-TW') :
       <ul class="page-list"><li v-for="p in list" :key="p.slug"><router-link :to="'/shop/pages/' + p.slug">{{ p.title }}</router-link><span v-if="!p.published" class="tag">審核中</span></li></ul>
       <p class="muted">購物流程、預購規則與材質知識請看 <router-link to="/shop/guides">購物指南</router-link>。</p>
     </template>
+    <PolicyAssistant />
   </section>
 </template>
 <style scoped>
