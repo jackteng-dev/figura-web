@@ -918,5 +918,18 @@ export default {
   "m0916": "App",
   "m0917": "The earlier action was completed with its original content; the page now shows current data.",
   "m0918": "The last action's result is unconfirmed. Pressing again retries with the content originally sent, not your later edits.",
-  "m0919": "Download failed. Please try again later."
+  "m0919": "Download failed. Please try again later.",
+  "m0920": "Orders & shipping",
+  "m0921": "Products & stock",
+  "m0922": "Purchasing",
+  "m0923": "Members & marketing",
+  "m0924": "Support & notifications",
+  "m0925": "Reports & data",
+  "m0926": "Site settings",
+  "m0927": "Security & access",
+  "m0928": "Orders & shopping",
+  "m0929": "Member benefits",
+  "m0930": "Notifications & help",
+  "m0931": "Account & privacy",
+  "m0932": "Member menu"
 }
