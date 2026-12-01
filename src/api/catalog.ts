@@ -1,4 +1,5 @@
 import api from '@/api/api'
+import type { PublicModel } from '@/api/models'
 
 export interface ProductImage { id:string;url:string;alt:string;width:number;height:number;variants?:{url:string;width:number;height:number;contentType:string}[] }
 export interface Sku { id?: string; code: string; label: string; priceTwd: number; enabled: boolean }
@@ -23,7 +24,8 @@ export interface AdminProduct extends Omit<ProductWrite, 'expectedVersion'> { id
 export interface PublicProduct { id: string; title: string; brand: string; category: string; description: string; work:string|null; image:ProductImage|null; skus: { id: string; label: string; priceTwd: number; available: boolean }[]
   specs?: ProductSpecs; contentOrigin?: 'REAL' | 'AI_CONCEPT'; availability?: Availability; minPriceTwd?: number | null; preorder?: PreorderSummary | null; updatedAt?: string | null
   /** Only on product detail (Commerce V3 P5); null average means no approved reviews. */
-  ratingSummary?: { average: number | null; stars: Record<string, number>; total: number } | null }
+  ratingSummary?: { average: number | null; stars: Record<string, number>; total: number } | null
+  model?: PublicModel | null }
 /** 後端搜尋條件（GET /catalog/products）。 */
 export interface ProductSearch { q?: string; brandId?: string[]; workId?: string[]; categoryId?: string[]; manufacturer?: string[]; availability?: Availability[]; priceMin?: number; priceMax?: number
   scale?: string[]; material?: string[]; productType?: string[]; edition?: string[]; limited?: boolean; sort?: string; page?: number; pageSize?: number }

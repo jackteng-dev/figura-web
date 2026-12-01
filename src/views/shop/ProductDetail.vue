@@ -3,6 +3,7 @@ import FavoriteButton from './FavoriteButton.vue'
 import ProductAlertPanel from './ProductAlertPanel.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import ProductGallery from './ProductGallery.vue'
+import ProductModelViewer from './ProductModelViewer.vue'
 import {publicGallery,type GalleryImage} from '@/api/gallery'
 import ProductCard from './ProductCard.vue'
 import ProductReviews from './ProductReviews.vue'
@@ -134,7 +135,12 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
   <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load">重新載入</button> <router-link to="/shop/products">← 返回商品列表</router-link></div>
   <template v-else-if="product">
     <article class="product-detail">
-      <div class="gallery"><ProductGallery :product-id="product.id" :image="product.image" :category="product.category" :images="galleryImages" :error="galleryError" /></div>
+      <div class="gallery">
+        <ProductModelViewer v-if="product.model" :key="product.id + product.model.id" :model="product.model" :title="product.title">
+          <ProductGallery :product-id="product.id" :image="product.image" :category="product.category" :images="galleryImages" :error="galleryError" />
+        </ProductModelViewer>
+        <ProductGallery v-else :product-id="product.id" :image="product.image" :category="product.category" :images="galleryImages" :error="galleryError" />
+      </div>
 
       <div class="buy">
         <section class="shop-card info">
