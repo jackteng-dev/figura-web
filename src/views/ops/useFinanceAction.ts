@@ -5,7 +5,7 @@ import { getUserInfoService } from '@/api/user'
 import { loyaltyFailure, loyaltyStatus } from '@/utils/loyalty'
 
 /** Retains an immutable command closure and UUID until ACK or definitive rejection. ACK refresh is read-only. */
-export function useFinanceAction(read: () => Promise<void>, options: { confirmation?: string; keepsRequestId?: (status?: number) => boolean; unknownMessage?: (status?: number) => string } = {}) {
+export function useFinanceAction(read: () => Promise<void>, options: { confirmation?: string; keepsRequestId?: (status?: number) => boolean; unknownMessage?: (status?: number, cause?: unknown) => string } = {}) {
  const user = useUserInfoStore()
  const busy = ref(false), ready = ref(false), error = ref(''), notice = ref('')
  const pending = shallowRef<{ label: string; requestId: string; actor: number | undefined; run: (requestId: string) => Promise<{ current: unknown; replayed: boolean }>; accepted?: (result: unknown) => void }>()
@@ -40,7 +40,7 @@ export function useFinanceAction(read: () => Promise<void>, options: { confirmat
     pending.value = undefined; ready.value = false
     error.value = (status === 409 ? '資料衝突，已要求重新載入；請核對後明確操作。' : '') + loyaltyFailure(e)
     try { await reload() } catch { error.value += ' 重新載入失敗，請再核對。' }
-   } else error.value = options.unknownMessage?.(status) || '操作結果未確認。表單已鎖定，請重試原操作（保留相同 requestId 與內容）；重整後請先核對紀錄。'
+   } else error.value = options.unknownMessage?.(status, e) || '操作結果未確認。表單已鎖定，請重試原操作（保留相同 requestId 與內容）；重整後請先核對紀錄。'
   } finally { busy.value = false }
  }
  function begin(label: string, run: (requestId: string) => Promise<{ current: unknown; replayed: boolean }>, accepted?: (result: unknown) => void) {

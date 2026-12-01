@@ -1,5 +1,18 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-01：Commerce V3 P8 Web — 3D／AR（`feat/v3-3d`，本輪未 commit／push）
+
+- **起點與遠端**：恢復時工作樹乾淨，HEAD `2af3ffd` 已加入 `@google/model-viewer@4.4.0`／`three@0.183.2`；本輪沒有再加套件。Git fetch 因 `.git/FETCH_HEAD` 寫入權限被拒，改用已連線 GitHub 工具讀取 main HANDOFF 並 compare commits，確認遠端 main 與本機 `origin/main` 同為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`，HANDOFF blob 同為 `d202fda91e124045a67a35aa64d0ea8abe94dc64`。依作者要求保留現有功能分支，未切 main、commit、push、開 PR 或 merge。
+- **顧客商品頁**：`ProductDetail.vue` 接入 `ProductModelViewer.vue`；沒有模型時沿用圖庫，有模型仍以圖片為預設。先顯示「約 X MB」，只有點「3D 檢視」才 dynamic import model-viewer 並載入 GLB；支援相機控制、垂直觸控捲動。WebGL2 不支援、import 或模型 error 時退回圖片並顯示「此裝置無法顯示 3D 模型」。API notices 原文以純文字持續顯示，含 AI 標示、署名與授權；授權只允許無帳密的絕對 HTTP(S) 連結，使用 `noopener noreferrer nofollow`。
+- **AR 決策**：僅 `arEnabled` 才考慮 AR，使用 `webxr scene-viewer quick-look`、固定比例，依 `canActivateAR` 隱藏／顯示「以 AR 檢視（實際尺寸）」，保留「AR 依裝置支援而定，尺寸僅供參考」。安裝版 model-viewer 在沒有 `ios-src` 時會自行生成 USDZ；依本輪「不生成 USDZ」要求，iPhone／iPad（含桌面 UA iPad）停用 AR，仍可查看 GLB 3D。API 沒有 USDZ，未提供 Quick Look 或實際尺寸保證。
+- **員工模型面板**：新增 `ProductModelPanel.vue`，置於商品編輯器內，需 `models.read`；列所有版本／墓碑、大小與複雜度、來源、AI、比例／AR、授權／署名、權利確認者 ID／時間與備註。上傳先檢查副檔名、15 MiB 上限及前四 bytes `glTF`，multipart 僅 `file`＋`meta` application/json Blob。DRAFT 可 PATCH（含「我確認本店有權公開此模型」）、比例與 AR；啟用／退役／刪除有確認框與 expectedVersion，權限同時核對基礎 grant 與 V43 verb 專屬 grant，權利確認需 `models.activate`。不提供不存在的 DRAFT 預覽，提示「啟用後可於商品頁預覽」。
+- **重試與切換**：`modelCommands.ts` 使用 `utils/models.ts` 的記憶體 command store，保留原 File、凍結的 metadata／body、actor、target、UUID／expectedVersion。`useFinanceAction` 處理員工身分核對、ACK 後只讀與 409 重讀並要求明確核對；新增可傳入錯誤原因的 unknownMessage，模型面板保留伺服器原因原文。請求或檔頭讀取期間同步鎖住新增／切換商品、商品表單、圖庫與 AI 操作；未知結果可切換後返回，以同一操作重試。未寫 browser storage，重整後須先核對列表；讀取失敗不自動重送已確認寫入。
+- **重要檔案**：`src/api/models.ts`、`src/api/catalog.ts`、`src/utils/models.ts`、`src/stores/modelCommands.ts`、`src/views/catalog/ProductModelPanel.vue`／`ProductAdmin.vue`、`src/views/shop/ProductModelViewer.vue`／`ProductDetail.vue`、`src/views/ops/useFinanceAction.ts`、`vite.config.ts`（註冊 custom element）、`tests/models.test.ts`。
+- **測試／build**：`npm.cmd test`（與 npm test 相同 script；PowerShell 禁止 npm.ps1，使用 npm.cmd）66 通過、0 failure／skip，含新增 8 項純工具測試：GLB 邊界／magic、MB、連結安全、metadata、PATCH／AR、未知結果 UUID、跨商品 File／meta 保存、狀態命令版本保存。`npm.cmd run build -- --manifest`（含 vue-tsc）成功。用 production manifest 核對：任何 chunk 都沒有 model-viewer 的 static import；main／ShopLayout／ProductDetail 的 static dependency closure 均不含它，HTML 無其 preload，僅 ProductDetail 動態引用。
+- **lazy chunk 大小**：`assets/model-viewer-D8zfTLeX.js` **1,074,221 bytes（1,074.22 kB），gzip 300,583 bytes（300.58 kB）**，含 three，沒有額外 static／dynamic chunk 依賴。商品詳情 chunk 約 35.07 kB（gzip 13.23 kB）。Vite 仍提示大 chunk、既有 simplebar script 與 userInfo 動靜態混用警告；build exit 0。忽略的 `work/p8-verification/` 保存本輪 tests／build log 與 lazy-chunks.json。
+- **部署契約**：本輪未改 `src/assets/`，也未再改 package／lock；但相對 origin/main 的 `package-lock.json` 已因既有 `2af3ffd` **增加 119 行**。**此分支需要作者先在伺服器端完成 controlled contract switch，之後才能依 PR／verify CI 流程 merge**；本輪沒有部署。
+- **尚未驗證／下一步**：沒有啟動 API、DB 或瀏覽器，未做真模型渲染、員工 UI／HTTP 串接、WebGL 故障、Android AR、iOS 3D、實機尺寸／效能或授權證據人工驗收。API repo 僅唯讀參照 `feat/v3-3d` §9、workflow、DTO、controller、service、V43；沒有修改後端或資料。下一步以隔離環境核對後台各權限、重試／409、公開標示與真機 AR，並由作者處理受控切換。
+
 ## 2026-12-01：Phase 7 Web review P2 #2／#4 修正（`feat/v3-ai`，未提交）
 
 - #2：`src/stores/aiDraftCommands.ts` 在模組記憶體依 productId 保存未確認的 immutable requestId／完整 body／原員工 ID；新增商品使用獨立的未儲存 slot，不寫 localStorage／sessionStorage。`AiDraftPanel.vue` 重新掛載時還原原命令、事實輸入與重試提示，重試沿用原 UUID／body；沿用 `useFinanceAction` 的員工核對、未知結果保留、ACK／明確拒絕後清除及 ACK 後只讀重載。頁面重整仍會清除記憶體，介面提示先核對歷史紀錄。
