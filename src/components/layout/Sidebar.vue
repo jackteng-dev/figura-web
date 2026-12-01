@@ -15,18 +15,18 @@ const route = useRoute()
 const store = useUserInfoStore()
 
 // 選單仍由權限決定；這裡只負責把已授權的頁面分組與排序。
+// P13: grouped by task (what staff are trying to do), not by data table. Permission still decides visibility;
+// any authorized page missing here still appears under「其他」so nothing becomes unreachable.
 const GROUPS: { label: string; paths: string[] }[] = [
-  { label: '營運', paths: ['/admin/orders', '/admin/shipments', '/admin/warehouse', '/admin/shipping-adjustments', '/admin/notifications', '/admin/push-deliveries', '/admin/support-tickets'] },
-  { label: '商品', paths: ['/admin/products', '/admin/masters', '/admin/low-stock'] },
-  { label: '行銷', paths: ['/admin/promotions', '/admin/reviews'] },
-  { label: '會員管理', paths: ['/admin/members', '/admin/member-tiers', '/admin/members/segments'] },
+  { label: '訂單與出貨', paths: ['/admin/orders', '/admin/preorder-orders', '/admin/fulfillment', '/admin/shipments', '/admin/warehouse', '/admin/shipping-adjustments'] },
+  { label: '商品與庫存', paths: ['/admin/products', '/admin/masters', '/admin/preorders', '/admin/preorder-arrivals', '/admin/stock', '/admin/low-stock', '/admin/stocktakes', '/admin/stock-reports'] },
+  { label: '採購', paths: ['/admin/suppliers', '/admin/purchasing'] },
+  { label: '會員與行銷', paths: ['/admin/members', '/admin/member-tiers', '/admin/members/segments', '/admin/promotions', '/admin/reviews'] },
+  { label: '客服與通知', paths: ['/admin/support-tickets', '/admin/notifications', '/admin/push-deliveries'] },
   { label: '財務', paths: ['/admin/finance', '/admin/finance/invoices'] },
-  { label: '出貨作業', paths: ['/admin/fulfillment'] },
-  { label: '預購', paths: ['/admin/preorders', '/admin/preorder-orders', '/admin/preorder-arrivals'] },
-  { label: '報表', paths: ['/admin/reports', '/admin/business-reports', '/admin/ops'] },
-  { label: '設定', paths: ['/admin/shipping-methods', '/admin/site-pages', '/admin/ai', '/admin/exchange-rates'] },
-  { label: '安全與個資', paths: ['/admin/risk', '/admin/privacy'] },
-  { label: '系統', paths: ['/admin/account', '/admin/roles', '/admin/permissions', '/admin/access/audit'] }
+  { label: '報表與資料', paths: ['/admin/business-reports', '/admin/reports', '/admin/ops', '/admin/imports'] },
+  { label: '網站設定', paths: ['/admin/site-pages', '/admin/shipping-methods', '/admin/exchange-rates', '/admin/ai'] },
+  { label: '安全與權限', paths: ['/admin/risk', '/admin/privacy', '/admin/account', '/admin/roles', '/admin/permissions', '/admin/access/audit'] }
 ]
 const groups = computed(() => {
   const anchor = businessReportsAnchor(store.permissions.map(p => p.code || p.name))
