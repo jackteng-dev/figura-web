@@ -1,5 +1,15 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-01：Phase 7 Web review P2 #2／#4 修正（`feat/v3-ai`，未提交）
+
+- #2：`src/stores/aiDraftCommands.ts` 在模組記憶體依 productId 保存未確認的 immutable requestId／完整 body／原員工 ID；新增商品使用獨立的未儲存 slot，不寫 localStorage／sessionStorage。`AiDraftPanel.vue` 重新掛載時還原原命令、事實輸入與重試提示，重試沿用原 UUID／body；沿用 `useFinanceAction` 的員工核對、未知結果保留、ACK／明確拒絕後清除及 ACK 後只讀重載。頁面重整仍會清除記憶體，介面提示先核對歷史紀錄。
+- `ProductAdmin.vue` 同步接收 AI busy，請求進行中停用商品切換／新增、儲存與封存等父頁操作，切換／新增另有函式入口檢查。未知結果結束等待後可切換商品，返回原商品仍提供原操作重試；未改共用 `useFinanceAction`。
+- #4：`src/utils/ai.ts` 的 copy 檢查改用結果字串 `.length`，對齊唯讀核對的 API `CatalogPayloads.java` `@Size`：名稱 120、說明 8000、規格備註 2000 UTF-16 units。追加時包含原值、換行與新值；超限提示且不修改表單，包含原本沒有 specs 的情況。AI 問題／事實輸入仍沿用原 code point 限制。
+- `tests/ai.test.ts` 新增 3 項：各目標欄位 UTF-16／emoji／合併邊界、跨商品返回保留原命令且不可覆蓋、未儲存 slot 隔離與只清除匹配 UUID。修正原本允許 120 個 emoji 套用名稱的測試。
+- 驗證：`npm.cmd test`（等同 `npm test`）**58 項通過、0 失敗／略過**；`npm.cmd run build`（vue-tsc＋Vite）成功；`git diff --check` 通過。既有 simplebar 非 module、userInfo 混合匯入與 chunk 大小警告保留。未啟動 API／DB，未做瀏覽器或真 API 故障注入驗收。
+- 起始 `184464a`、工作樹乾淨。fetch 因 `.git/FETCH_HEAD` 寫入限制失敗，改以 GitHub 連接器讀取遠端 main HANDOFF 與 commit，核對 main `9dfd1bf8356069f3cf2308b673de1c038811e10a` 與本機 origin/main 相同，保留作者指定功能分支。
+- 依本輪指示 **未 commit／push／開 PR／部署**；無新套件，未改 `package.json`、`package-lock.json`、`src/assets/` 或後端。下一步由作者 review，於隔離環境驗收「A 未知結果→B→A→同 UUID/body 重試」、等待期間不可換商品／新增，以及超長套用後表單不變；其餘 Phase 7 待驗延續下節。
+
 ## 2026-12-01：Commerce V3 Phase 7 Web 本機 AI（`feat/v3-ai`，未提交）
 
 - 依配對 API `feat/v3-ai` 的契約 §8、AiController、AiPublicService／AiAdminService record、V42 權限與部署文件實作；後端僅唯讀。起始 WEB `0350e00`、工作樹乾淨，保留作者指定分支。依指示 **未 commit／push／開 PR／部署**。

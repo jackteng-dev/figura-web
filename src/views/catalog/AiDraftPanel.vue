@@ -3,29 +3,52 @@ import { onMounted, ref, watch } from 'vue'
 import { aiStatus, createProductDraft, productDrafts, type Draft } from '@/api/ai'
 import type { Page } from '@/api/catalog'
 import { aiTextValid, aiKeepsRequestId, aiUnknownMessage, type AiDraftField } from '@/utils/ai'
+import type { AiDraftCommand } from '@/utils/ai'
+import { aiDraftCommands } from '@/stores/aiDraftCommands'
+import { useUserInfoStore } from '@/stores/userInfo'
 import { loyaltyTime } from '@/utils/loyalty'
 import { useFinanceAction } from '@/views/ops/useFinanceAction'
-import StockActionStatus from '@/views/ops/StockActionStatus.vue'
 const props = defineProps<{ productId?: string; canApply: boolean; disabled: boolean }>()
-const emit = defineEmits<{ apply: [field: AiDraftField] }>()
+const emit = defineEmits<{ apply: [field: AiDraftField]; busy: [value: boolean] }>()
+const productId = props.productId, user = useUserInfoStore()
 const notes = ref(''), draft = ref<Draft>(), previous = ref<Page<Draft>>(), page = ref(1), off = ref(false), checked = ref<number[]>([])
-const { busy, ready, error, notice, pending, frozen, has, load, begin, execute } = useFinanceAction(async () => {
+const { busy, ready, error, notice, pending, frozen, has, load, execute } = useFinanceAction(async () => {
   if (has('ai.status.read')) { try { off.value = !(await aiStatus()).enabled } catch { /* AI status must not block the editor */ } }
   if (props.productId && has('ai.product-drafts.read')) previous.value = await productDrafts(props.productId, page.value)
 }, { confirmation: '已確認。請逐項核對後套用，最後使用商品表單儲存。', keepsRequestId: aiKeepsRequestId, unknownMessage: aiUnknownMessage })
+function restore(command: AiDraftCommand) {
+  notes.value = command.body.notes
+  pending.value = {
+    label: '產生 AI 草稿', requestId: command.body.requestId, actor: command.actor,
+    run: async () => ({ current: await createProductDraft(command.body), replayed: false }),
+    accepted: result => { draft.value = result as Draft },
+  }
+}
+const retained = aiDraftCommands.get(productId)
+if (retained) restore(retained)
+watch(pending, (action, previousAction) => {
+  if (!action && previousAction) aiDraftCommands.resolve(productId, previousAction.requestId)
+}, { flush: 'sync' })
+// Synchronous notification closes the gap before the parent can switch the keyed editor.
+watch(busy, value => emit('busy', value), { immediate: true, flush: 'sync' })
 watch(draft, () => { checked.value = [] })
 onMounted(load)
 function generate() {
-  if (props.disabled || !has('ai.product-drafts.create') || !aiTextValid(notes.value, 1, 4000)) return
-  const body = { notes: notes.value.trim(), ...(props.productId ? { productId: props.productId } : {}) }
-  begin('產生 AI 草稿', async requestId => ({ current: await createProductDraft({ requestId, ...body }), replayed: false }), result => { draft.value = result as Draft })
+  if (props.disabled || frozen.value || !ready.value || !has('ai.product-drafts.create') || !aiTextValid(notes.value, 1, 4000)) return
+  restore(aiDraftCommands.retain(productId, crypto.randomUUID(), notes.value.trim(), user.info?.id))
+  void execute()
 }
 function apply(field: AiDraftField) { if (props.canApply && !props.disabled && !frozen.value) emit('apply', field) }
 async function turn(next: number) { if (frozen.value || props.disabled) return; page.value = next; await load() }
 </script>
 <template><section v-if="has('ai.product-drafts.create') || has('ai.product-drafts.read')" class="ai-drafts">
   <h3>AI 商品草稿</h3><p>AI 草稿，請逐項確認。套用只會複製到編輯表單，仍須使用正常「儲存草稿」以目前商品版本儲存。</p>
-  <StockActionStatus :busy="busy" :frozen="frozen" :error="error" :notice="notice" :pending="pending" @reload="load" @retry="execute" />
+  <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p><p v-if="busy" role="status">處理中，請等待完成後再切換或新增商品。</p>
+  <button type="button" :disabled="disabled || frozen" @click="load">重新載入</button>
+  <template v-if="pending"><p>未確認操作：{{ pending.label }} · {{ pending.requestId }}</p>
+    <p v-if="!busy" role="alert">此商品的 AI 草稿結果尚未確認，已保留原操作編號與完整內容。切換商品後再返回仍可重試；重整頁面會清除記憶體，請先核對歷史草稿。</p>
+    <button type="button" :disabled="disabled || busy" @click="execute">重試原操作（相同 requestId 與內容）</button>
+  </template>
   <p v-if="off">AI 功能目前關閉；商品表單可照常編輯。</p>
   <form v-if="has('ai.product-drafts.create') && !off" @submit.prevent="generate"><fieldset :disabled="disabled || frozen || !ready"><label for="ai-product-facts">已確認事實（1–4000 字，請勿填個人資料）</label><textarea id="ai-product-facts" v-model="notes" rows="4" /><button type="submit" class="btn btn-outline-primary" :disabled="!aiTextValid(notes, 1, 4000)">產生草稿</button></fieldset></form>
   <template v-if="draft"><h4>AI 草稿，請逐項確認</h4><p>{{ draft.actorUsername }}・{{ loyaltyTime(draft.createdAt) }}・{{ draft.model }}</p>

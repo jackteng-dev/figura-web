@@ -28,10 +28,33 @@ export function aiUnknownMessage(status?: number): string {
   return (status === 503 ? 'AI 服務暫時無法使用。' : '') + '結果未確認，請重試原操作（保留相同 requestId 與內容）；重整後先核對紀錄。'
 }
 export interface AiDraftField { target: 'title' | 'description' | 'specNote'; value: string; append?: boolean }
+/** Product save DTO @Size limits count UTF-16 code units, unlike AI input limits. */
+export const AI_COPY_LIMITS = { title: 120, description: 8000, specNote: 2000 } as const
 /** Copy only after an explicit field action. Never truncate generated facts silently. */
 export function aiCopyText(current: string | null, value: string, append: boolean, max: number): string | null {
   const next = append ? [current, value].filter(Boolean).join('\n') : value
-  return [...next].length <= max ? next : null
+  return next.length <= max ? next : null
+}
+export interface AiDraftCommand {
+  readonly actor: number | undefined
+  readonly body: Readonly<{ requestId: string; notes: string; productId?: string }>
+}
+/** Memory only. Each product (including the unsaved editor) keeps its original command until resolved. */
+export function createAiDraftCommandStore() {
+  const commands = new Map<string | undefined, AiDraftCommand>()
+  return {
+    get(productId?: string) { return commands.get(productId) },
+    retain(productId: string | undefined, requestId: string, notes: string, actor: number | undefined): AiDraftCommand {
+      const existing = commands.get(productId)
+      if (existing) return existing
+      const command = Object.freeze({ actor, body: Object.freeze({ requestId, notes, ...(productId ? { productId } : {}) }) })
+      commands.set(productId, command)
+      return command
+    },
+    resolve(productId: string | undefined, requestId: string) {
+      if (commands.get(productId)?.body.requestId === requestId) commands.delete(productId)
+    },
+  }
 }
 /** V42 gives ops.ask no admin_router. Give ops-only roles an entry without granting status reads. */
 export function aiAdminPath(code: string, fallback: string, hasStatus: boolean): string {
