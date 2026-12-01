@@ -37,3 +37,20 @@ test('labels and parameter descriptions', () => {
   assert.equal(describeParams('ORDER_VELOCITY', { maxOrders: 3, windowMinutes: 60 }), '60 分鐘內最多 3 筆')
   assert.match(describeParams('PRODUCT_LIMIT', { productId: '0f8fad5b-d9cb-469f-a165-70867728950e', maxPerCustomer: 2, windowDays: 30 }), /每人 ≤ 2（30 天）/)
 })
+import { CommandLatch } from '../src/utils/accountSecurity.ts'
+test('command latch freezes body and id while the result is unknown', () => {
+  let n = 0; const latch = new CommandLatch(() => `id-${++n}`)
+  const first = latch.prepare('consent', { email: true })
+  assert.deepEqual(first, { requestId: 'id-1', body: { email: true }, replay: false })
+  latch.settle(true) // network error: unknown
+  assert.equal(latch.blocking('consent'), true)
+  const retry = latch.prepare('consent', { email: false }) // user changed the form meanwhile
+  assert.deepEqual(retry, { requestId: 'id-1', body: { email: true }, replay: true })
+  latch.settle(false) // acknowledged
+  assert.equal(latch.blocking('consent'), false)
+  assert.equal(latch.prepare('consent', { email: false }).requestId, 'id-2')
+  latch.settle(true, 409) // definite rejection releases the latch
+  assert.equal(latch.prepare('consent', { email: false }).requestId, 'id-3')
+  latch.settle(true, 503)
+  assert.equal(latch.prepare('export', {}).requestId, 'id-4', 'other kinds are independent')
+})

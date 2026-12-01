@@ -915,5 +915,8 @@ export default {
   "m0913": "Security & privacy",
   "m0914": "Limits & risk",
   "m0915": "Website",
-  "m0916": "App"
+  "m0916": "App",
+  "m0917": "The earlier action was completed with its original content; the page now shows current data.",
+  "m0918": "The last action's result is unconfirmed. Pressing again retries with the content originally sent, not your later edits.",
+  "m0919": "Download failed. Please try again later."
 }

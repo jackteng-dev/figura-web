@@ -5,7 +5,8 @@ import { computed, onMounted, ref } from 'vue'
 import { tr } from '@/i18n'
 import PasswordField from '@/components/PasswordField.vue'
 import { qrSvg } from '@/utils/qrcode'
-import { backupCodesText, eventLabel, normalizeMfaCode, realmLabel } from '@/utils/accountSecurity'
+import { backupCodesText, eventLabel, normalizeMfaCode, realmLabel, CommandLatch } from '@/utils/accountSecurity'
+import { CustomerApiError } from '@/api/customer'
 import { mfaStatus, mfaSetup, mfaEnable, mfaDisable, mfaRegenerate, listSessions, revokeSession, revokeOtherSessions, securityEvents,
   type MfaStatus, type MfaSetup, type SessionRow, type SecurityEvent } from '@/api/accountSecurity'
 
@@ -13,8 +14,8 @@ const status = ref<MfaStatus | null>(null), sessions = ref<SessionRow[]>([]), ev
 const error = ref(''), notice = ref(''), busy = ref(false)
 const password = ref(''), code = ref(''), setup = ref<MfaSetup | null>(null), codes = ref<string[]>([])
 const mode = ref<'idle' | 'setup' | 'disable' | 'regenerate'>('idle')
-// Unknown result (network failure after send): the same requestId and body are reused on retry.
-const pending = ref<{ kind: string; requestId: string } | null>(null)
+// Unknown results freeze the original requestId and body (CommandLatch); a definite answer releases them.
+const latch = new CommandLatch(() => crypto.randomUUID()), uncertain = ref('')
 const qr = computed(() => setup.value ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qrSvg(setup.value.otpauthUri, 'M')) : '')
 const date = (v: string | null) => v ? new Date(v).toLocaleString() : '—'
 
@@ -23,37 +24,42 @@ async function load() {
   catch (e) { error.value = e instanceof Error ? e.message : tr('讀取失敗，請稍後再試') }
 }
 onMounted(load)
-function reset() { mode.value = 'idle'; password.value = ''; code.value = ''; setup.value = null; pending.value = null; error.value = '' }
-function requestId(kind: string) { if (pending.value?.kind !== kind) pending.value = { kind, requestId: crypto.randomUUID() }; return pending.value.requestId }
+function reset() { mode.value = 'idle'; password.value = ''; code.value = ''; setup.value = null; error.value = '' }
 async function run(action: () => Promise<void>) {
   if (busy.value) return
   busy.value = true; error.value = ''; notice.value = ''
   try { await action() } catch (e) { error.value = e instanceof Error ? e.message : tr('操作失敗，請稍後再試') } finally { busy.value = false }
 }
+/** Sends a command through the latch: an unknown result is retried later with exactly the same body. */
+async function command<T, R>(kind: string, body: T, send: (requestId: string, body: T) => Promise<R>): Promise<R> {
+  const c = latch.prepare(kind, body)
+  try { const r = await send(c.requestId, c.body); latch.settle(false); uncertain.value = ''; return r }
+  catch (e) { latch.settle(true, e instanceof CustomerApiError ? e.status : undefined); uncertain.value = latch.state?.uncertain ? latch.state.kind : ''; throw e }
+}
 const startSetup = () => run(async () => { setup.value = await mfaSetup(password.value); password.value = '' })
 const enable = () => run(async () => {
   const c = normalizeMfaCode(code.value, false); if (!c || !setup.value) { error.value = tr('請輸入 6 位數驗證碼'); return }
-  const r = await mfaEnable(requestId('enable'), setup.value.setupToken, c)
-  codes.value = r.codes; pending.value = null; setup.value = null; code.value = ''; mode.value = 'idle'
+  const r = await command('enable', { setupToken: setup.value.setupToken, code: c }, (id, b) => mfaEnable(id, b.setupToken, b.code))
+  codes.value = r.codes; setup.value = null; code.value = ''; mode.value = 'idle'
   notice.value = r.alreadyIssued ? tr('雙因素驗證已啟用（備用碼先前已顯示過）。') : tr('雙因素驗證已啟用，請立即保存下方備用碼。'); await load()
 })
 const disable = () => run(async () => {
   const c = normalizeMfaCode(code.value, true); if (!c) { error.value = tr('請輸入驗證碼或備用碼'); return }
-  await mfaDisable(requestId('disable'), password.value, c); reset(); notice.value = tr('已停用雙因素驗證。'); await load()
+  await command('disable', { password: password.value, code: c }, (id, b) => mfaDisable(id, b.password, b.code)); reset(); notice.value = tr('已停用雙因素驗證。'); await load()
 })
 const regenerate = () => run(async () => {
   const c = normalizeMfaCode(code.value, false); if (!c) { error.value = tr('請輸入 6 位數驗證碼'); return }
-  const r = await mfaRegenerate(requestId('regenerate'), c); reset(); codes.value = r.codes
+  const r = await command('regenerate', { code: c }, (id, b) => mfaRegenerate(id, b.code)); reset(); codes.value = r.codes
   notice.value = r.alreadyIssued ? tr('備用碼已重新產生（先前已顯示過）。') : tr('舊備用碼已全部失效，請保存新的備用碼。'); await load()
 })
 function downloadCodes() {
   const url = URL.createObjectURL(new Blob([backupCodesText(codes.value, new Date().toLocaleString())], { type: 'text/plain;charset=utf-8' }))
   const a = document.createElement('a'); a.href = url; a.download = 'figura-backup-codes.txt'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
-const revoke = (s: SessionRow) => run(async () => { await revokeSession(s.realm, s.deviceId, requestId('revoke:' + s.realm + s.deviceId)); pending.value = null; notice.value = tr('已登出該裝置。'); await load() })
+const revoke = (s: SessionRow) => run(async () => { await command('revoke:' + s.realm + s.deviceId, { realm: s.realm, deviceId: s.deviceId }, (id, b) => revokeSession(b.realm, b.deviceId, id)); notice.value = tr('已登出該裝置。'); await load() })
 const revokeOthers = () => run(async () => {
   if (!confirm(tr('確定要登出目前這個以外的所有裝置？'))) return
-  await revokeOtherSessions(requestId('revoke-others')); pending.value = null; notice.value = tr('已登出其他所有裝置。'); await load()
+  await command('revoke-others', {}, id => revokeOtherSessions(id)); notice.value = tr('已登出其他所有裝置。'); await load()
 })
 </script>
 <template>
@@ -61,6 +67,7 @@ const revokeOthers = () => run(async () => {
     <h1>{{ tr('帳號安全') }}</h1>
     <p v-if="error" class="shop-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="shop-success" role="status">{{ notice }}</p>
+    <p v-if="uncertain" class="shop-error" role="status">{{ tr('上一筆操作結果未確認。再按一次會以「原本送出的內容」重試，不會套用你之後的修改。') }}</p>
 
     <h2>{{ tr('雙因素驗證') }}</h2>
     <p v-if="!status">{{ tr('讀取中…') }}</p>

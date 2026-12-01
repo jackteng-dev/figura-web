@@ -73,3 +73,27 @@ export function describeParams(type: string, params: Record<string, string | num
     default: return JSON.stringify(p)
   }
 }
+
+/**
+ * Review fix (P11): while a command's result is unknown (network error / 5xx), its requestId AND body are
+ * frozen; the next submit of the same kind resends exactly that body, even if the form changed meanwhile,
+ * so a late original can never overwrite a newer choice. A definite answer (2xx or 4xx) releases the latch.
+ */
+export interface Latched<T> { kind: string; requestId: string; body: T; uncertain: boolean }
+export class CommandLatch {
+  state: Latched<unknown> | null = null
+  private readonly newId: () => string
+  constructor(newId: () => string) { this.newId = newId }
+  prepare<T>(kind: string, body: T): { requestId: string; body: T; replay: boolean } {
+    const s = this.state
+    if (s && s.kind === kind && s.uncertain) return { requestId: s.requestId, body: s.body as T, replay: true }
+    this.state = { kind, requestId: this.newId(), body, uncertain: false }
+    return { requestId: this.state.requestId, body, replay: false }
+  }
+  /** `status` is the HTTP status when known; undefined means no response (network/parse error). */
+  settle(failed: boolean, status?: number): void {
+    if (!failed || (status !== undefined && status < 500)) { this.state = null; return }
+    if (this.state) this.state.uncertain = true
+  }
+  blocking(kind: string): boolean { return !!this.state && this.state.kind === kind && this.state.uncertain }
+}

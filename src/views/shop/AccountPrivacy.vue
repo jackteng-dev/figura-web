@@ -4,14 +4,16 @@
 import { onMounted, ref } from 'vue'
 import { tr } from '@/i18n'
 import PasswordField from '@/components/PasswordField.vue'
-import { canCancelDeletion, deletionLabel } from '@/utils/accountSecurity'
+import { canCancelDeletion, deletionLabel, CommandLatch } from '@/utils/accountSecurity'
+import { CustomerApiError } from '@/api/customer'
 import { privacyAvailable, saveConsent, listExports, requestExport, downloadExport, listDeletions, requestDeletion, cancelDeletion,
   type Consent, type ExportView, type Deletion } from '@/api/accountSecurity'
 
 const loaded = ref(false), available = ref(false), consent = ref<Consent | null>(null), exports = ref<ExportView[]>([]), deletions = ref<Deletion[]>([])
 const email = ref(false), push = ref(false), error = ref(''), notice = ref(''), busy = ref(false)
 const exportPassword = ref(''), deletePassword = ref(''), reason = ref(''), confirmDelete = ref(false)
-const pending = ref<{ kind: string; requestId: string } | null>(null)
+// Unknown results freeze the original requestId and body; see CommandLatch.
+const latch = new CommandLatch(() => crypto.randomUUID()), uncertain = ref('')
 const date = (v: string | null) => v ? new Date(v).toLocaleString() : '—'
 const open = () => deletions.value.find(d => d.status === 'REQUESTED' || d.status === 'APPROVED')
 
@@ -24,27 +26,35 @@ async function load() {
   } catch (e) { loaded.value = true; error.value = e instanceof Error ? e.message : tr('讀取失敗，請稍後再試') }
 }
 onMounted(load)
-function requestId(kind: string) { if (pending.value?.kind !== kind) pending.value = { kind, requestId: crypto.randomUUID() }; return pending.value.requestId }
-async function run(action: () => Promise<void>) {
+async function command<T>(kind: string, body: T, send: (requestId: string, body: T) => Promise<void>, done: string, after?: () => Promise<void>) {
   if (busy.value) return
   busy.value = true; error.value = ''; notice.value = ''
-  try { await action() } catch (e) { error.value = e instanceof Error ? e.message : tr('操作失敗，請稍後再試') } finally { busy.value = false }
+  const c = latch.prepare(kind, body)
+  try {
+    await send(c.requestId, c.body); latch.settle(false)
+    notice.value = c.replay ? tr('已以原內容完成上一筆操作，畫面已更新為目前資料。') : tr(done)
+    if (after) await after()
+  } catch (e) {
+    latch.settle(true, e instanceof CustomerApiError ? e.status : undefined)
+    error.value = e instanceof Error ? e.message : tr('操作失敗，請稍後再試')
+  } finally { busy.value = false; uncertain.value = latch.state?.uncertain ? latch.state.kind : '' }
 }
-const save = () => run(async () => {
-  consent.value = await saveConsent(requestId('consent:' + email.value + push.value), email.value, push.value); pending.value = null; notice.value = tr('行銷訊息設定已更新。')
-})
-const exportNow = () => run(async () => {
-  await requestExport(requestId('export'), exportPassword.value); pending.value = null; exportPassword.value = ''
-  notice.value = tr('個人資料已準備好，可在 7 天內下載。'); exports.value = await listExports()
-})
-const download = (id: string) => run(() => downloadExport(id))
-const remove = () => run(async () => {
-  if (!confirmDelete.value) { error.value = tr('請先勾選確認'); return }
-  await requestDeletion(requestId('delete'), deletePassword.value, reason.value); pending.value = null
-  deletePassword.value = ''; reason.value = ''; confirmDelete.value = false
-  notice.value = tr('已收到刪除申請。7 天冷靜期內可以取消。'); deletions.value = await listDeletions()
-})
-const cancel = (d: Deletion) => run(async () => { await cancelDeletion(d.id, requestId('cancel:' + d.id)); pending.value = null; notice.value = tr('已取消刪除申請。'); deletions.value = await listDeletions() })
+const save = () => command('consent', { marketingEmail: email.value, marketingPush: push.value },
+  async (id, b) => { consent.value = await saveConsent(id, b.marketingEmail, b.marketingPush) }, '行銷訊息設定已更新。', load)
+const exportNow = () => command('export', { password: exportPassword.value },
+  async (id, b) => { await requestExport(id, b.password); exportPassword.value = '' }, '個人資料已準備好，可在 7 天內下載。', async () => { exports.value = await listExports() })
+const download = async (id: string) => {
+  if (busy.value) return
+  busy.value = true; error.value = ''
+  try { await downloadExport(id) } catch (e) { error.value = e instanceof Error ? e.message : tr('下載失敗，請稍後再試') } finally { busy.value = false }
+}
+const remove = () => {
+  if (!confirmDelete.value && uncertain.value !== 'delete') { error.value = tr('請先勾選確認'); return }
+  return command('delete', { password: deletePassword.value, reason: reason.value },
+    async (id, b) => { await requestDeletion(id, b.password, b.reason); deletePassword.value = ''; reason.value = ''; confirmDelete.value = false },
+    '已收到刪除申請。7 天冷靜期內可以取消。', async () => { deletions.value = await listDeletions() })
+}
+const cancel = (d: Deletion) => command('cancel:' + d.id, { id: d.id }, async (id, b) => { await cancelDeletion(b.id, id) }, '已取消刪除申請。', async () => { deletions.value = await listDeletions() })
 </script>
 <template>
   <section class="shop-panel">
@@ -54,6 +64,7 @@ const cancel = (d: Deletion) => run(async () => { await cancelDeletion(d.id, req
     <template v-else>
       <p v-if="error" class="shop-error" role="alert">{{ error }}</p>
       <p v-if="notice" class="shop-success" role="status">{{ notice }}</p>
+      <p v-if="uncertain" class="shop-error" role="status">{{ tr('上一筆操作結果未確認。再按一次會以「原本送出的內容」重試，不會套用你之後的修改。') }}</p>
 
       <h2>{{ tr('行銷訊息') }}</h2>
       <p class="muted">{{ tr('訂單、預購與帳號安全通知不受此設定影響。') }}</p>
