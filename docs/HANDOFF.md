@@ -1,5 +1,18 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-02：Phase 11 Web 安全、個資與風險（`feat/v3-security`，基於 `feat/v3-i18n`）
+
+- **完成**：
+  - `/shop/account/security`：MFA 啟用（QR code 由既有純前端 `qrSvg` 產生，金鑰與備用碼只在元件記憶體）、停用、重新產生備用碼；登入中的裝置與撤銷；最近安全紀錄。
+  - 登入第二步：密碼登入與第三方登入回 `mfaRequired` 時改顯示驗證碼輸入；challenge 過期回到第一步。
+  - `/shop/account/privacy`：行銷同意與紀錄、個資匯出與下載（不落地儲存）、刪除申請與取消；API 回 404（功能關閉）時整段隱藏。
+  - 後台 `/admin/privacy`（privacy.read／privacy.review）、`/admin/risk`（risk.read／write／write.update／read.events／review），側欄新增「安全與個資」群組。
+  - 141 個新 UI 字串加入繁中／英文／日文。
+  - P11 先對 lockfile 做 `npm audit fix`（非 breaking）：正式相依 0 筆漏洞；開發工具剩 vue-tsc 經 minimatch 的 3 筆 moderate，需主版本升級，暫緩。
+- **實作者**：Claude（Codex 額度用完）。
+- **測試／build**：`npm test` 89 通過（新增 tests/accountSecurity.test.ts 5 項）、`npm run build` 通過。
+- **未驗證**：未在瀏覽器實際操作；未以真實 authenticator App 驗證；**package-lock.json 有變更（audit fix）**，合併前需受控切換。
+
 ## 2026-12-02：P10 Web review #1／#4／#5 修正（`feat/v3-i18n`，未提交）
 
 - `ProductDetail.vue`：同商品切語系保留仍可購買的 SKU ID；換商品、SKU 移除或不可購買才重選，不依翻譯標籤判斷。

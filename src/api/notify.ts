@@ -2,7 +2,7 @@ import { customerRequest } from './customer'
 export interface PushDevice { id: string; kind: 'WEB_PUSH' | 'FCM'; endpoint: string; label: string; enabled: boolean; createdAt: string; lastSeenAt: string | null }
 export interface PushRegistration { requestId: string; kind: 'WEB_PUSH'; endpoint: string; p256dh: string; auth: string; label: string }
 export interface Identity { provider: string; linked_at: string }
-export interface OidcResult { status: 'LOGGED_IN' | 'UNLINKED' | 'LINKED'; returnTo: string; email: string | null }
+export interface OidcResult { status: 'LOGGED_IN' | 'UNLINKED' | 'LINKED' | 'MFA_REQUIRED'; returnTo: string; email: string | null; mfaRequired?: boolean; challenge?: string }
 export const notificationUnread = () => customerRequest<{ unread: number }>('/notifications/unread-count')
 export const readAllNotifications = (body: { requestId: string; before: string }) => customerRequest<{ updated: number; unread: number }>('/notifications/read-all', 'POST', body)
 export const pushDevices = () => customerRequest<PushDevice[]>('/push-devices')

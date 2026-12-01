@@ -25,6 +25,7 @@ const GROUPS: { label: string; paths: string[] }[] = [
   { label: '預購', paths: ['/admin/preorders', '/admin/preorder-orders', '/admin/preorder-arrivals'] },
   { label: '報表', paths: ['/admin/reports', '/admin/business-reports', '/admin/ops'] },
   { label: '設定', paths: ['/admin/shipping-methods', '/admin/site-pages', '/admin/ai', '/admin/exchange-rates'] },
+  { label: '安全與個資', paths: ['/admin/risk', '/admin/privacy'] },
   { label: '系統', paths: ['/admin/account', '/admin/roles', '/admin/permissions', '/admin/access/audit'] }
 ]
 const groups = computed(() => {

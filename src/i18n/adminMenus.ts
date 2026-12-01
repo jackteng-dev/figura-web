@@ -8,7 +8,7 @@ export const menuLabels: Record<string, string> = {
  '/admin/finance': '財務', '/admin/finance/invoices': '發票管理', '/admin/fulfillment': '出貨作業',
  '/admin/preorders': '預購批次', '/admin/preorder-orders': '預購訂單', '/admin/preorder-arrivals': '預購到貨',
  '/admin/reports': '報表', '/admin/business-reports': '營運報表', '/admin/ops': '營運狀態',
- '/admin/shipping-methods': '配送方式管理', '/admin/site-pages': '政策頁管理', '/admin/ai': 'AI 助手', '/admin/exchange-rates': '參考匯率',
+ '/admin/shipping-methods': '配送方式管理', '/admin/site-pages': '政策頁管理', '/admin/ai': 'AI 助手', '/admin/exchange-rates': '參考匯率', '/admin/risk': '限購與風險', '/admin/privacy': '個資刪除申請',
  '/admin/account': '員工管理', '/admin/roles': '角色管理', '/admin/permissions': '權限管理', '/admin/access/audit': '存取稽核',
  '/admin/stock': '庫存管理', '/admin/stocktakes': '盤點作業', '/admin/stock-reports': '庫齡報表',
  '/admin/suppliers': '供應商', '/admin/purchasing': '採購單', '/admin/imports': '匯入作業'

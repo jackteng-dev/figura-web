@@ -3,12 +3,15 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { completeOidc } from '@/api/notify'
 import { getCustomer } from '@/api/customer'
+import { loginMfa } from '@/api/accountSecurity'
+import { normalizeMfaCode } from '@/utils/accountSecurity'
 import { useCustomerStore } from '@/stores/customer'
 import { sanitizeReturnTo } from '@/utils/notify'
 import { claimCallback, offerRegistrationEmail } from './oidcFlow'
 import { rememberReturn, takeReturn } from './guestCart'
 import { reconcileGuestData } from './postLogin'
 const route = useRoute(), router = useRouter(), customer = useCustomerStore()
+const challenge = ref(''), mfaCode = ref(''), mfaError = ref(''), mfaBusy = ref(false)
 const status = ref('PENDING'), returnTo = ref('/shop/account'), email = ref<string | null>(null)
 // Capture once, then remove all query/fragment data without causing another router navigation.
 const provider = typeof route.params.provider === 'string' ? route.params.provider : ''
@@ -30,6 +33,9 @@ onMounted(async () => {
       // Same guest cart/favorites reconciliation as password login, before leaving the callback.
       await reconcileGuestData(customer.profile?.id)
       await router.replace(returnTo.value)
+    } else if (result.status === 'MFA_REQUIRED' && typeof (result as { challenge?: unknown }).challenge === 'string') {
+      // P11: the provider login succeeded but this account also needs its second factor.
+      challenge.value = (result as { challenge: string }).challenge; status.value = 'MFA_REQUIRED'
     } else if (result.status === 'UNLINKED') {
       email.value = result.email || null
       status.value = 'UNLINKED'; rememberReturn(returnTo.value)
@@ -38,10 +44,23 @@ onMounted(async () => {
   } catch { status.value = 'FAILED' }
   finally { code = ''; state = '' }
 })
+async function verifyMfa() {
+  if (mfaBusy.value) return
+  const value = normalizeMfaCode(mfaCode.value, true); if (!value) { mfaError.value = '請輸入驗證碼或備用碼'; return }
+  mfaBusy.value = true; mfaError.value = ''
+  try {
+    customer.profile = await loginMfa(challenge.value, value); challenge.value = ''; mfaCode.value = ''
+    takeReturn(); await reconcileGuestData(customer.profile?.id); await router.replace(returnTo.value)
+  } catch (e) { mfaError.value = e instanceof Error ? e.message : '驗證失敗'; if (/過期/.test(mfaError.value)) { status.value = 'FAILED'; challenge.value = '' } }
+  finally { mfaBusy.value = false }
+}
 function register() { offerRegistrationEmail(email.value); void router.push('/shop/register') }
 </script>
 <template><section class="shop-panel"><h1>第三方帳號</h1>
   <p v-if="status === 'PENDING'" role="status">正在確認登入結果…</p>
+  <form v-else-if="status === 'MFA_REQUIRED'" @submit.prevent="verifyMfa"><p>此帳號已啟用雙因素驗證，請輸入驗證 App 的 6 位數驗證碼，或一組備用碼。</p>
+    <label for="oidc-mfa">驗證碼</label><input id="oidc-mfa" v-model="mfaCode" autocomplete="one-time-code" maxlength="12" required autofocus>
+    <p v-if="mfaError" class="shop-error" role="alert">{{ mfaError }}</p><button class="shop-button" :disabled="mfaBusy">{{ mfaBusy ? '驗證中…' : '驗證並登入' }}</button></form>
   <template v-else-if="status === 'UNLINKED'"><h2>此帳號尚未綁定</h2><p>請先用原帳號登入，再到會員資料綁定此第三方帳號；也可以註冊新帳號，完成後再登入並綁定。</p><p>不會依相同 Email 自動合併帳號。</p><p v-if="email">註冊時可預填此身分提供的已驗證 Email：{{ email }}</p><router-link to="/shop/login">以原帳號登入</router-link> <button type="button" class="shop-button" @click="register">註冊新帳號</button></template>
   <template v-else-if="status === 'LINKED'"><p class="shop-success" role="status">第三方帳號已綁定。</p><router-link to="/shop/account">查看已綁定帳號</router-link> <router-link v-if="returnTo !== '/shop/account'" :to="returnTo">繼續瀏覽</router-link></template>
   <template v-else><p class="shop-error" role="alert">{{ failure }}</p><router-link to="/shop/login">回登入頁重新開始</router-link> <router-link to="/shop/account">核對會員資料與綁定狀態</router-link></template>
