@@ -36,9 +36,13 @@ export function prepareMessages(messages: Record<string, string>) {
 function decimal(value: string | number): [bigint, bigint] {
   if (typeof value === 'number' && (!Number.isFinite(value) || value > Number.MAX_SAFE_INTEGER)) throw new RangeError('Use a decimal string for large amounts')
   const s = String(value)
-  if (!/^\d+(?:\.\d+)?$/.test(s)) throw new RangeError('Expected a non-negative plain decimal')
-  const [whole, fraction = ''] = s.split('.')
-  return [BigInt(whole! + fraction), 10n ** BigInt(fraction.length)]
+  const match = /^(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(s)
+  if (!match || match[0] !== s) throw new RangeError('Expected a non-negative decimal')
+  const [, whole, fraction = '', exponent = '0'] = match
+  const coefficient = BigInt(whole! + fraction)
+  if (coefficient === 0n) return [0n, 1n]
+  const scale = BigInt(fraction.length) - BigInt(exponent)
+  return scale >= 0n ? [coefficient, 10n ** scale] : [coefficient * 10n ** -scale, 1n]
 }
 /** Exact decimal division and HALF_UP. Returns an ungrouped fixed decimal string. */
 export function referencePrice(twd: string | number, rate: string, currency: ReferenceCurrency): string {

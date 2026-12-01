@@ -28,6 +28,31 @@ test('JPY rounds to whole yen with HALF_UP and groups without losing precision',
   assert.equal(formatReference('9007199254740993.01', 'USD', 'zh-Hant'), 'US$9,007,199,254,740,993.01')
   for (const rate of ['0', '-1', 'NaN', '']) assert.throws(() => referencePrice('10', rate, 'USD'), RangeError)
 })
+test('decimal exponent rates are exact, including signs, case and HALF_UP boundaries', () => {
+  assert.equal(referencePrice(1, '3.2e1', 'USD'), '0.03')
+  assert.equal(referencePrice(1, '1E-2', 'USD'), '100.00')
+  for (const rate of ['3.200e+01', '32e0', '3200E-2', '0.032e3']) {
+    assert.equal(referencePrice('395', rate, 'USD'), '12.34', rate)
+  }
+  assert.equal(referencePrice('0.0100499999', '1E-2', 'USD'), '1.00')
+  assert.equal(referencePrice('0.01005', '1E-2', 'USD'), '1.01')
+  assert.equal(referencePrice('246.7', '2e-1', 'JPY'), '1234')
+  // The significant digits exceed binary floating point precision.
+  assert.equal(referencePrice('9007199254740992.5', '9.007199254740993e15', 'JPY'), '1')
+  assert.equal(referencePrice('9007199254740992', '1.8014398509481985e16', 'JPY'), '0')
+  assert.equal(referencePrice('9007199254740992.5', '1.8014398509481985e16', 'JPY'), '1')
+  assert.equal(referencePrice('1', '1e-30', 'USD'), '1000000000000000000000000000000.00')
+  assert.equal(referencePrice('1000000000000000000000000000000', '1e30', 'USD'), '1.00')
+  const parsed = parseRateJson('{"twdPerUnit":3.2e1,"previousTwdPerUnit":1E-2}') as {twdPerUnit: string; previousTwdPerUnit: string}
+  assert.deepEqual(parsed, {twdPerUnit: '3.2e1', previousTwdPerUnit: '1E-2'})
+  assert.equal(referencePrice(1, parsed.twdPerUnit, 'USD'), '0.03')
+  assert.equal(referencePrice(1, parsed.previousTwdPerUnit, 'USD'), '100.00')
+})
+test('zero, negative and malformed exponent rates remain rejected', () => {
+  for (const rate of ['0e1', '0.000E-2', '-1e2', '-0E1', 'NaN', 'Infinity', '', '1e', '1e+', '1e-', '1e1.2', '1e--2', '1e2e3', ' 1e2', '1e2 ', '1e2\n', '1e2\r\n', '+1e2', '.1e2', '1.e2', '0x10']) {
+    assert.throws(() => referencePrice('10', rate, 'USD'), RangeError, rate)
+  }
+})
 test('shop URL is authoritative; otherwise stored preference then zh-Hant', () => {
   assert.equal(resolveLocale('/shop/products/x', 'en', 'ja'), 'en')
   assert.equal(resolveLocale('/shop', 'ja', 'en'), 'ja')

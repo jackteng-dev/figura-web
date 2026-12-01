@@ -21,6 +21,7 @@ import { getCustomer,CustomerApiError } from '@/api/customer'
 import { taipeiTime } from '@/api/preorders'
 import { useCatalog, daysLeft, shortDate } from './useCatalog'
 import { addGuest, serverCount, countOf, MAX_PRE_QTY } from './guestCart'
+import { selectProductSku } from '@/utils/shopProduct'
 const quantity=ref(1),adding=ref(false),message=ref(''),addError=ref(''),uncertain=ref(false)
 const galleryImages=ref<GalleryImage[]>([]),galleryError=ref('')
 // 規格表：只列出有資料的欄位；AI 概念商品的設定材質另列並標示為概念設定，不當作製造規格
@@ -43,14 +44,18 @@ const specRows = computed(() => {
 const route = useRoute(), product = ref<PublicProduct>(), selected = ref(''), error = ref(''), loading = ref(false)
 const catalog = useCatalog(), router = useRouter(), customerStore = useCustomerStore(), recs = ref<Card[]>([])
 let request = 0, recordedFor = 0
+let selectionProductId = ''
 // Views are recorded by an explicit POST (detail GET stays read-only), once per visit; waits for the profile to be restored
 // on direct entry/refresh. Best-effort: the API ignores it when personalization is off.
 watch(() => [product.value?.id, !!customerStore.profile] as const, ([id, signedIn]) => {
   if (id && signedIn && recordedFor !== request) { recordedFor = request; recordBrowsing(id).catch(() => {}) }
 })
 async function load() {
+  const id = String(route.params.id), previousProductId = selectionProductId
+  if (id !== selectionProductId) selected.value = ''
+  selectionProductId = id
   const generation = ++request; loading.value = true; error.value = ''; product.value = undefined; galleryImages.value=[];galleryError.value='';recs.value=[]
-  try { const id=String(route.params.id);const [result,images]=await Promise.all([publicProduct(id),publicGallery(id).then(items=>({items,error:''})).catch(e=>({items:[] as GalleryImage[],error:(e as Error).message}))]); if (generation === request) { galleryImages.value=images.items;galleryError.value=images.error;product.value = result; selected.value = result.skus.find(s => s.available)?.id || ''
+  try { const [result,images]=await Promise.all([publicProduct(id),publicGallery(id).then(items=>({items,error:''})).catch(e=>({items:[] as GalleryImage[],error:(e as Error).message}))]); if (generation === request) { galleryImages.value=images.items;galleryError.value=images.error;product.value = result; selected.value = selectProductSku(result, previousProductId, selected.value)
     recommendations(id).then(items => { if (generation === request) recs.value = items }).catch(() => { if (generation === request) recs.value = [] }) } }
   catch (e: any) { if (generation === request) error.value = e.message }
   finally { if (generation === request) loading.value = false }

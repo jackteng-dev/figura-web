@@ -1,5 +1,13 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-02：P10 Web review #1／#4／#5 修正（`feat/v3-i18n`，未提交）
+
+- `ProductDetail.vue`：同商品切語系保留仍可購買的 SKU ID；換商品、SKU 移除或不可購買才重選，不依翻譯標籤判斷。
+- `CustomerCheckout.vue`＋新 `utils/shopProduct.ts`：初次／明確重讀與語系更新共用請求序號及語系核對；載入中變更語系會續讀最新顯示內容，保留第一次成功讀取的 TWD 報價。顯示更新只替換 title／翻譯標記，不變更 SKU、數量或原未確認命令；過期回應／錯誤不覆蓋新請求，翻譯讀取失敗保留報價並提示。
+- `utils/i18n.ts`：有效數字、十進位指數與縮放全用 BigInt，支援 `3.2e1`／`1E-2`，仍拒絕零、負值與非法格式。`tests/i18n.test.ts`＋新 `tests/shopProduct.test.ts` 增加 10 項回歸測試（SKU、延遲／連續切語系、請求競態、報價保留、精度／HALF_UP／非法指數）。
+- 驗證：`npm.cmd test`（等同 npm test）84 項全通過，0 failure／skip；`npm.cmd run build`（vue-tsc＋Vite）成功；`git diff --check` 通過。既有 simplebar、userInfo 混合匯入及大 chunk 警告保留。未啟動 API／DB、未做瀏覽器驗收；下一步在隔離環境確認 SKU 與結帳切語系畫面。
+- 起始 HEAD `4d44edf`、工作樹乾淨；fetch 因 `.git/FETCH_HEAD` 寫入限制失敗，已用 GitHub 連接器讀遠端 main HANDOFF 並 compare 確認 main／本機 origin/main 同為 `9dfd1bf`。依指示未 commit／push／開 PR／部署。本輪未改 package／lock 或 `src/assets/`；分支既有 lock 差異的 contract switch 限制仍依下節辦理。
+
 ## 2026-12-02：Commerce V3 P10 Web — i18n＋外幣參考價 done（`feat/v3-i18n`，未 commit／push）
 
 - **恢復與範圍**：保留中斷前的工作樹，HEAD 仍為 `4cc1730d247050c0b74ee7f66de1fbb0c01baee6`（已安裝 vue-i18n 11.4.20）；本輪沒有再加套件。Git fetch 因 `.git/FETCH_HEAD` 寫入權限被拒，改以已連線 GitHub 讀取 main HANDOFF／commit，確認實際遠端 main 與本機 `origin/main` 同為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`，遠端 HANDOFF blob `d202fda91e124045a67a35aa64d0ea8abe94dc64`。依作者要求維持目前分支，不 commit、push、開 PR、merge 或部署。API 僅唯讀參考，未改檔、未啟動或連線資料庫。

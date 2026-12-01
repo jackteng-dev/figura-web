@@ -25,6 +25,7 @@ import { useCatalog } from './useCatalog'
 import { customerCoupons, type Coupon } from '@/api/promotions'
 import { promotionLines, validCode } from '@/utils/promotions'
 import { clampRedemption } from '@/utils/loyalty'
+import { checkoutDisplayProduct, readLocalizedSnapshot } from '@/utils/shopProduct'
 
 // legacyCart：舊版（只結帳現貨）留下的未確認操作，仍用原 API 原內容重試
 type Pending = { kind: 'cart'; body: CheckoutPlace } | { kind: 'legacyCart'; body: PlaceOrder } | { kind: 'direct'; body: DirectOrder }
@@ -44,18 +45,24 @@ const loading = ref(true), busy = ref(false), error = ref(''), notice = ref(''),
 const cart = ref<CartView>(), quote = ref<Quote>(), product = ref<PublicProduct>(), addresses = ref<AddressView[]>([]), addressId = ref('')
 const contentLoading = ref(false), contentError = ref('')
 let contentRequest = 0
-watch(locale, async language => {
+const readingDirectProduct = ref(false)
+let contentLanguage = ''
+// Also catch a switch between the final response and completion of the quote read.
+watch([locale, readingDirectProduct], async ([language, reading]) => {
   const id = product.value?.id
-  if (kind.value !== 'direct' || !id) return
+  // The initial/explicit quote read also follows locale changes, even before a product exists.
+  if (kind.value !== 'direct' || !id || reading || contentLanguage === language) return
   const request = ++contentRequest
   contentLoading.value = true; contentError.value = ''
   try {
-    const translated = await publicProduct(id)
-    if (request === contentRequest && language === locale.value && product.value?.id === id) {
+    await readLocalizedSnapshot(() => publicProduct(id), () => locale.value, () => request === contentRequest, (_snapshot, content, contentFailed) => {
+      if (product.value?.id !== id) return
+      contentLanguage = locale.value
       // Only refresh displayed content. Prices, quantities and retained commands
       // continue to use the checkout's existing TWD snapshot and explicit reread.
-      product.value = {...product.value, title: translated.title, contentLocale: translated.contentLocale, translatedFields: translated.translatedFields}
-    }
+      if (contentFailed) contentError.value = tr('商品暫時無法載入，請稍後重試。')
+      else product.value = checkoutDisplayProduct(product.value, content)
+    })
   } catch { if (request === contentRequest) contentError.value = tr('商品暫時無法載入，請稍後重試。') }
   finally { if (request === contentRequest) contentLoading.value = false }
 })
@@ -142,7 +149,22 @@ const message = (e: unknown, fallback: string) => e instanceof Error && e.messag
 async function readItems() {
   if (kind.value === 'cart') { const [c, qt] = await Promise.all([getCart(), getQuote(shipMethod.value, shipStrategy.value, couponCodes.value, couponIds.value, pointsToUse.value, creditToUse.value)]); cart.value = c; quote.value = qt; if (!unknown.value) { pointsToUse.value = qt.pointsTwd; creditToUse.value = qt.creditTwd }; serverCount.value = countOf(c); if (shipMethod.value === 'CVS' && !stores.value.length) stores.value = await pickupStores(); return }
   const p = attempt.value?.kind === 'direct' ? attempt.value.body : undefined
-  product.value = await publicProduct(p?.productId || directProductId).catch(e => { if (p) return undefined; throw e })
+  const request = ++contentRequest
+  readingDirectProduct.value = true; contentLoading.value = true; contentError.value = ''
+  try {
+    await readLocalizedSnapshot(() => publicProduct(p?.productId || directProductId), () => locale.value, () => request === contentRequest, (snapshot, content, contentFailed) => {
+      // Keep the first TWD quote even if a locale switch requires another GET.
+      contentLanguage = locale.value
+      product.value = checkoutDisplayProduct(snapshot, content)
+      if (contentFailed) contentError.value = tr('商品暫時無法載入，請稍後重試。')
+    })
+  } catch (e) {
+    if (request !== contentRequest) return
+    if (!p) throw e
+    product.value = undefined // Pending commands remain retryable even if the product is unavailable.
+  } finally {
+    if (request === contentRequest) { readingDirectProduct.value = false; contentLoading.value = false }
+  }
 }
 function pickAddress(list: AddressView[], prefer?: string) {
   addresses.value = list
