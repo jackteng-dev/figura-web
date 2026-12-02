@@ -69,12 +69,12 @@ async function run() {
           products.value = result.items; total.value = result.items.length; aiResults.value = true
           aiNote.value = semanticFallbackNote(result.mode, result.fallbackReason)
           // Facet counts still come from the normal search; choosing one uses that path.
-          try { facets.value = await productFacets({ q: q.value }, signal) } catch { /* optional counts */ }
+          try { const f = await productFacets({ q: q.value }, signal); if (!signal.aborted) facets.value = f } catch { /* optional counts */ }
           return
         }
       } catch (e) { if (signal.aborted) return; aiNote.value = semanticFallbackNote('KEYWORD', 'UNAVAILABLE') }
     }
-    if (!allFacets.value && (category.value || brand.value || work.value)) allFacets.value = await productFacets({}, signal)
+    if (!allFacets.value && (category.value || brand.value || work.value)) { const all = await productFacets({}, signal); if (signal.aborted) return; allFacets.value = all }
     const legacy = {category: category.value, brand: brand.value, work: work.value}
     const sources = [allFacets.value]
     const resolve = () => ({category: idOf(sources.flatMap(f => f?.categories || []), legacy.category), brand: idOf(sources.flatMap(f => f?.brands || []), legacy.brand), work: idOf(sources.flatMap(f => f?.works || []), legacy.work)})
@@ -92,13 +92,15 @@ async function run() {
       await router.replace({path: route.path, query}); return
     }
     const ids = { categoryId: list('categoryId').length ? list('categoryId') : [resolved.category].filter(Boolean) as string[], brandId: list('brandId').length ? list('brandId') : [resolved.brand].filter(Boolean) as string[], workId: list('workId').length ? list('workId') : [resolved.work].filter(Boolean) as string[] }
-    if ([...ids.categoryId, ...ids.brandId, ...ids.workId].includes('unknown')) { products.value = []; total.value = 0; facets.value = await productFacets({ ...criteria.value }, signal); return }
+    if ([...ids.categoryId, ...ids.brandId, ...ids.workId].includes('unknown')) { const f = await productFacets({ ...criteria.value }, signal); if (signal.aborted) return; products.value = []; total.value = 0; facets.value = f; return }
     const s = { ...criteria.value, ...ids, page: page.value, pageSize: PAGE_SIZE }
     const [result, f] = await Promise.all([searchProducts(s, signal), productFacets(s, signal)])
     if (signal.aborted) return
     products.value = result.items; total.value = result.total; facets.value = f
   } catch (e: any) {
-    if (e?.name !== 'AbortError') error.value = e?.message || tr('商品暫時無法載入，請稍後重試。')
+    // A superseded run (e.g. smart search ticked while the normal search loads) must not overwrite the newer result.
+    // publicGet turns an abort during body parsing into a generic Error, so check the signal, not the error name.
+    if (!signal.aborted && e?.name !== 'AbortError') error.value = e?.message || tr('商品暫時無法載入，請稍後重試。')
   } finally { if (!signal.aborted) loading.value = false }
 }
 watch(() => route.fullPath, () => { if (route.path === '/shop/products') run() }, { immediate: true })

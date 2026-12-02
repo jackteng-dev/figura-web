@@ -1,6 +1,12 @@
 # ELPSY Shop Vue 網站交接
 
 
+
+## 2026-12-02：商品列表搜尋競態修正（`feat/v3-integration`）
+
+- **修正**：`ProductList.vue` 在一般搜尋尚未完成時勾選「智慧搜尋」，被取消的舊請求會顯示「商品暫時無法載入」蓋掉正確結果（`publicGet` 讀取 body 時取消會變成一般 Error）。改為以 `signal.aborted` 判斷，facets／allFacets 也只在請求未被取代時寫入。由真模型 AI 瀏覽器測試發現。
+- **測試**：`npm run build` 通過、`npm test` 90/90；AI 瀏覽器測試（bge-m3＋qwen3:8b 不思考）最後 4 輪 16/16；V3 主流程瀏覽器測試 84/84。Codex 審查指出的 facets 回寫缺口已一併修正。
+
 ## 2026-12-02：本機真模型 AI 瀏覽器驗收（`feat/v3-integration`）
 
 - **新增** `scripts/e2e/v3_ai_e2e.mjs`：以 Playwright 實測 AI 狀態頁、背景索引、智慧搜尋、政策小幫手、以圖搜圖、商品 AI 草稿、營運問答；僅 loopback，模型與 API 狀態需為 loopback，失敗時非零結束，合成商品於 finally 逐件下架。
