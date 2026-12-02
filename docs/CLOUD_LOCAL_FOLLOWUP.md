@@ -1,5 +1,16 @@
 # 雲端完成與本地待補
 
+## 2026-12-01：Commerce V3 Phase 6 Web 待驗
+
+- 用隔離 V41 API／demo DB 驗收通知分頁、unread-count 換頁與錯誤隱藏、read-all 同 UUID／before 未知結果重試與截止後新通知保留、偏好 409 保留編輯後明確重存。
+- HTTPS 或 loopback 支援瀏覽器：push config 開關、權限拒絕、原生 Service Worker／VAPID 訂閱、10 台上限、裝置移除、登出全部停用；目前只有 mock provider，不能宣稱真實推播送達。
+- 商家自備 Google／LINE／Apple client 與精確的 `/shop/oidc/{provider}/callback` 白名單／私有設定後，驗收登入、state 一次性、失敗不重試、LINK 密碼再驗證、解除最後登入方式的 409；驗收 provider 未設定時隱藏、UNLINKED 不合併帳號、僅回傳已驗證 Email 才預填。未申請或寫入商家憑證。
+- 員工驗收 push.deliveries.list 與 identities.read 各自權限；會員詳情綁定面板唯讀且無 subject 全文。桌面／手機版面與真 API 端到端尚未執行。
+
+## 2026-11-30：Commerce V3 Phase 1 Web 待驗
+
+促銷／優惠券 UI 已實作，完整單元／來源測試與 production build 通過；瀏覽器因 Chrome GPU 子程序被環境拒絕而未完成驗證。需以隔離 V35 API／demo DB 補桌面／手機、領券與員工動作未知 ACK 同 UUID/body 重試、409、優惠分攤／回沖、訂金預購折尾款與權限差異。詳細範圍見 [PROGRESS](commerce-v3/PROGRESS.md)。直接購買／直接預購仍依契約不支援優惠，畫面已提示改走購物車；未修改正式資料或部署。
+
 更新：2026-10-07（Asia/Taipei）。最終在使用者本機部署，雲端只作開發／隔離演練；不要求現在下載到個人電腦。
 
 ## 本輪雲端範圍

@@ -2,7 +2,7 @@
 // 與 nginx SSI 給爬蟲的伺服器版本同一來源；SPA 換頁時更新，避免各頁各寫一份規則。
 import type { Router } from 'vue-router'
 
-interface SeoMeta { title: string; description: string; canonical: string; index: boolean; ogType: string; image: string | null; jsonLd: unknown[]; found: boolean }
+interface SeoMeta { title: string; description: string; canonical: string; index: boolean; ogType: string; image: string | null; jsonLd: unknown[]; found: boolean; htmlLang?: string; alternates?: Record<string,string> }
 const BASE = 'https://figura.jackteng.dev'
 
 function setMeta(attr: 'name' | 'property', key: string, content: string | null) {
@@ -18,10 +18,16 @@ function setCanonical(href: string | null) {
   el.href = href
 }
 export function applySeo(m: SeoMeta) {
+  // Replace the initial SSI links too, so a SPA navigation cannot leave another
+  // product's hreflang URLs alongside the current page's alternates.
+  document.head.querySelectorAll('link[data-i18n-alternate], link[rel="alternate"][hreflang][data-seo]').forEach(el => el.remove())
+  for (const [hreflang, href] of Object.entries(m.alternates || {})) {
+    const el = document.createElement('link'); el.rel = 'alternate'; el.hreflang = hreflang; el.href = href; el.dataset.i18nAlternate = ''; document.head.appendChild(el)
+  }
   document.title = m.title
   setMeta('name', 'description', m.description)
   setMeta('name', 'robots', m.index ? 'index,follow,max-image-preview:large' : 'noindex,follow')
-  setCanonical(m.index ? BASE + m.canonical : null)
+  setCanonical(m.canonical.startsWith('/shop') ? BASE + m.canonical : null)
   setMeta('property', 'og:title', m.title); setMeta('property', 'og:description', m.description); setMeta('property', 'og:type', m.ogType)
   setMeta('property', 'og:url', BASE + m.canonical); setMeta('property', 'og:image', m.image)
   document.head.querySelectorAll('script[type="application/ld+json"]').forEach(s => s.remove())
@@ -34,6 +40,12 @@ let seq = 0
 export function installSeo(router: Router) {
   router.afterEach(async to => {
     const n = ++seq
+    // One-use OIDC credentials must not be forwarded to SEO or written into head metadata.
+    // Matched by route metadata, so trailing-slash / case variants accepted by the router are covered too.
+    if (to.matched.some(r => r.meta.oidcCallback) || /^\/shop\/oidc\//i.test(to.path)) {
+      setMeta('name', 'referrer', 'no-referrer')
+      privatePage('第三方帳號｜Figura'); return
+    }
     if (!to.path.startsWith('/shop')) { privatePage(typeof to.meta.title === 'string' ? to.meta.title + '｜Figura' : 'Figura 管理後台'); return }
     try {
       const r = await fetch('/api/seo/meta?path=' + encodeURIComponent(to.fullPath), { credentials: 'omit' })

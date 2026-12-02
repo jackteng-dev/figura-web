@@ -1,0 +1,47 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { customerIdentities, oidcProviders, reauthCustomer, startOidc, unlinkIdentity, type Identity } from '@/api/notify'
+import { providerLabel } from '@/utils/notify'
+import PasswordField from '@/components/PasswordField.vue'
+const identities = ref<Identity[]>([]), providers = ref<string[]>([]), ready = ref(false), busy = ref(false), error = ref(''), notice = ref(''), password = ref(''), selected = ref('')
+async function read() { identities.value = await customerIdentities(); ready.value = true }
+async function load() {
+  if (busy.value) return
+  busy.value = true; error.value = ''; ready.value = false
+  try { await read(); providers.value = await oidcProviders(); selected.value = providers.value.find(p => !identities.value.some(i => i.provider === p)) || '' }
+  catch (e) { error.value = e instanceof Error ? e.message : '綁定帳號暫時無法載入' }
+  finally { busy.value = false }
+}
+async function action(kind: 'LINK' | 'UNLINK', provider: string) {
+  if (busy.value || !ready.value || !password.value || !provider) return
+  busy.value = true; error.value = ''; notice.value = ''
+  try {
+    try { await reauthCustomer(password.value) } finally { password.value = '' }
+    if (kind === 'LINK') {
+      const result = await startOidc(provider, 'LINK', '/shop/account')
+      window.location.assign(result.authorizationUrl)
+      return
+    }
+    if (!window.confirm('確認解除 ' + providerLabel(provider) + ' 綁定？至少須保留一種登入方式。')) return
+    await unlinkIdentity(provider)
+    notice.value = '綁定解除已確認。'
+    try { await read() } catch { ready.value = false; error.value = '解除已確認，但列表讀取失敗。請重新載入核對。' }
+  } catch (e) {
+    // Keep the server's 409, including the last-login-method guard. Never silently repeat an unlink.
+    error.value = (e instanceof Error ? e.message : '操作未能完成') + ' 請重新載入核對綁定狀態後再操作。'
+    ready.value = false
+  } finally { busy.value = false }
+}
+onMounted(load)
+</script>
+<template><section class="shop-panel"><h2>已綁定的第三方帳號</h2><p>綁定或解除前須重新驗證密碼。相同 Email 不會自動綁定。</p>
+  <p v-if="error" class="shop-error" role="alert">{{ error }}</p><p v-if="notice" class="shop-success" role="status">{{ notice }}</p>
+  <button type="button" :disabled="busy" @click="load">重新載入綁定狀態</button>
+  <form v-if="ready" @submit.prevent="action('LINK', selected)"><label for="identity-password">目前密碼（綁定／解除前驗證）</label><PasswordField id="identity-password" v-model="password" autocomplete="current-password" :disabled="busy" />
+    <ul><li v-for="identity in identities" :key="identity.provider">{{ providerLabel(identity.provider) }} · 綁定於 {{ new Date(identity.linked_at).toLocaleString('zh-TW') }} <button type="button" :disabled="busy || !password" @click="action('UNLINK', identity.provider)">解除綁定</button></li></ul>
+    <p v-if="!identities.length">尚未綁定第三方帳號。</p>
+    <template v-if="providers.some(p => !identities.some(i => i.provider === p))"><label for="link-provider">新增綁定</label><select id="link-provider" v-model="selected" :disabled="busy"><option disabled value="">請選擇</option><option v-for="p in providers.filter(p => !identities.some(i => i.provider === p))" :key="p" :value="p">{{ providerLabel(p) }}</option></select><button class="shop-button" :disabled="busy || !password || !selected">驗證密碼並綁定</button></template>
+  </form>
+  <p v-if="busy" role="status">處理中…</p>
+</section></template>
+<style scoped>li { padding: 10px 0; } button { min-height: 40px; margin: 4px; } select { margin-bottom: 12px; }</style>

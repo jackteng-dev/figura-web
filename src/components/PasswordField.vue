@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 // 密碼輸入框＋顯示／隱藏切換（眼睛按鈕）。其他屬性（id、class、placeholder、autocomplete、required…）
 // 都傳給 <input>，所以原本的 <label for> 與 smoke 的 getByLabel／getByPlaceholder 不受影響。
 import { ref } from 'vue'
@@ -10,7 +11,7 @@ const visible = ref(false)
 <template>
   <span class="pw-field">
     <input v-bind="$attrs" v-model="model" :type="visible ? 'text' : 'password'" autocapitalize="off" spellcheck="false">
-    <button type="button" class="pw-toggle" :aria-label="visible ? '隱藏密碼' : '顯示密碼'" :aria-pressed="visible" :title="visible ? '隱藏密碼' : '顯示密碼'" @click="visible = !visible">
+    <button type="button" class="pw-toggle" :aria-label="visible ? tr('隱藏密碼') : tr('顯示密碼')" :aria-pressed="visible" :title="visible ? tr('隱藏密碼') : tr('顯示密碼')" @click="visible = !visible">
       <svg v-if="!visible" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
       <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
     </button>

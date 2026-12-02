@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { locale, tr } from '@/i18n'
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { guide, guides, type Guide } from '@/api/guides'
@@ -15,6 +16,7 @@ watch(() => route.params.slug, async slug => {
 </script>
 <template>
   <section class="shop-panel guide">
+    <p v-if="locale !== 'zh-Hant'" role="note">{{tr('本頁僅提供繁體中文版本，以中文為準')}}</p>
     <nav class="crumbs" aria-label="麵包屑"><router-link to="/shop">首頁</router-link> › <router-link v-if="current || notFound" to="/shop/guides">購物指南</router-link><span v-else>購物指南</span><template v-if="current"> › {{ current.title }}</template></nav>
     <p v-if="loading" role="status">載入中…</p>
     <p v-else-if="error" class="shop-error" role="alert">{{ error }}</p>

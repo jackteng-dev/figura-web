@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 // 收件地址表單：地址頁與結帳頁共用。只負責欄位與瀏覽器端格式檢查，儲存（含版本核對）由使用的頁面呼叫 API。
 import { reactive, watch } from 'vue'
 import type { AddressView, AddressWrite } from '@/api/shopping'
@@ -11,15 +12,15 @@ function submit() { emit('save', { ...form, recipientName: form.recipientName.tr
 </script>
 <template>
  <form class="address-form" @submit.prevent="submit">
-  <h2>{{ form.expectedVersion ? '編輯收件地址' : '新增收件地址' }}</h2>
+  <h2>{{ form.expectedVersion ? tr('編輯收件地址') : tr('新增收件地址') }}</h2>
   <fieldset :disabled="disabled">
-   <label :for="id('recipient')">收件人</label><input :id="id('recipient')" v-model="form.recipientName" required maxlength="80" autocomplete="shipping name">
-   <label :for="id('phone')">電話</label><input :id="id('phone')" v-model="form.phone" type="tel" required pattern="\+?[0-9]{8,15}" maxlength="16" autocomplete="shipping tel" :aria-describedby="id('phone-hint')"><small :id="id('phone-hint')">8–15 位數字，可加國碼 +；不含空格或連字號。</small>
-   <label :for="id('postal')">郵遞區號</label><input :id="id('postal')" v-model="form.postalCode" required pattern="[0-9]{3}([0-9]{2}|[0-9]{3})?" maxlength="6" inputmode="numeric" autocomplete="shipping postal-code">
-   <label :for="id('city')">縣市</label><input :id="id('city')" v-model="form.city" required maxlength="40" autocomplete="shipping address-level1">
-   <label :for="id('district')">鄉鎮市區</label><input :id="id('district')" v-model="form.district" required maxlength="40" autocomplete="shipping address-level2">
-   <label :for="id('street')">街道與門牌</label><input :id="id('street')" v-model="form.street" required maxlength="200" autocomplete="shipping address-line1">
-   <div class="address-actions"><button class="shop-button">{{ saveLabel }}</button><button class="shop-button" type="button" @click="emit('cancel')">取消編輯</button></div>
+   <label :for="id('recipient')">{{ tr("收件人") }}</label><input :id="id('recipient')" v-model="form.recipientName" required maxlength="80" autocomplete="shipping name">
+   <label :for="id('phone')">{{ tr("電話") }}</label><input :id="id('phone')" v-model="form.phone" type="tel" required pattern="\+?[0-9]{8,15}" maxlength="16" autocomplete="shipping tel" :aria-describedby="id('phone-hint')"><small :id="id('phone-hint')">{{ tr("8–15 位數字，可加國碼 +；不含空格或連字號。") }}</small>
+   <label :for="id('postal')">{{ tr("郵遞區號") }}</label><input :id="id('postal')" v-model="form.postalCode" required pattern="[0-9]{3}([0-9]{2}|[0-9]{3})?" maxlength="6" inputmode="numeric" autocomplete="shipping postal-code">
+   <label :for="id('city')">{{ tr("縣市") }}</label><input :id="id('city')" v-model="form.city" required maxlength="40" autocomplete="shipping address-level1">
+   <label :for="id('district')">{{ tr("鄉鎮市區") }}</label><input :id="id('district')" v-model="form.district" required maxlength="40" autocomplete="shipping address-level2">
+   <label :for="id('street')">{{ tr("街道與門牌") }}</label><input :id="id('street')" v-model="form.street" required maxlength="200" autocomplete="shipping address-line1">
+   <div class="address-actions"><button class="shop-button">{{ tr(saveLabel) }}</button><button class="shop-button" type="button" @click="emit('cancel')">{{ tr("取消編輯") }}</button></div>
   </fieldset>
  </form>
 </template>

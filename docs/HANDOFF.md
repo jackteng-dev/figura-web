@@ -1,6 +1,138 @@
 # ELPSY Shop Vue 網站交接
 
 
+
+## 2026-12-02：商品列表搜尋競態修正（`feat/v3-integration`）
+
+- **修正**：`ProductList.vue` 在一般搜尋尚未完成時勾選「智慧搜尋」，被取消的舊請求會顯示「商品暫時無法載入」蓋掉正確結果（`publicGet` 讀取 body 時取消會變成一般 Error）。改為以 `signal.aborted` 判斷，facets／allFacets 也只在請求未被取代時寫入。由真模型 AI 瀏覽器測試發現。
+- **測試**：`npm run build` 通過、`npm test` 90/90；AI 瀏覽器測試（bge-m3＋qwen3:8b 不思考）最後 4 輪 16/16；V3 主流程瀏覽器測試 84/84。Codex 審查指出的 facets 回寫缺口已一併修正。
+
+## 2026-12-02：本機真模型 AI 瀏覽器驗收（`feat/v3-integration`）
+
+- **新增** `scripts/e2e/v3_ai_e2e.mjs`：以 Playwright 實測 AI 狀態頁、背景索引、智慧搜尋、政策小幫手、以圖搜圖、商品 AI 草稿、營運問答；僅 loopback，模型與 API 狀態需為 loopback，失敗時非零結束，合成商品於 finally 逐件下架。
+- **結果（qwen3-embedding:0.6b＋qwen3:14b）**：13/14 功能步驟通過；營運問答在最後一輪因模型呼叫超過 API 25 秒上限回 503（前兩輪通過）。模型比較與延遲見 API repo `COMMERCE_V3_AI_DEPLOYMENT.md`。
+- 本機執行器 `work/e2e-ai-run.sh`（忽略檔）會在隔離 DB 暫時發布一份合成政策，結束後還原。
+- Codex 唯讀審查的 3 項 P2、1 項 P3 已修正（敏感畫面不截圖、登入失敗中止、清理移到 finally、loopback 檢查、營運問答核對日期區間）。
+
+## 2026-12-02：V3 整合驗收（`feat/v3-integration`，基於 `feat/v3-ux`）
+
+- **直接購買／直接預購改走統一結帳**：`/shop/checkout?product=&sku=&qty=` 與 `?batch=&qty=` 使用伺服器報價（運費、優惠碼、會員券、點數、購物金），改數量會重新報價；購物車不受影響。`/shop/preorders/:id/checkout` 導向結帳頁，`PreorderCheckout.vue` 移除。舊頁面留下的未確認直接下單仍用原 API 原內容重試；伺服器回 410（舊端點已停用且無此操作）視為明確未建立。
+- **商品頁文案**：改為「直接購買與購物車結帳相同…」（GPT e2e 發現原文案與新規則矛盾）。
+- **e2e**：`scripts/e2e/v3_browser_e2e.mjs`（Playwright 由 `PLAYWRIGHT_MODULE_PATH` 載入，不改 package-lock）。員工 MFA 綁定＋40 個後台頁、顧客註冊／結帳／直接購買／直接預購／模擬付款／隱私匯出／顧客 MFA、英日語系、375px。瀏覽器層封鎖非 loopback、遮罩秘密、失敗非零 exit、結束時下架合成商品。結果 84/84。
+- **測試**：`npm test` 90 通過；`npm run build` 通過。
+- **受保護路徑**：`package-lock.json`（V3 期間的 npm 變更，整合 PR 一起受控切換）；`src/assets/` 未修改。
+
+## 2026-12-02：Phase 11 Web 安全、個資與風險（`feat/v3-security`，基於 `feat/v3-i18n`）
+
+- **完成**：
+  - `/shop/account/security`：MFA 啟用（QR code 由既有純前端 `qrSvg` 產生，金鑰與備用碼只在元件記憶體）、停用、重新產生備用碼；登入中的裝置與撤銷；最近安全紀錄。
+  - 登入第二步：密碼登入與第三方登入回 `mfaRequired` 時改顯示驗證碼輸入；challenge 過期回到第一步。
+  - `/shop/account/privacy`：行銷同意與紀錄、個資匯出與下載（不落地儲存）、刪除申請與取消；API 回 404（功能關閉）時整段隱藏。
+  - 後台 `/admin/privacy`（privacy.read／privacy.review）、`/admin/risk`（risk.read／write／write.update／read.events／review），側欄新增「安全與個資」群組。
+  - 141 個新 UI 字串加入繁中／英文／日文。
+  - P11 先對 lockfile 做 `npm audit fix`（非 breaking）：正式相依 0 筆漏洞；開發工具剩 vue-tsc 經 minimatch 的 3 筆 moderate，需主版本升級，暫緩。
+- **實作者**：Claude（Codex 額度用完）。
+- **測試／build**：`npm test` 89 通過（新增 tests/accountSecurity.test.ts 5 項）、`npm run build` 通過。
+- **未驗證**：未在瀏覽器實際操作；未以真實 authenticator App 驗證；**package-lock.json 有變更（audit fix）**，合併前需受控切換。
+
+## 2026-12-02：P10 Web review #1／#4／#5 修正（`feat/v3-i18n`，未提交）
+
+- `ProductDetail.vue`：同商品切語系保留仍可購買的 SKU ID；換商品、SKU 移除或不可購買才重選，不依翻譯標籤判斷。
+- `CustomerCheckout.vue`＋新 `utils/shopProduct.ts`：初次／明確重讀與語系更新共用請求序號及語系核對；載入中變更語系會續讀最新顯示內容，保留第一次成功讀取的 TWD 報價。顯示更新只替換 title／翻譯標記，不變更 SKU、數量或原未確認命令；過期回應／錯誤不覆蓋新請求，翻譯讀取失敗保留報價並提示。
+- `utils/i18n.ts`：有效數字、十進位指數與縮放全用 BigInt，支援 `3.2e1`／`1E-2`，仍拒絕零、負值與非法格式。`tests/i18n.test.ts`＋新 `tests/shopProduct.test.ts` 增加 10 項回歸測試（SKU、延遲／連續切語系、請求競態、報價保留、精度／HALF_UP／非法指數）。
+- 驗證：`npm.cmd test`（等同 npm test）84 項全通過，0 failure／skip；`npm.cmd run build`（vue-tsc＋Vite）成功；`git diff --check` 通過。既有 simplebar、userInfo 混合匯入及大 chunk 警告保留。未啟動 API／DB、未做瀏覽器驗收；下一步在隔離環境確認 SKU 與結帳切語系畫面。
+- 起始 HEAD `4d44edf`、工作樹乾淨；fetch 因 `.git/FETCH_HEAD` 寫入限制失敗，已用 GitHub 連接器讀遠端 main HANDOFF 並 compare 確認 main／本機 origin/main 同為 `9dfd1bf`。依指示未 commit／push／開 PR／部署。本輪未改 package／lock 或 `src/assets/`；分支既有 lock 差異的 contract switch 限制仍依下節辦理。
+
+## 2026-12-02：Commerce V3 P10 Web — i18n＋外幣參考價 done（`feat/v3-i18n`，未 commit／push）
+
+- **恢復與範圍**：保留中斷前的工作樹，HEAD 仍為 `4cc1730d247050c0b74ee7f66de1fbb0c01baee6`（已安裝 vue-i18n 11.4.20）；本輪沒有再加套件。Git fetch 因 `.git/FETCH_HEAD` 寫入權限被拒，改以已連線 GitHub 讀取 main HANDOFF／commit，確認實際遠端 main 與本機 `origin/main` 同為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`，遠端 HANDOFF blob `d202fda91e124045a67a35aa64d0ea8abe94dc64`。依作者要求維持目前分支，不 commit、push、開 PR、merge 或部署。API 僅唯讀參考，未改檔、未啟動或連線資料庫。
+- **語系與 SEO**：`src/i18n/` 放 zh-Hant／en／ja 純 TS 訊息物件（775 組），Composition API `legacy:false`，缺 key 退回 zh-Hant，production 關閉 missing／fallback warnings。商店明確 `lang=en|ja` 優先，其他明確無效值回繁中；沒有 query 時取 localStorage 偏好，再預設繁中。偏好存取都有 try/catch。頁首／後台頂列可切換，商店以 router.replace 更新 lang；守衛保留站內語系及其他 query／hash，切回繁中不會被舊 lang 帶回。偏好導入商店時也補明確 lang，html lang 同步。SPA head 沿用 API canonical／robots／alternates，換頁清除初始 SSI 與上一頁的 hreflang 連結。
+- **CSP 決策**：已核對安裝版 vue-i18n 11.4.20／@intlify 原始碼：目前完整 compiler 使用 JIT AST 路徑，未找到 eval／new Function 呼叫；本實作仍選 runtime-only alias＋drop compiler flag，TS 純文字訊息以 `prepareMessages` 轉為只做 named interpolation 的閉包，不在執行期編譯訊息，不需 unsafe-eval，不用 v-html。實際 runtime-only 模組已在 Node `--disallow-code-generation-from-strings` 下驗證 EN／JA／繁中 fallback／插值；production Rollup 圖只留下 message-compiler 的錯誤常數／createCompileError（380 bytes），沒有編譯器 exports。文字中的 @、引號、HTML 字樣維持文字，由 Vue interpolation escape。
+- **已翻譯 UI**：商店共用 header／分類導覽／footer／手機導覽；`ProductList` 搜尋、篩選、排序、分頁、空結果；`ProductCard`；`ProductDetail` 規格標籤／預購操作／推薦理由，圖庫、缺圖、收藏、商品提醒、顧客評價區，以及 P8 3D／AR 操作標籤；`CustomerCart` 訪客／會員流程與摘要；`CustomerCheckout` 步驟、主要按鈕、配送、優惠與付款說明、摘要；`CustomerLogin`／`CustomerRegister`／SocialLogin／PasswordField；`CustomerAccount` 資料／選單及共用 AddressForm。後台 Sidebar 群組／已知路由選單、Header、商品／主檔主要欄位與按鈕、新譯文／匯率面板，以及營運、財務、庫存、採購、通知、訂單、預購、存取治理等頁已有的共通新增／編輯／儲存／取消／重新載入／分頁按鈕；並非所有後台業務內容都已翻譯。
+- **內容 locale**：公開商品列表／搜尋／詳情／facets、行事曆 JSON／公開 ICS、推薦／首頁區塊及本人最近瀏覽，在非 zh-Hant 時送 locale。換語系重新讀取並防舊回應覆蓋；舊名稱篩選連結可跨語系解析主檔 ID，再將網址轉成穩定 ID。`TranslationNotice` 只核對正在顯示的非空欄位及 translatedFields；商品、facet、推薦、行事曆等缺譯顯示對應語系的退回提示。政策／指南在 en／ja 顯示「本頁僅提供繁體中文版本，以中文為準」。API 的 3D／AR notices、匯率 notice、顧客評價內容與交易快照維持原文，不套 UI 字典。直接購買切語系只更新顯示內容，不改價格／數量／未確認命令。
+- **參考價**：`referenceCurrency.ts` 每個 SPA session 只讀一次公開匯率（含失敗）；空 rates 整個隱藏選單，只列 TWD 與 API 已提供的 USD／JPY。`referencePrice` 將金額／rate 字串轉 scaled BigInt，整數除法 HALF_UP，USD 兩位、JPY 零位，再以 Intl／BigInt 分組；大額須用 decimal string，拒絕不安全 number。API JSON rate token 在 JSON.parse 前保留為字串，避免 binary float 先損失精度。卡片／詳情／購物車與結帳摘要在 TWD 外加次要參考行，各顯示處帶 API 固定 notice（代入生效時間）。寫入購物／結帳請求仍只使用既有 TWD 欄位。
+- **譯文管理**：商品 editor 與 MastersAdmin 共用 TranslationPanel，EN／JA tabs、UTF-16 計數、expectedVersion；空欄位表示退回來源。讀寫依 grant 分開控制，送出前核對目前員工。原 UUID／body 凍結於記憶體 store，網路／5xx／408／無法判讀 ACK 保留同一操作，切換商品／主檔再返回仍可重試；409 清除已拒絕命令並 GET 最新版，提示核對後明確編輯。ACK 後只讀，不重送寫入。重整會清除記憶體，應先讀目前譯文核對。
+- **權限文件差異**：API §10 文字簡述 i18n.read／i18n.write，但實際本機 V44 與 CatalogTranslationService 另外使用 `i18n.read.masters`／`i18n.write.masters`（角色 1／2 讀取 grant 均已種入）。主檔面板依實際碼控制；商品仍用 i18n.read／write。後續由 API 維護者對齊文件，本輪沒有改 API 或 migration。
+- **匯率管理**：透過既有 `components.set('fx.read', …)` 動態註冊 `/admin/exchange-rates` 及 Sidebar；fx.read 可讀 current／歷史分頁／scheduled，fx.write 可新增 currency／twdPerUnit／台北 effectiveAt／note。409 LARGE_CHANGE_CONFIRM_REQUIRED 時讀最新歷史（必要時跨分頁，包含尚未生效列），顯示舊值／生效時間與新值確認；confirmLargeChange 改變 body／fingerprint，因此確認送出必須新 requestId，程式已註解。其他未知結果保留原 UUID／body，ACK 後 GET，換頁期間完成也通知新掛載頁面重讀。
+- **重要新增檔**：`src/i18n/index.ts`、`messages.ts`、`zh-Hant.ts`、`en.ts`、`ja.ts`、`adminMenus.ts`；`src/utils/i18n.ts`、`src/api/i18n.ts`、`src/stores/i18nCommands.ts`／`referenceCurrency.ts`；`src/components/LanguageSwitcher.vue`／`CurrencySelector.vue`／`ReferencePrice.vue`／`TranslationNotice.vue`；`src/views/catalog/TranslationPanel.vue`、`src/views/ops/ExchangeRatesAdmin.vue`、`tests/i18n.test.ts`。主要既有變更為上列 shop／admin UI、`src/api/catalog.ts`／`reviews.ts`、`src/router/index.ts`、`src/seo/head.ts`、`src/main.ts`、`vite.config.ts` 及本交接。
+- **驗證**：`npm.cmd test`（等同 npm test；PowerShell 禁止 npm.ps1）74 通過、0 failure／skip，其中 `tests/i18n.test.ts` 8 項涵蓋 HALF_UP 半邊界／大額／JPY／精確 rate JSON、語系優先、lang 保留及切回繁中、缺譯提示、UTF-16、訊息插值。`npm.cmd run build`（vue-tsc＋production Vite）exit 0。三份 775 訊息的 keys／named placeholders 與 872 處 literal tr 呼叫一致性檢查通過；git diff --check 通過。原始 logs 在忽略的 `work/p10-verification/`。既有 simplebar script、userInfo 動靜態匯入與大 chunk 警告仍在。
+- **尚未翻譯／維持繁中**：ShopHome／HeroCarousel／HomeSections 的首頁編輯文案、ReleaseCalendar 的其他介面文案；Preorders／PreorderCheckout 與預購付款頁；OrderCenter／CustomerOrders／CustomerPreorders、退貨／付款／出貨／倉庫詳情；CustomerMember 等級點數、優惠活動／券、收藏清單、通知／推播、發票、客服／政策小幫手、以圖搜圖；CustomerAddresses 的列表（共用表單已翻譯）、CustomerReviews 的獨立管理頁（商品內評價已翻譯）、LinkedAccounts／OIDC callback、忘記／重設密碼與驗證信頁；政策／指南正文；後台大部分業務詳情、表格內容、專用動作及伺服器錯誤／通知原文。少數含動態編號的購物車合併診斷文字仍為繁中。未列為已翻譯的原文透過既有中文畫面或 zh-Hant fallback 保留，沒有宣稱全站完成翻譯。
+- **待驗收／部署限制**：本輪 **not browser-verified**，未做真登入、譯文 409／未知 ACK、排程匯率／大幅變更確認的瀏覽器或 API 端到端驗證，也未做 CSP response header 的瀏覽器驗證。下一步在隔離環境驗證語系來回、query／SEO、內容缺譯、空匯率隱藏、參考價、兩種管理面板及權限／重試。`src/assets/` 相對 HEAD／origin/main 均無變更；本輪相對 HEAD 未改 package／lock，但 **package-lock.json 已由 4cc1730 的 vue-i18n 安裝改變**（也承接 P8 套件），相對 origin/main 是 CD 受保護差異，未來 merge 前仍須作者伺服器受控 contract switch。程式保留在未提交工作樹，沒有正式部署／真收款／轉帳。
+
+## 2026-12-01：Commerce V3 P8 Web — 3D／AR（`feat/v3-3d`，本輪未 commit／push）
+
+- **起點與遠端**：恢復時工作樹乾淨，HEAD `2af3ffd` 已加入 `@google/model-viewer@4.4.0`／`three@0.183.2`；本輪沒有再加套件。Git fetch 因 `.git/FETCH_HEAD` 寫入權限被拒，改用已連線 GitHub 工具讀取 main HANDOFF 並 compare commits，確認遠端 main 與本機 `origin/main` 同為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`，HANDOFF blob 同為 `d202fda91e124045a67a35aa64d0ea8abe94dc64`。依作者要求保留現有功能分支，未切 main、commit、push、開 PR 或 merge。
+- **顧客商品頁**：`ProductDetail.vue` 接入 `ProductModelViewer.vue`；沒有模型時沿用圖庫，有模型仍以圖片為預設。先顯示「約 X MB」，只有點「3D 檢視」才 dynamic import model-viewer 並載入 GLB；支援相機控制、垂直觸控捲動。WebGL2 不支援、import 或模型 error 時退回圖片並顯示「此裝置無法顯示 3D 模型」。API notices 原文以純文字持續顯示，含 AI 標示、署名與授權；授權只允許無帳密的絕對 HTTP(S) 連結，使用 `noopener noreferrer nofollow`。
+- **AR 決策**：僅 `arEnabled` 才考慮 AR，使用 `webxr scene-viewer quick-look`、固定比例，依 `canActivateAR` 隱藏／顯示「以 AR 檢視（實際尺寸）」，保留「AR 依裝置支援而定，尺寸僅供參考」。安裝版 model-viewer 在沒有 `ios-src` 時會自行生成 USDZ；依本輪「不生成 USDZ」要求，iPhone／iPad（含桌面 UA iPad）停用 AR，仍可查看 GLB 3D。API 沒有 USDZ，未提供 Quick Look 或實際尺寸保證。
+- **員工模型面板**：新增 `ProductModelPanel.vue`，置於商品編輯器內，需 `models.read`；列所有版本／墓碑、大小與複雜度、來源、AI、比例／AR、授權／署名、權利確認者 ID／時間與備註。上傳先檢查副檔名、15 MiB 上限及前四 bytes `glTF`，multipart 僅 `file`＋`meta` application/json Blob。DRAFT 可 PATCH（含「我確認本店有權公開此模型」）、比例與 AR；啟用／退役／刪除有確認框與 expectedVersion，權限同時核對基礎 grant 與 V43 verb 專屬 grant，權利確認需 `models.activate`。不提供不存在的 DRAFT 預覽，提示「啟用後可於商品頁預覽」。
+- **重試與切換**：`modelCommands.ts` 使用 `utils/models.ts` 的記憶體 command store，保留原 File、凍結的 metadata／body、actor、target、UUID／expectedVersion。`useFinanceAction` 處理員工身分核對、ACK 後只讀與 409 重讀並要求明確核對；新增可傳入錯誤原因的 unknownMessage，模型面板保留伺服器原因原文。請求或檔頭讀取期間同步鎖住新增／切換商品、商品表單、圖庫與 AI 操作；未知結果可切換後返回，以同一操作重試。未寫 browser storage，重整後須先核對列表；讀取失敗不自動重送已確認寫入。
+- **重要檔案**：`src/api/models.ts`、`src/api/catalog.ts`、`src/utils/models.ts`、`src/stores/modelCommands.ts`、`src/views/catalog/ProductModelPanel.vue`／`ProductAdmin.vue`、`src/views/shop/ProductModelViewer.vue`／`ProductDetail.vue`、`src/views/ops/useFinanceAction.ts`、`vite.config.ts`（註冊 custom element）、`tests/models.test.ts`。
+- **測試／build**：`npm.cmd test`（與 npm test 相同 script；PowerShell 禁止 npm.ps1，使用 npm.cmd）66 通過、0 failure／skip，含新增 8 項純工具測試：GLB 邊界／magic、MB、連結安全、metadata、PATCH／AR、未知結果 UUID、跨商品 File／meta 保存、狀態命令版本保存。`npm.cmd run build -- --manifest`（含 vue-tsc）成功。用 production manifest 核對：任何 chunk 都沒有 model-viewer 的 static import；main／ShopLayout／ProductDetail 的 static dependency closure 均不含它，HTML 無其 preload，僅 ProductDetail 動態引用。
+- **lazy chunk 大小**：`assets/model-viewer-D8zfTLeX.js` **1,074,221 bytes（1,074.22 kB），gzip 300,583 bytes（300.58 kB）**，含 three，沒有額外 static／dynamic chunk 依賴。商品詳情 chunk 約 35.07 kB（gzip 13.23 kB）。Vite 仍提示大 chunk、既有 simplebar script 與 userInfo 動靜態混用警告；build exit 0。忽略的 `work/p8-verification/` 保存本輪 tests／build log 與 lazy-chunks.json。
+- **部署契約**：本輪未改 `src/assets/`，也未再改 package／lock；但相對 origin/main 的 `package-lock.json` 已因既有 `2af3ffd` **增加 119 行**。**此分支需要作者先在伺服器端完成 controlled contract switch，之後才能依 PR／verify CI 流程 merge**；本輪沒有部署。
+- **尚未驗證／下一步**：沒有啟動 API、DB 或瀏覽器，未做真模型渲染、員工 UI／HTTP 串接、WebGL 故障、Android AR、iOS 3D、實機尺寸／效能或授權證據人工驗收。API repo 僅唯讀參照 `feat/v3-3d` §9、workflow、DTO、controller、service、V43；沒有修改後端或資料。下一步以隔離環境核對後台各權限、重試／409、公開標示與真機 AR，並由作者處理受控切換。
+
+## 2026-12-01：Phase 7 Web review P2 #2／#4 修正（`feat/v3-ai`，未提交）
+
+- #2：`src/stores/aiDraftCommands.ts` 在模組記憶體依 productId 保存未確認的 immutable requestId／完整 body／原員工 ID；新增商品使用獨立的未儲存 slot，不寫 localStorage／sessionStorage。`AiDraftPanel.vue` 重新掛載時還原原命令、事實輸入與重試提示，重試沿用原 UUID／body；沿用 `useFinanceAction` 的員工核對、未知結果保留、ACK／明確拒絕後清除及 ACK 後只讀重載。頁面重整仍會清除記憶體，介面提示先核對歷史紀錄。
+- `ProductAdmin.vue` 同步接收 AI busy，請求進行中停用商品切換／新增、儲存與封存等父頁操作，切換／新增另有函式入口檢查。未知結果結束等待後可切換商品，返回原商品仍提供原操作重試；未改共用 `useFinanceAction`。
+- #4：`src/utils/ai.ts` 的 copy 檢查改用結果字串 `.length`，對齊唯讀核對的 API `CatalogPayloads.java` `@Size`：名稱 120、說明 8000、規格備註 2000 UTF-16 units。追加時包含原值、換行與新值；超限提示且不修改表單，包含原本沒有 specs 的情況。AI 問題／事實輸入仍沿用原 code point 限制。
+- `tests/ai.test.ts` 新增 3 項：各目標欄位 UTF-16／emoji／合併邊界、跨商品返回保留原命令且不可覆蓋、未儲存 slot 隔離與只清除匹配 UUID。修正原本允許 120 個 emoji 套用名稱的測試。
+- 驗證：`npm.cmd test`（等同 `npm test`）**58 項通過、0 失敗／略過**；`npm.cmd run build`（vue-tsc＋Vite）成功；`git diff --check` 通過。既有 simplebar 非 module、userInfo 混合匯入與 chunk 大小警告保留。未啟動 API／DB，未做瀏覽器或真 API 故障注入驗收。
+- 起始 `184464a`、工作樹乾淨。fetch 因 `.git/FETCH_HEAD` 寫入限制失敗，改以 GitHub 連接器讀取遠端 main HANDOFF 與 commit，核對 main `9dfd1bf8356069f3cf2308b673de1c038811e10a` 與本機 origin/main 相同，保留作者指定功能分支。
+- 依本輪指示 **未 commit／push／開 PR／部署**；無新套件，未改 `package.json`、`package-lock.json`、`src/assets/` 或後端。下一步由作者 review，於隔離環境驗收「A 未知結果→B→A→同 UUID/body 重試」、等待期間不可換商品／新增，以及超長套用後表單不變；其餘 Phase 7 待驗延續下節。
+
+## 2026-12-01：Commerce V3 Phase 7 Web 本機 AI（`feat/v3-ai`，未提交）
+
+- 依配對 API `feat/v3-ai` 的契約 §8、AiController、AiPublicService／AiAdminService record、V42 權限與部署文件實作；後端僅唯讀。起始 WEB `0350e00`、工作樹乾淨，保留作者指定分支。依指示 **未 commit／push／開 PR／部署**。
+- `src/api/ai.ts`：語意搜尋、圖片比對、政策問答，以及員工狀態／草稿分頁／營運問答型別與端點。公開請求獨立 fetch，不進員工攔截器；訪客 POST 帶既有 CSRF token，僅精確 CSRF_INVALID 更新 token 後重送。員工沿用 axios Cookie／CSRF／session；`src/api/api.ts` 對 AI 端點略過全域錯誤 toast，由各面板處理關閉與失敗。
+- `ProductList.vue`：預設不勾選「智慧搜尋（實驗）」，有效 1–200 字、無 facet 篩選且相關度排序才查語意端點；其餘保持原搜尋路徑。沿用 ProductCard、最多 24 件、無虛構總筆數或語意分頁；UNAVAILABLE／NOT_INDEXED／RATE_LIMITED 顯示契約的關鍵字退回註記，DISABLED 隱藏本 tab session 的開關並回正常搜尋，取消勾選亦回原搜尋。`aiAvailability.ts` 的 sessionStorage **只存兩個功能停用旗標**，不存問題、圖片或 AI 文字。
+- `ImageSearch.vue`／`/shop/image-search`：商品列表入口、PNG／JPEG 與 5 MiB 邊界檢查、multipart file POST、既有商品卡與「依外觀相似度比對，不代表同款或正版」。404 顯示尚未開放並隱藏後續列表入口，429 提示稍後重試。原生 file input 即時清空，File 僅在請求期間持有，結束清除引用；不建立 object URL／預覽、不寫儲存，換頁中止請求。
+- `PolicyAssistant.vue` 加到 CustomerSupport／ShopPolicies：2–500 Unicode 字元問題、純文字回答、slug 白名單的本地政策連結、版本與 excerpt、原文為準 disclaimer；拒答／不可用回「找不到相關政策內容」與政策／客服連結，429 局部提示。只有一次問答狀態，換頁（含 query／slug）清除並中止舊請求，不保存對話。
+- `AiAdmin.vue`／Sidebar／動態 components 註冊：`ai.status.read` 的 `/admin/ai` 顯示四旗標及各自預設 off、模型、loopback 布林、斷路器與三種索引覆蓋數，引用 API COMMERCE_V3_AI_DEPLOYMENT.md 的本機／自架與受控切換說明，不顯示連線位址或秘密。`ai.ops.ask` 才有問答分頁；只具 ask 的角色亦可進入同一路徑，且不查 status。顯示工具／params／原始 data JSON、摘要與「AI 摘要，數字以 data 為準」；tool:null 顯示無可用報表，403 顯示沒有該報表權限。
+- `AiDraftPanel.vue` 嵌入 ProductAdmin：create 權限才有事實輸入與產生（1–4000 字），read 權限才讀取此商品歷史草稿（20 筆分頁）。顯示模型／員工／時間、所有輸出、missingFacts 核對清單與「AI 草稿，請逐項確認」。每個欄位按鈕只複製到表單，**不呼叫商品儲存／發布**，既有 expectedVersion 儲存不變。現有商品表單沒有副標題、自由規格／標籤欄位，故副標題明示加入說明，規格與標籤明示加入規格備註，不猜 enum／價格／日期；超長拒絕套用，不截斷。AI 錯誤不鎖住原商品表單。
+- 草稿及營運問答沿用 `useFinanceAction` 的原 UUID／immutable body／員工核對／未知結果原操作重試／409 重讀／ACK 後僅重讀；新增可選的錯誤判定與局部訊息 hooks，其他頁預設行為不變。503 顯示「AI 服務暫時無法使用」，保守保留 UUID 與原 body，不因 5xx 換 UUID。全部 AI 輸出只用 Vue interpolation，不使用 v-html。
+- `src/utils/ai.ts`／`tests/ai.test.ts`：8 項純函式測試，涵蓋退回訊息、facet／排序路徑、MIME／5 MiB、引用路徑安全、Unicode 限長、未知回應 UUID 保留規則、逐欄套用長度與純文字、ask-only 導覽；測試只 import utils，不載入 axios。
+- 驗證：`npm.cmd test`（`node --test tests/*.test.ts`）**55 項通過，0 失敗／略過**；`npm.cmd run build`（vue-tsc＋Vite）通過；`git diff --check` 通過。保留既有 simplebar 非 module、userInfo 混合匯入、主 chunk 大小警告。無新增 npm 套件，未改 package.json、package-lock.json 或 src/assets/。
+- **尚未瀏覽器驗證（not browser-verified）**，未啟動 API／DB／Redis／Ollama、未下載模型、未做真 API／真模型品質／圖片排名／手機畫面驗收。下一步於作者隔離 V42 環境驗收停用／退回／429、CSRF、政策引用、權限、未知 ACK 與逐欄套用／版本儲存，再由作者 review 並依 PR／CI 流程提交；V42 部署需依 API 文件受控切換。
+- 遠端核對限制：`git fetch origin main` 因 `.git/FETCH_HEAD` 寫入被拒而失敗，GitHub 連接器兩項唯讀請求均回 MCP 啟動 handshake timeout；只讀到本地 origin/main `9dfd1bf8356069f3cf2308b673de1c038811e10a` 與該 ref 的 HANDOFF，**本輪無法驗證實際遠端最新 commit／tree**。未改分支／Git refs，不能把前輪遠端證據當成本輪確認。
+
+## 2026-12-01：Commerce V3 Phase 6 Web 通知中心與 OIDC（`feat/v3-notify`，未提交）
+
+- 依配對 API `feat/v3-notify` 的契約 §7、Controller／DTO、通知偏好與 customer route allowlist 實作；API repo 僅讀取。依作者指示不 commit／push／開 PR，留在指定分支。
+- `src/api/notify.ts`、`notifyAdmin.ts`：顧客 Cookie／CSRF client 與員工既有 axios client 分開；callback 明確關閉自動重試。`customerRequest` 新增可選 retry 開關，其他呼叫沿用原行為。
+- `CustomerNotifications.vue`／`useNotices.ts`／`ShopLayout.vue`：專用 unread-count、換頁刷新、錯誤隱藏 badge；read-all 保留 UUID 與目前頁最新 createdAt（含微秒）的 before，未知結果可重試原操作，ACK 後只重讀。分類 × 通道偏好格鎖定 ORDER／PREORDER INBOX，促銷預設全關；409 讀最新版本並保留編輯，由顧客明確再次儲存。
+- `PushDevices.vue`／`public/push-sw.js`：裝置只顯示遮罩末六碼、移除；config.enabled=true 才顯示訂閱按鈕，以原生 Service Worker／PushManager 與 VAPID 公鑰登錄 WEB_PUSH。未知結果保留同 UUID／訂閱資料，派送明示 mock-only。worker scope 限 `/push/`，不接管商店頁。
+- `SocialLogin.vue`／`OidcCallback.vue`／`LinkedAccounts.vue`／會員資料／註冊頁：只顯示 API 列出的 providers；LOGIN／LINK start；callback 一次交換、history.replaceState 清除 code/state，成功讀 profile 回安全 returnTo；UNLINKED 不自動建帳或合併，只在伺服器回 email 時於記憶體預填註冊。綁定與解除前密碼再驗證，解除再確認，保留伺服器 409 原因。SEO 不傳 callback query，layout 不與 callback 平行恢復 profile。
+- `PushDeliveriesAdmin.vue` 沿用 useFinanceAction 讀取與權限模式，Sidebar／動態路由依 push.deliveries.list；會員詳情有自然位置，新增 `CustomerIdentitiesPanel.vue`，僅 identities.read 可查看 provider／linked_at，無 subject／編輯能力。
+- `src/utils/notify.ts`／`tests/notify.test.ts`：5 項純函式測試涵蓋偏好預設／鎖定／舊 Email 開關、安全 returnTo、遮罩、provider 名稱及 read-all 微秒截止時間。測試只 import 純 utils，無新套件。
+- 驗證：`npm.cmd test` 47 項通過；`npm.cmd run build`（vue-tsc＋Vite）通過。保留既有 simplebar 非 module、userInfo 混合匯入、主 chunk 大小警告。未啟動 DB／API，未做瀏覽器、真實 OIDC provider 或 Push 訂閱整合驗收；實際派送後端仍只有 mock，未部署。
+- Git fetch 因 `.git/FETCH_HEAD` 寫入被拒而失敗；改以 GitHub 連接器讀取 main HANDOFF／commit，遠端 main `9dfd1bf8356069f3cf2308b673de1c038811e10a` 與本機 origin/main 一致，指定功能分支保留。未改 `src/assets/`、`package-lock.json`、package.json；未新增依賴。下一步見 CLOUD_LOCAL_FOLLOWUP，review 後由作者依 PR／CI 流程提交。
+
+## 2026-11-30：Commerce V3 Phase 4 匯入／匯出／業務報表（`feat/v3-imports`，未提交）
+
+- 保留作者指定的 P3 疊加分支，起點 `d00b2ce`、起始工作樹乾淨。fetch 因 `.git/FETCH_HEAD` 寫入限制失敗；以 GitHub 連接器讀取遠端 main 與 HANDOFF，核對 main／tree 為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`／`962bdf728b149604d4381981b1d142ee2722d2f6`，本機 origin/main 與 merge-base 相同。依作者要求未 commit／push／開 PR／部署。
+- 以唯讀 `figura-api` 工作目錄中的 controller、DTO、ImportService、CommerceExportService、CommerceReportService、V39 與契約 §5 為準；未修改後端。
+- `src/api/imports.ts`：既有 axios instance 的 multipart 上傳（僅 file/type/requestId）、嚴格確認／取消 DTO、工作與列分頁、範本／錯誤 CSV、六項報表與四種業務 CSV 匯出。
+- `src/views/ops/ImportsAdmin.vue`：四種匯入類型、2 MB／副檔名送出前檢查、工作詳情與計數、列狀態篩選、目前／新值並排。明示逐列交易、人工修改覆寫風險、取消不回滾；重複檔案必須明確勾選，並處理預覽後才出現重複工作的 409。依 `imports.*` 與業務權限顯示操作；供應品項停用權限由後端再次核對。
+- 寫入沿用 `useFinanceAction`：未知 ACK 鎖定選取及表單、保留同 File／type／requestId／body 重試；409 重讀後明確操作，ACK 後 GET 失敗僅重讀。`src/api/api.ts` 只對匯入關閉的精確 404 訊息略過錯誤 toast，由頁面顯示「匯入功能尚未啟用」資訊狀態。
+- `src/views/ops/BusinessReportsAdmin.vue`：六項權限分頁、台北時間有效日期／366 天限制、伺服器 columns 對應繁體中文標籤、模擬／綠界測試／真實分欄，null 顯示「—」或「資料不足」。報表 CSV 保留已查詢期間；訂單／促銷使用匯出使用表單目前有效期間，商品／庫存為目前快照。無 orders 權限不顯示訂單匯出；明示匯出不含個資。
+- `src/router/index.ts` 依 `imports.list`／`reports.repurchase` 註冊動態頁面；共用既有 `finance.css`。`src/utils/imports.ts` 為純函式，`tests/imports.test.ts` 新增 4 項，涵蓋檔案邊界、有效日期／時區／366 天、缺值與零、來源欄位標籤。
+- 驗證：`npm.cmd test` 全部 **37 項通過**；`npm.cmd run build`（vue-tsc＋Vite）通過。PowerShell 禁用 npm.ps1，使用 npm.cmd 執行相同 scripts。保留既有 simplebar 非 module、userInfo 混合匯入及主 chunk 大小警告。`git diff --check` 通過。
+- 未動 `src/assets/`、`package.json`、`package-lock.json`，無新依賴。未啟動 DB／API，未做瀏覽器或真 API 整合驗收；下一步於隔離 V39 環境驗收 gate、四類上傳與重送、重複檔確認、部分成功／取消、權限與報表匯出，再由作者 review／提交並走 PR／CI。
+
+## 2026-11-30：Commerce V3 Phase 1 促銷／優惠券 UI（`feat/v3-promotions`，未提交）
+
+- 依作者要求只留工作目錄修改，**未 commit／push／開 PR／部署**。Git fetch 因 `.git/FETCH_HEAD` 寫入限制失敗，GitHub 連接器讀取遠端 HANDOFF／main commit，核對遠端與本機起點皆為 `9dfd1bf8356069f3cf2308b673de1c038811e10a`，起始無未提交修改。
+- `src/api/promotions.ts` 覆蓋契約 §1.5／§1.6；`orders.ts` 報價 repeated query 與下單帶碼／券，現貨／預購 View 新增 discountTwd；型別與配對 DTO 對齊。
+- 顧客結帳可加／移除最多 3 個優惠碼、最多 3 張可用券，選擇後重報價；顯示套用金額／拒絕原因／總折抵與分組折抵，總額只讀伺服器。未知下單沿用既有持久原操作含碼／券，409 重讀，報價失敗不能下單。
+- 新增 `/shop/coupons` 領券與三分類、公開 `/shop/promotions`；會員中心／導覽連結。新增 `OrderDiscounts.vue` 於現貨與預購詳情顯示安全分攤／回沖。直接購買與直接預購提示僅購物車可用優惠。
+- 新增 `PromotionForm.vue`／`PromotionsAdmin.vue`：八種優惠全欄位、條件驗證、對象 ID／公開商品搜尋、狀態篩選、用量／預算、詳情／統計／稽核、狀態動作、加碼、指定會員發券、試算與訂單折扣查詢。依 `promotions.*`（286–294）與既有動態路由／選單掛載；寫入 UUID／body／版本快照保留，未知重試、409 重讀、ACK 後讀取失敗不再寫入。已啟用過的活動鎖類型／取得方式；過時詳情回應不覆蓋新路由資料。
+- `src/utils/promotions.ts`：純驗證、query、編輯 DTO 與顯示 helpers。`tests/promotions.test.ts` 新增 8 項測試；完整 `npm.cmd test` 14 項通過、`npm.cmd run build`（含 vue-tsc）通過。PowerShell `npm.ps1` 被政策禁用，改用 npm.cmd 執行相同 scripts。
+- **未完成驗證**：本機 headless Chrome 因 GPU 子程序存取被拒而退出，合約 fixture 瀏覽器檢查未完成，沒有真 API／DB 整合或桌面／手機畫面 pass 證據。續驗清單見 [V3 PROGRESS](commerce-v3/PROGRESS.md)；不視為正式部署／真金流完成。既有 build 警告：simplebar 非 module、userInfo 混合匯入、主 chunk 大小。
+- 未動後端、`src/assets/`、`package-lock.json`，無新依賴。下一步由 reviewer 檢查與提交，再於隔離 V35 環境實際驗收並走 PR／CI。
+
+
 ## 2026-11-30：顧客頁文字對齊 Commerce V2（分支 `fix/commerce-v2-copy`，未合併）
 
 - 商品詳情：「含稅・運費 NT$ 0」改為「含稅・運費依配送方式於結帳時計算」。依 API 實際規則：購物車結帳依配送方式按包裹計費、達門檻免運；直接購買與直接預購下單固定免運。

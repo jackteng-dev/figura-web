@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import ProductCard from './ProductCard.vue'
 import ProductCover from './ProductCover.vue'
 import HeroCarousel from './HeroCarousel.vue'
+import HomeSections from './HomeSections.vue'
 import { money } from '@/api/catalog'
 import { useCatalog, inStock, minPrice, daysLeft, shortDate, batchLink, type HeroSlide } from './useCatalog'
 const { products, openBatches, batchesByProduct, works, loading, error, truncated, load } = useCatalog()
@@ -126,6 +127,7 @@ onMounted(() => load())
         </div>
         <p v-else class="shop-empty">目前沒有開放中的預購批次。</p>
       </section>
+      <HomeSections />
       <section class="shop-card block" aria-labelledby="home-works">
         <div class="shop-section-head"><h2 id="home-works">依作品逛</h2><router-link to="/shop/products">所有商品 →</router-link></div>
         <ul v-if="works.length" class="work-list">

@@ -1,0 +1,7 @@
+<script setup lang="ts">
+import type { MarginColumn, MarginRow } from '@/api/stock'
+import { costText, rateText } from '@/utils/stock'
+defineProps<{ rows: MarginRow[] }>()
+const sources: { key: MarginColumn; label: string }[] = [{ key: 'mock', label: '模擬' }, { key: 'test', label: '綠界測試' }, { key: 'real', label: '真實交易' }]
+</script>
+<template><div class="table-scroll"><table><thead><tr><th rowspan="2">名稱</th><th v-for="s in sources" :key="s.key" colspan="4">{{ s.label }}</th></tr><tr><template v-for="s in sources" :key="s.key"><th>營收</th><th>成本</th><th>毛利</th><th>毛利率／成本狀況</th></template></tr></thead><tbody><tr v-for="r in rows" :key="r.id"><th scope="row">{{ r.name }}<br>{{ r.id }}</th><template v-for="s in sources" :key="s.key"><td>{{ costText(r[`${s.key}RevenueTwd`]) }}</td><td>{{ costText(r[`${s.key}CostTwd`]) }}</td><td>{{ costText(r[`${s.key}MarginTwd`]) }}</td><td>{{ r[`${s.key}MarginRate`] == null ? '成本未知' : rateText(r[`${s.key}MarginRate`]) }}<br>缺成本 {{ r[`${s.key}MissingCostQty`] }} 件<span v-if="r[`${s.key}CostPending`]"> · 待尾款確認</span><br>已知成本 {{ costText(r[`${s.key}KnownCostTwd`]) }}</td></template></tr><tr v-if="!rows.length"><td colspan="13">沒有資料。</td></tr></tbody></table></div></template>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
+import ReferencePrice from '@/components/ReferencePrice.vue'
+import TranslationNotice from '@/components/TranslationNotice.vue'
 import { computed } from 'vue'
 import ProductCover from './ProductCover.vue'
 import { money, type PublicProduct } from '@/api/catalog'
@@ -9,33 +12,35 @@ const props = defineProps<{ product: PublicProduct; compact?: boolean }>()
 const state = computed(() => buyState(props.product))
 const badge = computed(() => {
   switch (state.value.kind) {
-    case 'stock': case 'stock-pre': return { text: '現貨', cls: 'stock' }
-    case 'pre': return { text: '預購', cls: 'pre' }
-    case 'pre-full': return { text: '額滿', cls: 'out' }
-    default: return { text: '售完', cls: 'out' }
+    case 'stock': case 'stock-pre': return { text: tr('現貨'), cls: 'stock' }
+    case 'pre': return { text: tr('預購'), cls: 'pre' }
+    case 'pre-full': return { text: tr('額滿'), cls: 'out' }
+    default: return { text: tr('售完'), cls: 'out' }
   }
 })
 const price = computed(() => {
   const s = state.value
   if (s.kind === 'pre' || s.kind === 'pre-full') return money(s.batch.priceTwd)
   const min = minPrice(props.product), multi = new Set(props.product.skus.map(x => x.priceTwd)).size > 1
-  return money(min) + (multi ? ' 起' : '')
+  return money(min) + (multi ? tr(' 起') : '')
 })
 </script>
 <template>
   <router-link :to="'/shop/products/' + product.id" class="product-card">
     <div class="art">
       <ProductCover :image="product.image" :category="product.category" />
-      <span class="badge" :class="badge.cls">{{ badge.text }}</span>
+      <span class="badge" :class="badge.cls">{{ tr(badge.text) }}</span>
     </div>
     <span class="meta">{{ product.brand }}<template v-if="product.work">・{{ product.work }}</template></span>
     <span class="title">{{ product.title }}</span>
     <strong class="price">{{ price }}</strong>
+    <ReferencePrice :twd="state.kind === 'pre' || state.kind === 'pre-full' ? state.batch.priceTwd : minPrice(product)" />
+    <TranslationNotice :content="product" :fields="{title: product.title, brand: product.brand, work: product.work}" />
     <span v-if="!compact" class="state">
-      <template v-if="state.kind === 'pre'"><span class="pre">預購中</span>・{{ shortDate(state.batch.deadlineAt) }} 截單</template>
-      <template v-else-if="state.kind === 'pre-full'"><span class="none">預購額滿</span></template>
-      <template v-else-if="state.kind === 'stock-pre'"><span class="ok">有庫存</span>・另有預購 {{ shortDate(state.batch.deadlineAt) }} 截單</template>
-      <span v-else :class="state.kind === 'stock' ? 'ok' : 'none'">{{ state.kind === 'stock' ? '有庫存' : '暫無庫存' }}</span>
+      <template v-if="state.kind === 'pre'"><span class="pre">{{ tr("預購中") }}</span>・{{ shortDate(state.batch.deadlineAt) }} {{ tr("截單") }}</template>
+      <template v-else-if="state.kind === 'pre-full'"><span class="none">{{ tr("預購額滿") }}</span></template>
+      <template v-else-if="state.kind === 'stock-pre'"><span class="ok">{{ tr("有庫存") }}</span>{{ tr("・另有預購") }} {{ shortDate(state.batch.deadlineAt) }} {{ tr("截單") }}</template>
+      <span v-else :class="state.kind === 'stock' ? 'ok' : 'none'">{{ state.kind === 'stock' ? tr('有庫存') : tr('暫無庫存') }}</span>
     </span>
   </router-link>
 </template>

@@ -1,15 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { CustomerApiError } from '@/api/customer'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { CustomerApiError, getCustomer } from '@/api/customer'
+import { useCustomerStore } from '@/stores/customer'
 import { inbox, markRead, preferences, savePreferences, type Notice, type Preferences } from '@/api/engagement'
-import { unreadCount } from './useNotices'
+import { unreadCount, setUnread } from './useNotices'
+import { readAllNotifications } from '@/api/notify'
+import { CATEGORY_LABELS, CHANNEL_LABELS, NOTIFY_CATEGORIES, NOTIFY_CHANNELS, newestNoticeBefore, preferenceGrid, preferenceLocked, type ChannelPreference } from '@/utils/notify'
+import PushDevices from './PushDevices.vue'
 const router = useRouter()
+const customer = useCustomerStore(), owner = customer.profile?.id
 const PAGE = 20
 const items = ref<Notice[]>([]), total = ref(0), page = ref(1), onlyUnread = ref(false), loading = ref(false), error = ref('')
 async function load(p = page.value) {
+  if (loading.value || reading.value) return
   loading.value = true; error.value = ''
-  try { const r = await inbox(p, PAGE, onlyUnread.value); items.value = r.items; total.value = r.total; page.value = r.page; unreadCount.value = r.unread }
+  try { const r = await inbox(p, PAGE, onlyUnread.value); items.value = r.items; total.value = r.total; page.value = r.page; setUnread(r.unread) }
   catch (e) { error.value = e instanceof Error ? e.message : '通知暫時無法載入' }
   finally { loading.value = false }
 }
@@ -20,24 +26,55 @@ function target(n: Notice) {
   return null
 }
 async function open(n: Notice) {
-  if (!n.readAt) { try { unreadCount.value = (await markRead({ ids: [n.id] })).unread; n.readAt = new Date().toISOString() } catch { /* 標記失敗不阻擋查看 */ } }
+  if (reading.value || readPending.value) return
+  if (!n.readAt) { try { setUnread((await markRead({ ids: [n.id] })).unread); n.readAt = new Date().toISOString() } catch { /* 標記失敗不阻擋查看 */ } }
   const to = target(n); if (to) await router.push(to)
 }
+const readPending = shallowRef<{ requestId: string; before: string }>(), reading = ref(false), readMsg = ref('')
 async function readAll() {
-  try { unreadCount.value = (await markRead({ all: true })).unread; await load(1) } catch (e) { error.value = e instanceof Error ? e.message : '操作失敗' }
+  if (reading.value || loading.value) return
+  if (!readPending.value) {
+    const before = newestNoticeBefore(items.value)
+    if (!before) return
+    readPending.value = Object.freeze({ requestId: crypto.randomUUID(), before })
+  }
+  reading.value = true; readMsg.value = ''
+  try {
+    if (!owner || (await getCustomer()).id !== owner) throw new CustomerApiError(401, '登入會員已變更，請重新載入後核對通知。')
+    const result = await readAllNotifications(readPending.value)
+    if (!Number.isFinite(result?.unread) || !Number.isFinite(result?.updated)) throw new Error('無法確認標記結果')
+    setUnread(result.unread)
+    readPending.value = undefined; readMsg.value = '已標記本次載入時間以前的通知。'
+  } catch (e) {
+    if (e instanceof CustomerApiError && [400,401,403,404,409,422].includes(e.status)) { readPending.value = undefined; readMsg.value = e.message }
+    else readMsg.value = '結果未確認，請重試原操作。會保留同一操作編號與截止時間；重新整理前請先核對通知。'
+  } finally { reading.value = false }
+  if (!readPending.value) await load(1)
 }
+onBeforeRouteLeave(() => !reading.value && (!readPending.value || window.confirm('標記結果未確認，離開將遺失原操作編號。確定離開？')))
+const guardUnload = (e: BeforeUnloadEvent) => { if (readPending.value) { e.preventDefault(); e.returnValue = '' } }
+window.addEventListener('beforeunload', guardUnload)
+onBeforeUnmount(() => window.removeEventListener('beforeunload', guardUnload))
 const time = (v: string) => new Date(v).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-// 通知設定（偏好只影響 Email；站內通知一律保留）
 const pref = ref<Preferences>(), prefSaving = ref(false), prefMsg = ref(''), prefErr = ref('')
-async function loadPref() { try { pref.value = await preferences() } catch (e) { prefErr.value = e instanceof Error ? e.message : '通知設定暫時無法載入' } }
+const draft = ref<ChannelPreference[]>([]), prefLoading = ref(false)
+const gridRows = computed(() => NOTIFY_CATEGORIES.map(category => ({ category, cells: draft.value.filter(c => c.category === category) })))
+const emailSelected = computed(() => draft.value.some(c => c.channel === 'EMAIL' && c.enabled))
+async function loadPref(keepEdits = false) {
+  if (prefLoading.value) return
+  prefLoading.value = true
+  try { const p = await preferences(); pref.value = p; if (!keepEdits || !draft.value.length) draft.value = preferenceGrid(p.channels, p) }
+  catch (e) { pref.value = undefined; prefErr.value = e instanceof Error ? e.message : '通知設定暫時無法載入' }
+  finally { prefLoading.value = false }
+}
 async function savePref() {
-  if (!pref.value) return
+  if (!pref.value || prefSaving.value || prefLoading.value) return
   prefSaving.value = true; prefMsg.value = ''; prefErr.value = ''
-  const { emailEnabled, orderUpdates, productAlerts, version } = pref.value
-  try { pref.value = await savePreferences({ emailEnabled, orderUpdates, productAlerts, expectedVersion: version }); prefMsg.value = '通知設定已儲存。' }
+  const body = { channels: preferenceGrid(draft.value), expectedVersion: pref.value.version }
+  try { pref.value = await savePreferences(body); draft.value = preferenceGrid(pref.value.channels, pref.value); prefMsg.value = '通知設定已儲存。' }
   catch (e) {
-    if (e instanceof CustomerApiError && e.status === 409) { await loadPref(); prefErr.value = '設定已在其他裝置變更，已重新載入，請確認後再儲存。' }
+    if (e instanceof CustomerApiError && e.status === 409) { pref.value = undefined; await loadPref(true); prefErr.value = pref.value ? '設定已在其他裝置變更，已載入最新版本並保留你的編輯。請確認後再次按儲存。' : '設定衝突，最新版本讀取失敗；已保留你的編輯，請先重新載入。' }
     else prefErr.value = e instanceof Error ? e.message : '儲存失敗，請稍後再試'
   } finally { prefSaving.value = false }
 }
@@ -47,15 +84,16 @@ onMounted(() => { void load(1); void loadPref() })
   <section class="shop-panel">
     <h1>通知</h1>
     <div class="bar">
-      <label class="shop-check"><input v-model="onlyUnread" type="checkbox" @change="load(1)"> 只看未讀</label>
-      <button type="button" class="link" :disabled="!unreadCount" @click="readAll">全部標為已讀</button>
+      <label class="shop-check"><input v-model="onlyUnread" type="checkbox" :disabled="loading || reading" @change="load(1)"> 只看未讀</label>
+      <button type="button" class="link" :disabled="reading || loading || (!readPending && (!items.length || !unreadCount))" @click="readAll">{{ reading ? '標記中…' : readPending ? '重試原標記操作' : '全部標為已讀' }}</button>
     </div>
+    <p v-if="readMsg" role="status">{{ readMsg }}</p>
     <p v-if="loading && !items.length" role="status">正在載入通知…</p>
     <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load()">重新載入</button></div>
     <div v-else-if="!items.length" class="shop-empty">{{ onlyUnread ? '沒有未讀通知。' : '目前沒有通知。訂單狀態與你設定的商品提醒會出現在這裡。' }}</div>
     <ul v-else class="notice-list">
       <li v-for="n in items" :key="n.id" :class="{ unread: !n.readAt }">
-        <button type="button" @click="open(n)">
+        <button type="button" :disabled="reading || !!readPending" @click="open(n)">
           <span class="cat">{{ n.category === 'PRODUCT' ? '商品提醒' : '訂單' }}</span>
           <span class="t">{{ n.title }}<span v-if="!n.readAt" class="visually-hidden">（未讀）</span></span>
           <span class="m">{{ n.message }}</span>
@@ -64,29 +102,30 @@ onMounted(() => { void load(1); void loadPref() })
       </li>
     </ul>
     <nav v-if="total > PAGE" class="pager" aria-label="通知分頁">
-      <button type="button" :disabled="page <= 1 || loading" @click="load(page - 1)">上一頁</button>
+      <button type="button" :disabled="page <= 1 || loading || reading" @click="load(page - 1)">上一頁</button>
       <span>{{ page }} / {{ Math.ceil(total / PAGE) }}</span>
-      <button type="button" :disabled="page * PAGE >= total || loading" @click="load(page + 1)">下一頁</button>
+      <button type="button" :disabled="page * PAGE >= total || loading || reading" @click="load(page + 1)">下一頁</button>
     </nav>
   </section>
 
   <section class="shop-panel" aria-labelledby="pref-title">
     <h2 id="pref-title">通知設定</h2>
-    <p class="muted">站內通知一律保留；以下設定控制是否同時寄 Email。</p>
+    <p class="muted">現貨與預購訂單的站內通知固定開啟。促銷預設關閉，可自行選擇。推播派送目前只有模擬，不會實際送出。</p>
     <p v-if="prefErr" class="shop-error" role="alert">{{ prefErr }}</p>
-    <form v-if="pref" @submit.prevent="savePref">
-      <label class="shop-check"><input v-model="pref.emailEnabled" type="checkbox"> 寄送 Email 通知</label>
-      <label class="shop-check"><input v-model="pref.orderUpdates" type="checkbox" :disabled="!pref.emailEnabled"> 訂單與付款、出貨進度</label>
-      <label class="shop-check"><input v-model="pref.productAlerts" type="checkbox" :disabled="!pref.emailEnabled"> 我設定的商品提醒（補貨、開放預購、截止、發售）</label>
-      <p v-if="pref.emailEnabled && !pref.emailVerified" class="warn">你的 Email 尚未驗證，驗證後才會寄出。<router-link to="/shop/account">前往會員資料 →</router-link></p>
-      <p v-if="pref.emailEnabled && !pref.emailDeliveryActive" class="warn">目前為測試環境，Email 不會實際寄出。</p>
-      <button class="shop-button" :disabled="prefSaving">{{ prefSaving ? '儲存中…' : '儲存設定' }}</button>
+    <button v-if="!pref" type="button" class="link" :disabled="prefLoading" @click="loadPref(true)">{{ prefLoading ? '載入中…' : '重新載入通知設定（保留編輯）' }}</button>
+    <form v-if="draft.length" @submit.prevent="savePref">
+      <div class="grid-scroll"><table><caption class="visually-hidden">通知類別與通道偏好</caption><thead><tr><th scope="col">類別</th><th v-for="c in NOTIFY_CHANNELS" :key="c" scope="col">{{ CHANNEL_LABELS[c] }}</th></tr></thead><tbody><tr v-for="row in gridRows" :key="row.category"><th scope="row">{{ CATEGORY_LABELS[row.category] }}</th><td v-for="cell in row.cells" :key="cell.channel"><input v-model="cell.enabled" type="checkbox" :aria-label="CATEGORY_LABELS[row.category] + ' ' + CHANNEL_LABELS[cell.channel]" :disabled="prefSaving || prefLoading || preferenceLocked(cell.category, cell.channel)"><span v-if="preferenceLocked(cell.category, cell.channel)" class="visually-hidden">固定開啟</span></td></tr></tbody></table></div>
+      <p v-if="emailSelected && pref && !pref.emailVerified" class="warn">你的 Email 尚未驗證，驗證後才會寄出。<router-link to="/shop/account">前往會員資料 →</router-link></p>
+      <p v-if="pref && !pref.emailDeliveryActive" class="warn">目前 Email 不會實際寄出。</p>
+      <button class="shop-button" :disabled="prefSaving || prefLoading || !pref">{{ prefSaving ? '儲存中…' : '儲存設定' }}</button>
       <p v-if="prefMsg" class="shop-success" role="status">{{ prefMsg }}</p>
     </form>
   </section>
+  <PushDevices />
 </template>
 <style scoped>
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.grid-scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; margin: 12px 0; } th, td { padding: 10px; border-bottom: 1px solid #e3e5ec; text-align: center; } input[type=checkbox] { width: 20px; height: 20px; }
 .link { background: none; border: 0; color: #1d4ed8; cursor: pointer; text-decoration: underline; min-height: 40px; }
 .link:disabled { color: #9ca0ad; cursor: default; text-decoration: none; }
 .notice-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
