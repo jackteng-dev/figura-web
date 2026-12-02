@@ -242,6 +242,13 @@ try {
     })
   }
   await page.screenshot({ path: path.join(OUT, 'customer-checkout-375.png'), fullPage: true })
+  // Unpublish the synthetic products so shared-DB API tests (e.g. catalog pagination) are not affected.
+  await step('清理：下架本次建立的合成商品', staff, sp, async () => {
+    for (const f of [fixtures.stock, fixtures.cartItem, fixtures.pre]) {
+      const cur = must(await api(staff, 'GET', `/admin/products/${f.product}`), 200)
+      must(await api(staff, 'PATCH', `/admin/products/${f.product}/publication`, { expectedVersion: cur.version, published: false }), 200)
+    }
+  })
 } finally {
   await browser.close()
   const passed = results.filter(r => r.ok).length
