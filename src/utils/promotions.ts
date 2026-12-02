@@ -6,12 +6,19 @@ export const couponStatuses = { AVAILABLE: '可使用', RESERVED: '訂單保留�
 export const splitIds = (text: string) => [...new Set(text.split(/[\s,，]+/).map(s => s.trim()).filter(Boolean))]
 export const validId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
 export const validCode = (code: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$/.test(code)
-export function checkoutQuery(method: string, strategy: string, codes: string[] = [], coupons: string[] = [], pointsToUse?: number, creditToUse?: number) {
+export function checkoutQuery(method: string, strategy: string, codes: string[] = [], coupons: string[] = [], pointsToUse?: number, creditToUse?: number,
+  direct?: { productId?: string; skuId?: string; batchId?: string; quantity: number }) {
   const query = new URLSearchParams({ shippingMethod: method, deliveryStrategy: strategy })
   codes.forEach(code => query.append('couponCodes', code))
   coupons.forEach(id => query.append('couponIds', id))
   if (pointsToUse !== undefined) query.set('pointsToUse', String(pointsToUse))
   if (creditToUse !== undefined) query.set('creditToUse', String(creditToUse))
+  // 直接購買：只報價這一個品項（不讀購物車）
+  if (direct) {
+    if (direct.batchId) query.set('batchId', direct.batchId)
+    else { query.set('productId', direct.productId || ''); query.set('skuId', direct.skuId || '') }
+    query.set('quantity', String(direct.quantity))
+  }
   return query.toString()
 }
 /** 僅格式化後端金額，不在客戶端重新計算結帳折扣或總額。 */

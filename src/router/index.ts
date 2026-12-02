@@ -24,7 +24,8 @@ const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/shop', component: () => import('@/views/shop/ShopLayout.vue'), meta: { audience: 'customer' }, children: [
     { path: '', component: () => import('@/views/shop/ShopHome.vue'), meta: { public: true } },
     { path: 'preorders', component: () => import('@/views/shop/Preorders.vue'), meta: { public: true } },
-    { path: 'preorders/:id/checkout', component: () => import('@/views/shop/PreorderCheckout.vue') },
+    // 直接預購改走統一結帳（同一套運費、優惠、點數規則）；舊網址導向結帳頁
+    { path: 'preorders/:id/checkout', redirect: to => ({ path: '/shop/checkout', query: { batch: String(to.params.id), qty: '1' } }) },
     { path: 'preorder-orders', component: () => import('@/views/shop/CustomerPreorders.vue') },
     { path: 'preorders/:id', component: () => import('@/views/shop/Preorders.vue'), meta: { public: true } },
     { path: 'products', component: () => import('@/views/shop/ProductList.vue'), meta: { public: true } },

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { locale, tr } from '@/i18n'
+import { tr } from '@/i18n'
 import ReferencePrice from '@/components/ReferencePrice.vue'
-import TranslationNotice from '@/components/TranslationNotice.vue'
 // 結帳頁：購物車結帳與「直接購買」共用同一頁。
 // - 購物車結帳：/shop/checkout，讀本人購物車（現貨＋預購）與伺服器分組報價，下單呼叫 POST /customer/checkout（帶整車版本與總額），
 //   伺服器在同一個交易拆成一張現貨訂單＋每個預購批次一張訂單，任何一張失敗全部回滾。
-// - 直接購買：/shop/checkout?product=&sku=&qty=，只買這一款，不讀也不清購物車，下單呼叫 POST /customer/orders/direct。
+// - 直接購買：/shop/checkout?product=&sku=&qty=（現貨）或 ?batch=&qty=（預購），只買這一款，不讀也不清購物車；
+//   與購物車結帳同一個 POST /customer/checkout（帶 direct），運費、優惠、點數與購物金規則完全相同。
+//   舊版 POST /customer/orders/direct 只用來重試舊頁面留下的未確認操作。
 // 進入本頁、選地址、新增／編輯地址都不保留庫存；只有按「確認下單」才建立訂單並保留 30 分鐘。
 // 送出前先向伺服器重讀金額／版本／地址，與畫面不同就停下讓顧客確認；伺服器仍會再核對一次。
 // 送出後回應未確認：把原操作（同一 requestId＋內容）存在這個分頁（依顧客分開），之後只能用同一操作重試或到我的訂單核對。
@@ -13,9 +14,9 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import ProductCover from './ProductCover.vue'
 import AddressForm from './AddressForm.vue'
-import { publicProduct, money, type PublicProduct } from '@/api/catalog'
+import { money } from '@/api/catalog'
 import { getCart, getAddresses, saveAddress, issueText, type AddressView, type AddressWrite, type CartView } from '@/api/shopping'
-import { placeOrder, placeDirectOrder, getQuote, placeCheckout, type PlaceOrder, type DirectOrder, type Quote, type CheckoutPlace, type PlacedOrder } from '@/api/orders'
+import { placeOrder, placeDirectOrder, getQuote, placeCheckout, type PlaceOrder, type DirectOrder, type Quote, type CheckoutPlace, type CheckoutDirect, type PlacedOrder } from '@/api/orders'
 import { detailLink } from '@/api/orderCenter'
 import { pickupStores, type PickupStore } from '@/api/shipping'
 import { CustomerApiError, getCustomer } from '@/api/customer'
@@ -25,9 +26,9 @@ import { useCatalog } from './useCatalog'
 import { customerCoupons, type Coupon } from '@/api/promotions'
 import { promotionLines, validCode } from '@/utils/promotions'
 import { clampRedemption } from '@/utils/loyalty'
-import { checkoutDisplayProduct, readLocalizedSnapshot } from '@/utils/shopProduct'
 
 // legacyCart：舊版（只結帳現貨）留下的未確認操作，仍用原 API 原內容重試
+// direct：舊版直接購買（原價免運）留下的未確認操作；新的直接購買是 kind 'cart' 且 body.direct 有值
 type Pending = { kind: 'cart'; body: CheckoutPlace } | { kind: 'legacyCart'; body: PlaceOrder } | { kind: 'direct'; body: DirectOrder }
 const amountOf = (p: Pending) => (p.kind === 'cart' ? p.body.expectedTotalTwd : p.body.expectedSubtotalTwd)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -36,36 +37,15 @@ const LEGACY_BUY_NOW_KEY = 'figura.buyNow.pending.v1' // 舊「直接購買」�
 const route = useRoute(), router = useRouter(), store = useCustomerStore(), catalog = useCatalog()
 const q = (name: string) => typeof route.query[name] === 'string' ? route.query[name] as string : ''
 const directProductId = UUID.test(q('product')) ? q('product') : '', directSkuId = UUID.test(q('sku')) ? q('sku') : ''
+const directBatchId = UUID.test(q('batch')) ? q('batch') : ''
+const hasDirectQuery = !!(directBatchId || (directProductId && directSkuId))
 const rawQty = Number(q('qty'))
 const queryQty = Number.isInteger(rawQty) && rawQty >= 1 && rawQty <= 99 ? rawQty : 1
 const quantity = ref(queryQty)
-const kind = ref<'cart' | 'direct'>(directProductId && directSkuId ? 'direct' : 'cart')
+const kind = ref<'cart' | 'direct'>(hasDirectQuery ? 'direct' : 'cart')
 
 const loading = ref(true), busy = ref(false), error = ref(''), notice = ref(''), needsReload = ref(false)
-const cart = ref<CartView>(), quote = ref<Quote>(), product = ref<PublicProduct>(), addresses = ref<AddressView[]>([]), addressId = ref('')
-const contentLoading = ref(false), contentError = ref('')
-let contentRequest = 0
-const readingDirectProduct = ref(false)
-let contentLanguage = ''
-// Also catch a switch between the final response and completion of the quote read.
-watch([locale, readingDirectProduct], async ([language, reading]) => {
-  const id = product.value?.id
-  // The initial/explicit quote read also follows locale changes, even before a product exists.
-  if (kind.value !== 'direct' || !id || reading || contentLanguage === language) return
-  const request = ++contentRequest
-  contentLoading.value = true; contentError.value = ''
-  try {
-    await readLocalizedSnapshot(() => publicProduct(id), () => locale.value, () => request === contentRequest, (_snapshot, content, contentFailed) => {
-      if (product.value?.id !== id) return
-      contentLanguage = locale.value
-      // Only refresh displayed content. Prices, quantities and retained commands
-      // continue to use the checkout's existing TWD snapshot and explicit reread.
-      if (contentFailed) contentError.value = tr('商品暫時無法載入，請稍後重試。')
-      else product.value = checkoutDisplayProduct(product.value, content)
-    })
-  } catch { if (request === contentRequest) contentError.value = tr('商品暫時無法載入，請稍後重試。') }
-  finally { if (request === contentRequest) contentLoading.value = false }
-})
+const cart = ref<CartView>(), quote = ref<Quote>(), addresses = ref<AddressView[]>([]), addressId = ref('')
 const attempt = ref<Pending>(), unknown = ref(false)
 const couponCodes = ref<string[]>([]), couponIds = ref<string[]>([]), promoCode = ref(''), coupons = ref<Coupon[]>([]), couponError = ref('')
 const pointsToUse = ref(0), creditToUse = ref(0)
@@ -96,25 +76,29 @@ let attemptOwner = '' // 這次操作屬於哪位會員；換人登入時不得�
 let viewOwner = '' // 畫面上的購物車／地址／未確認操作是哪位會員的
 // placedId：已確認建立的訂單；之後只導向付款，不再送任何下單請求
 // storageBroken：無法讀寫這個分頁的保存空間，無法保證未知結果時重試同一操作，停止下單
-// 配送（Phase 5，只用於購物車結帳）：方式、合併／分開寄、超商測試門市
+// 配送（Phase 5；購物車結帳與直接購買相同）：方式、合併／分開寄、超商測試門市
 const shipMethod = ref<'HOME' | 'CVS'>('HOME'), shipStrategy = ref<'SPLIT' | 'COMBINED'>('SPLIT'), storeId = ref(''), stores = ref<PickupStore[]>([])
 const placedId = ref(''), placedOrders = ref<PlacedOrder[]>([]), storageBroken = ref(false)
 const editingAddress = ref(''), addressBusy = ref(false), addressError = ref(''), addressNeedsReload = ref(false)
 // 登入時訪客購物車沒有合併完成（仍有訪客商品或合併失敗）：購物車結帳要先回購物車完成核對
 const guestUnmerged = ref(false)
 
-const sku = computed(() => product.value?.skus.find(s => s.id === (attempt.value?.kind === 'direct' ? attempt.value.body.skuId : directSkuId)))
+/** 直接購買的品項：未確認操作優先（重試送出的就是它），否則取網址與畫面上的數量。舊版直接購買的未確認操作不再報價。 */
+function directTarget(): CheckoutDirect | undefined {
+  const a = attempt.value
+  if (a?.kind === 'cart' && a.body.direct) return a.body.direct
+  if (a?.kind === 'direct' || !hasDirectQuery) return undefined
+  return directBatchId ? { batchId: directBatchId, quantity: quantity.value } : { productId: directProductId, skuId: directSkuId, quantity: quantity.value }
+}
+const isDirectBody = (p: Pending) => p.kind === 'direct' || (p.kind === 'cart' && !!p.body.direct)
+let quotedQty = 0 // 目前報價對應的直接購買數量
 const selectedAddress = computed(() => addresses.value.find(a => a.id === addressId.value))
 const validQty = computed(() => Number.isInteger(quantity.value) && quantity.value >= 1 && quantity.value <= 99)
 const imageOf = (productId: string) => catalog.products.value.find(p => p.id === productId)?.image
-/** 畫面顯示的商品行：購物車取伺服器購物車；直接購買取公開商品資料。 */
-const lines = computed(() => {
-  if (kind.value === 'cart') return (quote.value?.groups || []).flatMap(g => g.lines.map(l => ({ key: (l.batchId || l.skuId), productId: l.productId, title: l.title, label: l.label, quantity: l.quantity, unit: l.unitPriceTwd as number | null, total: l.lineTotalTwd as number | null, issue: l.issue ? (l.batchId ? tr('此預購目前無法下單') : issueText(l.issue as any)) : '', image: imageOf(l.productId) })))
-  if (!product.value || !sku.value) return []
-  return [{ key: sku.value.id, productId: product.value.id, title: contentLoading.value ? tr('正在載入商品…') : contentError.value || product.value.title, label: sku.value.label, quantity: quantity.value, unit: sku.value.priceTwd, total: sku.value.priceTwd * quantity.value, issue: sku.value.available ? '' : tr('暫無庫存'), image: product.value.image }]
-})
-const subtotal = computed(() => unknown.value && attempt.value ? amountOf(attempt.value) : kind.value === 'cart' ? quote.value?.totalTwd || 0 : lines.value[0]?.total || 0)
-const itemsReady = computed(() => kind.value === 'cart' ? !!quote.value?.groups.length && !!quote.value.ready : !!sku.value?.available && validQty.value)
+/** 畫面顯示的商品行：購物車結帳與直接購買都取伺服器報價。 */
+const lines = computed(() => (quote.value?.groups || []).flatMap(g => g.lines.map(l => ({ key: (l.batchId || l.skuId), productId: l.productId, title: l.title, label: l.label, quantity: l.quantity, issue: l.issue }))))
+const subtotal = computed(() => unknown.value && attempt.value ? amountOf(attempt.value) : quote.value?.totalTwd || 0)
+const itemsReady = computed(() => !!quote.value?.groups.length && !!quote.value.ready && (kind.value === 'cart' || (validQty.value && quotedQty === quantity.value)))
 // 已保存的未確認操作（unknown）只送原本的 requestId＋內容，不依賴畫面上重讀的資料，所以讀取失敗也仍可重試
 const canSubmit = computed(() => !busy.value && !loading.value && !placedId.value && !storageBroken.value
   && (unknown.value || (!needsReload.value && !editingAddress.value && !addressNeedsReload.value && itemsReady.value && !!selectedAddress.value && !(kind.value === 'cart' && guestUnmerged.value))))
@@ -148,24 +132,22 @@ const message = (e: unknown, fallback: string) => e instanceof Error && e.messag
 // ---- 載入 ----
 async function readItems() {
   if (kind.value === 'cart') { const [c, qt] = await Promise.all([getCart(), getQuote(shipMethod.value, shipStrategy.value, couponCodes.value, couponIds.value, pointsToUse.value, creditToUse.value)]); cart.value = c; quote.value = qt; if (!unknown.value) { pointsToUse.value = qt.pointsTwd; creditToUse.value = qt.creditTwd }; serverCount.value = countOf(c); if (shipMethod.value === 'CVS' && !stores.value.length) stores.value = await pickupStores(); return }
-  const p = attempt.value?.kind === 'direct' ? attempt.value.body : undefined
-  const request = ++contentRequest
-  readingDirectProduct.value = true; contentLoading.value = true; contentError.value = ''
-  try {
-    await readLocalizedSnapshot(() => publicProduct(p?.productId || directProductId), () => locale.value, () => request === contentRequest, (snapshot, content, contentFailed) => {
-      // Keep the first TWD quote even if a locale switch requires another GET.
-      contentLanguage = locale.value
-      product.value = checkoutDisplayProduct(snapshot, content)
-      if (contentFailed) contentError.value = tr('商品暫時無法載入，請稍後重試。')
-    })
-  } catch (e) {
-    if (request !== contentRequest) return
-    if (!p) throw e
-    product.value = undefined // Pending commands remain retryable even if the product is unavailable.
-  } finally {
-    if (request === contentRequest) { readingDirectProduct.value = false; contentLoading.value = false }
+  const d = directTarget()
+  if (!d) { quote.value = undefined; return } // 舊版直接購買的未確認操作：只能用原內容重試或核對
+  const qt = await getQuote(shipMethod.value, shipStrategy.value, couponCodes.value, couponIds.value, pointsToUse.value, creditToUse.value, d)
+  quote.value = qt; quotedQty = d.quantity
+  if (!unknown.value) { pointsToUse.value = qt.pointsTwd; creditToUse.value = qt.creditTwd }
+  if (shipMethod.value === 'CVS' && !stores.value.length) stores.value = await pickupStores()
+}
+/** 直接購買改數量：重新報價（運費、優惠依新數量）；報價對應的數量與畫面相同才可下單。 */
+async function requote() {
+  while (kind.value === 'direct' && !unknown.value && validQty.value && quotedQty !== quantity.value && !busy.value) {
+    const before = quantity.value
+    await changeShipping()
+    if (quotedQty !== before) break // 報價失敗：停在錯誤訊息，等顧客重新讀取
   }
 }
+watch(quantity, () => { void requote() })
 function pickAddress(list: AddressView[], prefer?: string) {
   addresses.value = list
   if (prefer && list.some(a => a.id === prefer)) addressId.value = prefer
@@ -186,22 +168,21 @@ async function load(): Promise<boolean> {
     viewOwner = me.id
     reloadGuest(); guestUnmerged.value = guestLines.value.length > 0 || !!lastMerge.value?.error
     // 換了會員（例如另一分頁登入別人）：丟掉畫面上前一位會員的操作狀態（其保存紀錄仍留在他自己的 key）
-    if (attemptOwner && attemptOwner !== me.id) { attempt.value = undefined; unknown.value = false; attemptOwner = ''; kind.value = directProductId && directSkuId ? 'direct' : 'cart'; quantity.value = queryQty; product.value = undefined; cart.value = undefined }
+    if (attemptOwner && attemptOwner !== me.id) { attempt.value = undefined; unknown.value = false; attemptOwner = ''; kind.value = hasDirectQuery ? 'direct' : 'cart'; quantity.value = queryQty; quote.value = undefined; cart.value = undefined }
     if (pending) {
-      attempt.value = pending; attemptOwner = me.id; unknown.value = true; kind.value = pending.kind === 'direct' ? 'direct' : 'cart'; if (pending.kind === 'direct') quantity.value = pending.body.quantity
+      attempt.value = pending; attemptOwner = me.id; unknown.value = true; kind.value = isDirectBody(pending) ? 'direct' : 'cart'
+      if (pending.kind === 'direct') quantity.value = pending.body.quantity
+      else if (pending.kind === 'cart' && pending.body.direct) quantity.value = pending.body.direct.quantity
       // 畫面顯示原操作的配送選擇（重試送出的就是這份內容）
       if (pending.kind === 'cart') { shipMethod.value = pending.body.shippingMethod || 'HOME'; shipStrategy.value = pending.body.deliveryStrategy || 'SPLIT'; storeId.value = pending.body.pickupStoreId || ''; couponCodes.value = [...(pending.body.couponCodes || [])]; couponIds.value = [...(pending.body.couponIds || [])]; pointsToUse.value = pending.body.pointsToUse || 0; creditToUse.value = pending.body.creditToUse || 0 }
     }
-    if (kind.value === 'direct' && !pending && (!directProductId || !directSkuId)) { error.value = tr('找不到要購買的商品，請回商品頁重新選擇。'); return false }
+    if (kind.value === 'direct' && !pending && !hasDirectQuery) { error.value = tr('找不到要購買的商品，請回商品頁重新選擇。'); return false }
     const [, list] = await Promise.all([readItems(), getAddresses()])
-    if (kind.value === 'cart') {
-      couponError.value = ''
-      try { coupons.value = await customerCoupons() } catch { coupons.value = []; couponError.value = tr('會員券讀取失敗，請重新讀取；已選的券仍會送交伺服器核對。') }
-    }
+    couponError.value = ''
+    try { coupons.value = await customerCoupons() } catch { coupons.value = []; couponError.value = tr('會員券讀取失敗，請重新讀取；已選的券仍會送交伺服器核對。') }
     pickAddress(list, pending?.body.addressId)
     if (storageBroken.value) error.value = STORAGE_MSG
     else if (pending) error.value = tr('上一次下單結果未確認，請按「用同一操作重試」，或到我的訂單核對；不要重新建立另一筆。')
-    else if (kind.value === 'direct' && !sku.value) error.value = tr('這個款式已不存在，請回商品頁重新選擇。')
     needsReload.value = false
     return true
   } catch (e) {
@@ -268,13 +249,12 @@ async function recheck(): Promise<Pending | undefined> {
   const address = list.find(a => a.id === shown.address?.id)
   if (!address || address.version !== shown.address?.version) { error.value = tr('收件地址已變更或刪除，請重新確認收件資訊後再下單。'); return }
   if (!itemsReady.value) { error.value = kind.value === 'cart' ? tr('購物車有商品無法購買，請回購物車調整。') : tr('這個款式目前無法購買。'); return }
-  if (subtotal.value !== shown.subtotal || (kind.value === 'cart' && (quote.value!.cartVersion !== shown.version || quote.value!.pointsTwd !== shown.points || quote.value!.creditTwd !== shown.credit || JSON.stringify(quote.value!.groups) !== shown.groups))) { error.value = tr('商品內容、折抵或金額已更新，請確認新的金額後再按一次「確認下單」。'); return }
-  const requestId = crypto.randomUUID()
-  if (kind.value === 'cart') {
-    if (shown.method === 'CVS' && !shown.store) { error.value = tr('請選擇超商取貨門市。'); return }
-    return { kind: 'cart', body: { requestId, cartVersion: quote.value!.cartVersion, addressId: address.id, addressVersion: address.version, expectedTotalTwd: quote.value!.totalTwd, shippingMethod: shown.method, deliveryStrategy: shown.strategy, couponCodes: [...couponCodes.value], couponIds: [...couponIds.value], pointsToUse: quote.value!.pointsTwd, creditToUse: quote.value!.creditTwd, ...(shown.method === 'CVS' ? { pickupStoreId: shown.store } : {}) } }
-  }
-  return { kind: 'direct', body: { requestId, productId: product.value!.id, skuId: sku.value!.id, quantity: quantity.value, addressId: address.id, addressVersion: address.version, expectedSubtotalTwd: subtotal.value } }
+  if (subtotal.value !== shown.subtotal || quote.value!.cartVersion !== shown.version || quote.value!.pointsTwd !== shown.points || quote.value!.creditTwd !== shown.credit || JSON.stringify(quote.value!.groups) !== shown.groups) { error.value = tr('商品內容、折抵或金額已更新，請確認新的金額後再按一次「確認下單」。'); return }
+  if (shown.method === 'CVS' && !shown.store) { error.value = tr('請選擇超商取貨門市。'); return }
+  const requestId = crypto.randomUUID(), direct = kind.value === 'direct' ? directTarget() : undefined
+  if (kind.value === 'direct' && !direct) { error.value = tr('找不到要購買的商品，請回商品頁重新選擇。'); return }
+  const common = { requestId, addressId: address.id, addressVersion: address.version, expectedTotalTwd: quote.value!.totalTwd, shippingMethod: shown.method, deliveryStrategy: shown.strategy, couponCodes: [...couponCodes.value], couponIds: [...couponIds.value], pointsToUse: quote.value!.pointsTwd, creditToUse: quote.value!.creditTwd, ...(shown.method === 'CVS' ? { pickupStoreId: shown.store } : {}) }
+  return { kind: 'cart', body: direct ? { ...common, direct: { ...direct } } : { ...common, cartVersion: quote.value!.cartVersion } }
 }
 async function submit() {
   if (!canSubmit.value || !store.profile) return
@@ -312,7 +292,7 @@ async function submit() {
     }
     // 訂單已建立：之後只導向付款，不再送任何下單請求
     placedOrders.value = created; placedId.value = created[0].id; clearPending(); unknown.value = false; attempt.value = undefined
-    if (p.kind !== 'direct') serverCount.value = (cart.value?.preorders.length && p.kind === 'legacyCart') ? null : 0
+    if (!isDirectBody(p)) serverCount.value = (cart.value?.preorders.length && p.kind === 'legacyCart') ? null : 0
     // 只有一張訂單就直接到它的付款區；拆成多張時留在本頁列出每一張
     if (created.length === 1) await goPay()
   } catch (e) {
@@ -342,7 +322,7 @@ async function goPay(order: PlacedOrder | undefined = placedOrders.value[0]) {
 function abandon() {
   if (!window.confirm(tr('確定已在「我的訂單」核對過，要放棄這次未確認的下單嗎？'))) return
   clearPending(); unknown.value = false; attempt.value = undefined; error.value = ''
-  kind.value = directProductId && directSkuId ? 'direct' : 'cart'; quantity.value = queryQty; product.value = undefined; void load()
+  kind.value = hasDirectQuery ? 'direct' : 'cart'; quantity.value = queryQty; quote.value = undefined; quotedQty = 0; void load()
 }
 function bump(delta: number) { const next = quantity.value + delta; if (next >= 1 && next <= 99) quantity.value = next }
 onBeforeRouteLeave(to => {
@@ -398,7 +378,7 @@ onMounted(() => { catalog.load(); void load() })
     <section class="card" aria-labelledby="co-items">
      <div class="card-head"><h2 id="co-items">{{ tr("商品明細") }}</h2><router-link v-if="kind === 'cart' && !unknown" to="/shop/cart" class="edit-link">{{ tr("修改購物車") }}</router-link></div>
      <p v-if="kind === 'cart' && quote && quote.groups.length > 1" class="split-note" data-testid="checkout-split-note">{{ tr("這次結帳會拆成") }} {{ quote.groups.length }} {{ tr("張訂單：現貨一張、每個預購批次各一張，各自付款，依所選寄送方式出貨。") }}</p>
-     <template v-if="kind === 'cart' && quote">
+     <template v-if="quote">
       <div v-for="g in quote.groups" :key="g.key" class="group" :data-testid="'checkout-group-' + g.key">
        <p class="group-head"><span class="tag" :class="g.kind === 'PREORDER' ? 'pre' : 'stock'">{{ g.kind === 'PREORDER' ? tr('預購') : tr('現貨') }}</span> <strong>{{ g.kind === 'PREORDER' ? g.title : tr('現貨訂單') }}</strong>
         <span v-if="g.arrivalFrom" class="arrival">{{ tr("預計") }} {{ g.arrivalFrom }} ～ {{ g.arrivalTo }} {{ tr("到貨") }}</span><span v-else class="arrival">{{ quote?.deliveryStrategy === 'COMBINED' && quote.groups.length > 1 ? tr('付款後等預購到齊一起寄出') : tr('付款後出貨') }}</span></p>
@@ -416,19 +396,12 @@ onMounted(() => { catalog.load(); void load() })
        <p class="group-total">{{ tr("這張訂單") }} {{ money(g.totalTwd) }}<template v-if="g.payLaterTwd"> {{ tr("· 現在付") }} {{ money(g.payNowTwd) }}{{ tr("，之後付") }} {{ money(g.payLaterTwd) }}</template></p>
       </div>
      </template>
-     <ul v-if="kind !== 'cart'" class="lines">
-      <li v-for="l in lines" :key="l.key" class="line" :class="{ issue: l.issue }" :data-testid="'checkout-line-' + l.key">
-       <router-link class="thumb" :to="'/shop/products/' + l.productId" :aria-label="tr('查看商品 {title}', {title: l.title})"><ProductCover :image="l.image" /></router-link>
-       <div class="line-info"><h3>{{ l.title }}</h3><TranslationNotice v-if="product && !contentLoading && !contentError" :content="product" :fields="{title: product.title}" /><p>{{ tr("款式：") }}{{ l.label }}</p><p>{{ l.unit === null ? tr('下架款式暫不計價') : money(l.unit) + tr('／件') }}</p><p v-if="l.issue" class="shop-error">{{ l.issue }}</p></div>
-       <div v-if="kind === 'direct' && !unknown" class="qty-step" role="group" :aria-label='tr("購買數量")'>
-        <button type="button" :aria-label='tr("減少數量")' :disabled="busy || quantity <= 1" @click="bump(-1)">−</button><input v-model.number="quantity" :aria-label='tr("數量")' type="number" inputmode="numeric" min="1" max="99" step="1" :disabled="busy"><button type="button" :aria-label='tr("增加數量")' :disabled="busy || quantity >= 99" @click="bump(1)">+</button>
-       </div>
-       <span v-else class="qty-text">× {{ unknown && attempt?.kind === 'direct' ? attempt.body.quantity : l.quantity }}</span>
-       <strong class="line-total">{{ l.total === null ? tr('不計價') : money(unknown && attempt?.kind === 'direct' ? attempt.body.expectedSubtotalTwd : l.total) }}</strong>
-      </li>
-     </ul>
+     <div v-if="kind === 'direct' && !unknown" class="qty-step" role="group" :aria-label='tr("購買數量")'>
+      <button type="button" :aria-label='tr("減少數量")' :disabled="busy || quantity <= 1" @click="bump(-1)">−</button><input v-model.number="quantity" :aria-label='tr("數量")' type="number" inputmode="numeric" min="1" max="99" step="1" :disabled="busy"><button type="button" :aria-label='tr("增加數量")' :disabled="busy || quantity >= 99" @click="bump(1)">+</button>
+     </div>
      <p v-if="kind === 'direct'" class="fine">{{ tr("只購買這一款，不會改動購物車。") }}</p>
      <p v-if="kind === 'direct' && !validQty" class="shop-error">{{ tr("數量需為 1–99 的整數。") }}</p>
+     <p v-if="kind === 'direct' && quote && !quote.ready" class="shop-error">{{ tr("這個商品目前無法購買，請回商品頁重新選擇。") }}</p>
      <p v-if="kind === 'cart' && quote && !quote.ready" class="shop-error">{{ tr("有商品無法購買，請") }}<router-link to="/shop/cart">{{ tr("回購物車") }}</router-link>{{ tr("調整後再結帳。") }}</p>
     </section>
 
@@ -454,7 +427,7 @@ onMounted(() => { catalog.load(); void load() })
     <!-- ③ 配送 ④ 付款：只說明目前真的有的能力 -->
     <section class="card" aria-labelledby="co-delivery">
      <h2 id="co-delivery">{{ tr("配送方式") }}</h2>
-     <template v-if="kind === 'cart' && quote">
+     <template v-if="quote">
       <fieldset class="choices" :disabled="busy || unknown"><legend class="sr-only">{{ tr("配送方式") }}</legend>
        <label v-for="m in quote.methods" :key="m.code" class="choice" :class="{ off: !m.enabled }"><input type="radio" name="ship-method" :value="m.code" v-model="shipMethod" :disabled="!m.enabled" @change="changeShipping" :data-testid="'ship-' + m.code"> <strong>{{ m.name }}</strong><small>{{ m.enabled ? tr('運費 {amount}', {amount: money(m.feeTwd)}) + (m.freeThresholdTwd ? tr('，滿 {amount} 免運', {amount: money(m.freeThresholdTwd)}) : '') : tr('暫停使用') }}</small></label>
       </fieldset>
@@ -467,9 +440,9 @@ onMounted(() => { catalog.load(); void load() })
       </fieldset>
       <p class="fine" data-testid="shipment-plan">{{ tr("共") }} {{ quote.shipments.length }} {{ tr("個包裹，運費") }} {{ money(quote.shippingTwd) }}{{ tr("。出貨與配送進度為測試物流，不會實際寄送。") }}</p>
      </template>
-     <template v-else><p class="option">{{ tr("宅配到府") }} <span class="tag">{{ tr("直接購買免運") }}</span></p><p class="fine">{{ tr("出貨與配送進度為測試物流，不會實際寄送。") }}</p></template>
+     <p v-else class="fine">{{ unknown ? tr("將以原操作的配送方式重試。") : tr("正在讀取配送方式…") }}</p>
     </section>
-    <section v-if="kind === 'cart'" class="card" aria-labelledby="co-coupons">
+    <section v-if="kind === 'cart' || quote" class="card" aria-labelledby="co-coupons">
      <h2 id="co-coupons">{{ tr("優惠碼與會員券") }}</h2>
      <p class="fine">{{ tr("優惠碼、會員券各最多選 3 個，適用條件與折抵金額以最新報價為準。") }}<router-link to="/shop/coupons">{{ tr("前往領券中心") }}</router-link></p>
      <fieldset class="choices" :disabled="busy || unknown || loading">
@@ -485,8 +458,7 @@ onMounted(() => { catalog.load(); void load() })
       <ul :aria-label='tr("未套用優惠原因")'><li v-for="(p, i) in quote.promotions.rejected" :key="i">{{ p.name || p.code || tr('會員券') }}：{{ p.reason }}</li></ul>
      </template>
     </section>
-    <p v-else class="fine">{{ tr("優惠券與優惠碼僅適用購物車結帳；直接購買以原價、免運下單。") }}</p>
-    <section v-if="kind === 'cart' && quote" class="card" aria-labelledby="co-loyalty">
+    <section v-if="quote" class="card" aria-labelledby="co-loyalty">
      <h2 id="co-loyalty">{{ tr("點數與購物金") }}</h2>
      <p class="fine">{{ tr("1 點折 1 元，先折點數再折購物金，每張訂單至少支付 1 元；訂金制只折尾款。可用額度與實際分攤以伺服器最新報價為準。") }}<router-link to="/shop/member">{{ tr("會員中心") }}</router-link></p>
      <fieldset class="choices" :disabled="busy || unknown || loading || needsReload">
@@ -506,12 +478,12 @@ onMounted(() => { catalog.load(); void load() })
     <h2 id="co-summary">{{ tr("訂單金額") }}</h2>
     <p v-if="needsReload && !unknown" class="fine warn" role="status">{{ tr("報價尚未更新，下方為上次報價。請重新讀取後再確認下單。") }}</p>
     <div v-if="kind === 'cart' && quote && quote.groups.length > 1" class="sum-row"><span>{{ tr("訂單數") }}</span><span>{{ quote.groups.length }} {{ tr("張") }}</span></div>
-    <div v-if="!(unknown && kind === 'cart')" class="sum-row"><span>{{ tr("商品小計") }}</span><span>{{ money(kind === 'cart' && quote ? quote.subtotalTwd : subtotal) }}</span></div>
-    <template v-if="kind === 'cart' && quote && quote.payLaterTwd > 0 && !unknown"><div class="sum-row" data-testid="pay-now"><span>{{ tr("下單後先付（含訂金）") }}</span><span>{{ money(quote.payNowTwd) }}</span></div><div class="sum-row"><span>{{ tr("預購尾款（到貨通知後付）") }}</span><span>{{ money(quote.payLaterTwd) }}</span></div></template>
-    <div class="sum-row"><span>{{ tr("運費") }}</span><span data-testid="shipping-fee">{{ unknown && kind === 'cart' ? tr('依原操作（已含在應付金額）') : money(kind === 'cart' && quote ? quote.shippingTwd : 0) }}</span></div>
-    <div v-if="kind === 'cart' && quote && !unknown" class="sum-row"><span>{{ tr("優惠折抵") }}</span><span>−{{ money(quote.discountTwd) }}</span></div>
-    <div v-if="kind === 'cart' && quote && !unknown" class="sum-row"><span>{{ tr("點數折抵") }}</span><span>−{{ money(quote.pointsTwd) }}</span></div>
-    <div v-if="kind === 'cart' && quote && !unknown" class="sum-row"><span>{{ tr("購物金折抵") }}</span><span>−{{ money(quote.creditTwd) }}</span></div>
+    <div v-if="!unknown && quote" class="sum-row"><span>{{ tr("商品小計") }}</span><span>{{ money(quote.subtotalTwd) }}</span></div>
+    <template v-if="quote && quote.payLaterTwd > 0 && !unknown"><div class="sum-row" data-testid="pay-now"><span>{{ tr("下單後先付（含訂金）") }}</span><span>{{ money(quote.payNowTwd) }}</span></div><div class="sum-row"><span>{{ tr("預購尾款（到貨通知後付）") }}</span><span>{{ money(quote.payLaterTwd) }}</span></div></template>
+    <div class="sum-row"><span>{{ tr("運費") }}</span><span data-testid="shipping-fee">{{ unknown ? tr('依原操作（已含在應付金額）') : money(quote ? quote.shippingTwd : 0) }}</span></div>
+    <div v-if="quote && !unknown" class="sum-row"><span>{{ tr("優惠折抵") }}</span><span>−{{ money(quote.discountTwd) }}</span></div>
+    <div v-if="quote && !unknown" class="sum-row"><span>{{ tr("點數折抵") }}</span><span>−{{ money(quote.pointsTwd) }}</span></div>
+    <div v-if="quote && !unknown" class="sum-row"><span>{{ tr("購物金折抵") }}</span><span>−{{ money(quote.creditTwd) }}</span></div>
     <div class="sum-row total"><span>{{ tr("應付金額") }}</span><strong data-testid="order-total">{{ money(subtotal) }}<ReferencePrice :twd="subtotal" notice /></strong></div>
     <div v-if="selectedAddress" class="mini-ship">{{ tr("寄送給") }} {{ selectedAddress.recipientName }}・{{ selectedAddress.city }}{{ selectedAddress.district }}</div>
     <button class="shop-button primary submit" data-testid="checkout-submit" :disabled="!canSubmit" @click="submit">{{ busy ? tr('處理中…') : unknown ? tr('用同一操作重試') : tr('確認下單') }}</button>

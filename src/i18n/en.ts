@@ -931,5 +931,8 @@ export default {
   "m0929": "Member benefits",
   "m0930": "Notifications & help",
   "m0931": "Account & privacy",
-  "m0932": "Member menu"
+  "m0932": "Member menu",
+  "m0933": "Will retry with the original delivery choice.",
+  "m0934": "Loading delivery options…",
+  "m0935": "This item can't be purchased right now. Please go back to the product page and choose again."
 }
