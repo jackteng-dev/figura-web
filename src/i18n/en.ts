@@ -123,7 +123,7 @@ export default {
   "m0121": "Increase quantity",
   "m0122": "Add to cart",
   "m0123": "Buy now",
-  "m0124": "Coupons and promo codes apply at cart checkout only. Buy now uses the original price with free shipping.",
+  "m0124": "Buy now works like cart checkout: shipping depends on the delivery method, and promo codes, member coupons, points and store credit can be used.",
   "m0125": "View cart →",
   "m0126": "Check cart →",
   "m0127": "Adding to cart does not reserve stock. Price and availability are checked when you order. Payments and shipping are simulated; no real charges or deliveries.",
