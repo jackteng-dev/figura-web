@@ -1,5 +1,13 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-02：V3 整合驗收（`feat/v3-integration`，基於 `feat/v3-ux`）
+
+- **直接購買／直接預購改走統一結帳**：`/shop/checkout?product=&sku=&qty=` 與 `?batch=&qty=` 使用伺服器報價（運費、優惠碼、會員券、點數、購物金），改數量會重新報價；購物車不受影響。`/shop/preorders/:id/checkout` 導向結帳頁，`PreorderCheckout.vue` 移除。舊頁面留下的未確認直接下單仍用原 API 原內容重試；伺服器回 410（舊端點已停用且無此操作）視為明確未建立。
+- **商品頁文案**：改為「直接購買與購物車結帳相同…」（GPT e2e 發現原文案與新規則矛盾）。
+- **e2e**：`scripts/e2e/v3_browser_e2e.mjs`（Playwright 由 `PLAYWRIGHT_MODULE_PATH` 載入，不改 package-lock）。員工 MFA 綁定＋40 個後台頁、顧客註冊／結帳／直接購買／直接預購／模擬付款／隱私匯出／顧客 MFA、英日語系、375px。瀏覽器層封鎖非 loopback、遮罩秘密、失敗非零 exit、結束時下架合成商品。結果 84/84。
+- **測試**：`npm test` 90 通過；`npm run build` 通過。
+- **受保護路徑**：`package-lock.json`（V3 期間的 npm 變更，整合 PR 一起受控切換）；`src/assets/` 未修改。
+
 ## 2026-12-02：Phase 11 Web 安全、個資與風險（`feat/v3-security`，基於 `feat/v3-i18n`）
 
 - **完成**：
