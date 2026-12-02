@@ -45,6 +45,9 @@ function watch(page, label) {
   page.on('response', r => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/') && r.status() >= 400 && r.status() < 500 && r.status() !== 401) warnings.push(`[${label}] ${current}: HTTP ${r.status()} ${r.request().method()} ${u.pathname}`) })
   return problems
 }
+/** Secrets that must never reach logs, results.json or screenshots. */
+const secrets = new Set([process.env.DEMO_ADMIN_PASSWORD])
+const redact = text => { let out = String(text); for (const v of secrets) if (v) out = out.split(v).join('<redacted>'); return out.replace(/\b\d{6}\b/g, '<code>').replace(/\b[A-Z2-7]{16,}\b/g, '<secret>') }
 async function step(name, page, problems, fn) {
   current = name; const before = problems.length; const started = Date.now()
   try {
@@ -54,8 +57,11 @@ async function step(name, page, problems, fn) {
     results.push({ name, ok: true, ms: Date.now() - started }); console.log('PASS', name)
   } catch (e) {
     const file = path.join(OUT, `fail-${results.length + 1}.png`)
-    try { await page.screenshot({ path: file, fullPage: true }) } catch { /* ignore */ }
-    results.push({ name, ok: false, error: String(e.message || e).slice(0, 800), screenshot: file, url: page.url() }); console.log('FAIL', name, '-', String(e.message || e).slice(0, 300))
+    // No screenshot for MFA steps: the setup screen shows the secret.
+    const sensitive = /雙因素|MFA/.test(name)
+    if (!sensitive) { try { await page.screenshot({ path: file, fullPage: true }) } catch { /* ignore */ } }
+    const message = redact(e.message || e)
+    results.push({ name, ok: false, error: message.slice(0, 800), screenshot: sensitive ? null : file, url: page.url() }); console.log('FAIL', name, '-', message.slice(0, 300))
   }
 }
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
@@ -72,11 +78,13 @@ async function api(page, method, url, body) {
 }
 const must = (r, ...ok) => { if (!ok.includes(r.status)) throw Error(`HTTP ${r.status}: ${JSON.stringify(r.json).slice(0, 300)}`); return r.json?.data }
 
-const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined, headless: true })
+// Outbound block at the browser level (also covers redirects): every host except loopback fails to resolve.
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined, headless: true,
+  args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'] })
 const fixtures = {}
 try {
   // ---------------- staff ----------------
-  const staffCtx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
+  const staffCtx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true, serviceWorkers: 'block' })
   await staffCtx.route('**/*', r => new URL(r.request().url()).hostname === host ? r.continue() : r.abort())
   const staff = await staffCtx.newPage(); staff.setDefaultTimeout(20000)
   const sp = watch(staff, 'staff'); const staffWindows = new Set()
@@ -138,12 +146,13 @@ try {
 
   if (!fixtures.stock || !fixtures.batch) throw Error('fixtures were not created; see the failed staff step')
   // ---------------- customer ----------------
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true })
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, serviceWorkers: 'block' })
   await ctx.route('**/*', r => new URL(r.request().url()).hostname === host ? r.continue() : r.abort())
   const page = await ctx.newPage(); page.setDefaultTimeout(20000)
   const cp = watch(page, 'customer'); const custWindows = new Set()
   page.on('dialog', d => d.accept()) // confirmation dialogs (create/simulate mock payment)
   const email = `e2e_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}@example.com`, phone = '09' + String(crypto.randomInt(0, 1e8)).padStart(8, '0'), password = crypto.randomBytes(15).toString('base64url')
+  secrets.add(password)
 
   await step('顧客：註冊並登入', page, cp, async () => {
     await page.goto(base + '/shop/register')
@@ -236,6 +245,7 @@ try {
 } finally {
   await browser.close()
   const passed = results.filter(r => r.ok).length
+  if (passed !== results.length) process.exitCode = 1
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ passed, failed: results.length - passed, results, warnings: [...new Set(warnings)] }, null, 2))
   console.log(`\n${passed}/${results.length} passed, ${results.length - passed} failed, ${new Set(warnings).size} distinct 4xx warnings -> ${OUT}/results.json`)
 }

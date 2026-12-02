@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { tr } from '@/i18n'
+import { locale, tr } from '@/i18n'
 import ReferencePrice from '@/components/ReferencePrice.vue'
 // 結帳頁：購物車結帳與「直接購買」共用同一頁。
 // - 購物車結帳：/shop/checkout，讀本人購物車（現貨＋預購）與伺服器分組報價，下單呼叫 POST /customer/checkout（帶整車版本與總額），
@@ -14,7 +14,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import ProductCover from './ProductCover.vue'
 import AddressForm from './AddressForm.vue'
-import { money } from '@/api/catalog'
+import { money, publicProduct } from '@/api/catalog'
 import { getCart, getAddresses, saveAddress, issueText, type AddressView, type AddressWrite, type CartView } from '@/api/shopping'
 import { placeOrder, placeDirectOrder, getQuote, placeCheckout, type PlaceOrder, type DirectOrder, type Quote, type CheckoutPlace, type CheckoutDirect, type PlacedOrder } from '@/api/orders'
 import { detailLink } from '@/api/orderCenter'
@@ -95,8 +95,23 @@ let quotedQty = 0 // 目前報價對應的直接購買數量
 const selectedAddress = computed(() => addresses.value.find(a => a.id === addressId.value))
 const validQty = computed(() => Number.isInteger(quantity.value) && quantity.value >= 1 && quantity.value <= 99)
 const imageOf = (productId: string) => catalog.products.value.find(p => p.id === productId)?.image
+/**
+ * 直接購買的顯示名稱：報價（價格與下單依據）不帶語系，另以公開商品 API 取目前語系的名稱，只影響顯示。
+ * 讀取失敗就顯示報價的原文名稱。
+ */
+const localTitles = ref<Record<string, string>>({})
+const titleOf = (productId: string, fallback: string) => kind.value === 'direct' ? localTitles.value[locale.value + ':' + productId] || fallback : fallback
+async function readLocalTitles() {
+  if (kind.value !== 'direct') return
+  const language = locale.value
+  for (const id of new Set((quote.value?.groups || []).flatMap(g => g.lines.map(l => l.productId)))) {
+    if (localTitles.value[language + ':' + id]) continue
+    try { const p = await publicProduct(id); localTitles.value = { ...localTitles.value, [language + ':' + id]: p.title } } catch { /* 顯示原文 */ }
+  }
+}
+watch([locale, quote], () => { void readLocalTitles() })
 /** 畫面顯示的商品行：購物車結帳與直接購買都取伺服器報價。 */
-const lines = computed(() => (quote.value?.groups || []).flatMap(g => g.lines.map(l => ({ key: (l.batchId || l.skuId), productId: l.productId, title: l.title, label: l.label, quantity: l.quantity, issue: l.issue }))))
+const lines = computed(() => (quote.value?.groups || []).flatMap(g => g.lines.map(l => ({ key: (l.batchId || l.skuId), productId: l.productId, title: titleOf(l.productId, l.title), label: l.label, quantity: l.quantity, issue: l.issue }))))
 const subtotal = computed(() => unknown.value && attempt.value ? amountOf(attempt.value) : quote.value?.totalTwd || 0)
 const itemsReady = computed(() => !!quote.value?.groups.length && !!quote.value.ready && (kind.value === 'cart' || (validQty.value && quotedQty === quantity.value)))
 // 已保存的未確認操作（unknown）只送原本的 requestId＋內容，不依賴畫面上重讀的資料，所以讀取失敗也仍可重試
@@ -302,7 +317,8 @@ async function submit() {
       busy.value = false; await toLogin(); return
     }
     if (!attempt.value) { error.value = message(e, tr('無法核對最新內容，請重試。')); return } // 送出前的重讀失敗：還沒下單
-    const known = e instanceof CustomerApiError && [400, 404, 409].includes(e.status)
+    // 410：舊版直接下單已停用且伺服器沒有這筆操作（確定未建立訂單）
+    const known = e instanceof CustomerApiError && ([400, 404, 409].includes(e.status) || (e.status === 410 && attempt.value.kind === 'direct'))
     if (known) {
       // 伺服器明確拒絕、沒有建立訂單：清除這次操作並重讀最新內容（不重送）
       const why = message(e, tr('下單失敗'))
