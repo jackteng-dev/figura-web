@@ -1,5 +1,13 @@
 # ELPSY Shop Vue 網站交接
 
+
+## 2026-12-02：本機真模型 AI 瀏覽器驗收（`feat/v3-integration`）
+
+- **新增** `scripts/e2e/v3_ai_e2e.mjs`：以 Playwright 實測 AI 狀態頁、背景索引、智慧搜尋、政策小幫手、以圖搜圖、商品 AI 草稿、營運問答；僅 loopback，模型與 API 狀態需為 loopback，失敗時非零結束，合成商品於 finally 逐件下架。
+- **結果（qwen3-embedding:0.6b＋qwen3:14b）**：13/14 功能步驟通過；營運問答在最後一輪因模型呼叫超過 API 25 秒上限回 503（前兩輪通過）。模型比較與延遲見 API repo `COMMERCE_V3_AI_DEPLOYMENT.md`。
+- 本機執行器 `work/e2e-ai-run.sh`（忽略檔）會在隔離 DB 暫時發布一份合成政策，結束後還原。
+- Codex 唯讀審查的 3 項 P2、1 項 P3 已修正（敏感畫面不截圖、登入失敗中止、清理移到 finally、loopback 檢查、營運問答核對日期區間）。
+
 ## 2026-12-02：V3 整合驗收（`feat/v3-integration`，基於 `feat/v3-ux`）
 
 - **直接購買／直接預購改走統一結帳**：`/shop/checkout?product=&sku=&qty=` 與 `?batch=&qty=` 使用伺服器報價（運費、優惠碼、會員券、點數、購物金），改數量會重新報價；購物車不受影響。`/shop/preorders/:id/checkout` 導向結帳頁，`PreorderCheckout.vue` 移除。舊頁面留下的未確認直接下單仍用原 API 原內容重試；伺服器回 410（舊端點已停用且無此操作）視為明確未建立。
