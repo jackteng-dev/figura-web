@@ -16,18 +16,18 @@ const base = new URL(process.env.SHOP_FRONTEND_URL || 'http://127.0.0.1:15176')
 assert(['127.0.0.1', 'localhost'].includes(base.hostname) && ['http:', 'https:'].includes(base.protocol), 'loopback only')
 assert(!base.username && !base.password && base.pathname === '/' && !base.search && !base.hash, 'frontend must be a bare origin')
 assert(process.env.DEMO_ADMIN_PASSWORD, 'DEMO_ADMIN_PASSWORD is required')
-// The browser only sees the loopback frontend; Vite's /api proxy decides where writes really go. Resolve the
-// proxy target the same way vite.config.ts does (process env, then .env* in the web root) and refuse non-loopback.
+// The browser only sees the loopback frontend; Vite's /api proxy decides where writes really go. The frontend may
+// run in any mode, so EVERY candidate target (process env and each .env* file in the web root) must be loopback.
 {
   const webRoot = path.resolve(process.env.E2E_WEB_ROOT || '.')
-  let target = process.env.VITE_API_PROXY_TARGET
-  for (const name of ['.env.production.local', '.env.local', '.env.production', '.env']) {
-    if (target) break
-    const file = path.join(webRoot, name)
-    if (fs.existsSync(file)) target = fs.readFileSync(file, 'utf8').match(/^\s*VITE_API_PROXY_TARGET\s*=\s*["']?([^"'\r\n]+)/m)?.[1]
+  const targets = [process.env.VITE_API_PROXY_TARGET, 'http://127.0.0.1:19092/figura']
+  for (const name of fs.readdirSync(webRoot).filter(n => /^\.env(\..+)?$/.test(n) && n !== '.env.example')) {
+    for (const m of fs.readFileSync(path.join(webRoot, name), 'utf8').matchAll(/^\s*VITE_API_PROXY_TARGET\s*=\s*["']?([^"'\r\n]+)/gm)) targets.push(m[1])
   }
-  const api = new URL(target || 'http://127.0.0.1:19092/figura')
-  assert(['127.0.0.1', 'localhost', '[::1]'].includes(api.hostname), `refusing: /api proxy target is not loopback (${api.host})`)
+  for (const target of targets.filter(Boolean)) {
+    const api = new URL(target)
+    assert(['127.0.0.1', 'localhost', '[::1]'].includes(api.hostname), `refusing: an /api proxy target is not loopback (${api.host})`)
+  }
 }
 const OUT = path.resolve(process.env.E2E_OUT || 'work/e2e-business')
 fs.mkdirSync(OUT, { recursive: true })
@@ -857,7 +857,8 @@ try {
         // PAID + DELIVERED is a completed order and needs nothing.
         const o = await customerOrder(id)
         const r = await api(staff, 'POST', `/admin/orders/${id}/mock-refund`, { requestId: uuid(), expectedOrderVersion: o.version, note })
-        if (r.status !== 200 || r.json?.code !== 0) skip(`PAID 合成訂單無法自動退款（HTTP ${r.status}），需人工結清：${id}`)
+        // An unsettled synthetic order is a cleanup failure, not a documented limitation.
+        assert(r.status === 200 && r.json?.code === 0, `PAID 合成訂單無法自動退款（HTTP ${r.status}），需人工結清：${id}`)
         assert.equal((await customerOrder(id)).status, 'REFUNDED')
       }
     })
