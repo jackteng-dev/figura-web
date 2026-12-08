@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 // 首頁主視覺輪播：預購批次與現貨商品交錯。
 // 自動播放 6 秒一張；滑鼠移入、鍵盤聚焦、分頁隱藏時暫停；系統要求減少動態時不自動播放。
 // 提供上一張／下一張、指示點、暫停按鈕（WCAG 2.2.2），手機可左右滑動。
@@ -56,7 +57,7 @@ function onFocusOut(e: FocusEvent) {
 </script>
 
 <template>
-  <section class="hero-carousel" aria-roledescription="carousel" aria-label="精選商品"
+  <section class="hero-carousel" aria-roledescription="carousel" :aria-label="tr('精選商品')"
     @mouseenter="hovering = true" @mouseleave="hovering = false"
     @focusin="focused = true" @focusout="onFocusOut"
     @pointerdown="onPointerDown" @pointerup="onPointerUp" @pointercancel="tracking = false">
@@ -81,17 +82,17 @@ function onFocusOut(e: FocusEvent) {
     </div>
 
     <div v-if="count > 1" class="controls">
-      <button type="button" class="nav" aria-label="上一張" @click="prev">
+      <button type="button" class="nav" :aria-label="tr('上一張')" @click="prev">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
       <div class="dots">
         <button v-for="(s, i) in slides" :key="s.key" type="button" class="dot" :class="{ on: i === index }"
-          :aria-label="`第 ${i + 1} 張：${s.title}`" :aria-current="i === index ? 'true' : undefined" @click="go(i)"></button>
+          :aria-label="tr('第 {value} 張：{title}', { value: String(i + 1), title: String(s.title) })" :aria-current="i === index ? 'true' : undefined" @click="go(i)"></button>
       </div>
-      <button type="button" class="nav" aria-label="下一張" @click="next">
+      <button type="button" class="nav" :aria-label="tr('下一張')" @click="next">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
-      <button v-if="!reduced" type="button" class="nav play" :aria-label="playing ? '暫停輪播' : '繼續輪播'" @click="playing = !playing">
+      <button v-if="!reduced" type="button" class="nav play" :aria-label="playing ? tr('暫停輪播') : tr('繼續輪播')" @click="playing = !playing">
         <svg v-if="playing" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" /></svg>
         <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l10 6-10 6z" /></svg>
       </button>

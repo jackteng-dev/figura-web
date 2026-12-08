@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/text.ts'
 // 收藏狀態：登入時以伺服器為準；未登入時暫存在這台裝置（localStorage，最多 100 件），登入後合併。
 import { ref, watch } from 'vue'
 import { addFavorite, favoriteIds, mergeFavorites, removeFavorite } from '@/api/engagement'
@@ -38,7 +39,7 @@ export function useFavorites() {
     const on = ids.value.has(productId)
     if (guest.value) {
       const next = new Set(ids.value); on ? next.delete(productId) : next.add(productId)
-      if (next.size > MAX_GUEST) throw new Error(`未登入最多暫存 ${MAX_GUEST} 件，請登入後再收藏`)
+      if (next.size > MAX_GUEST) throw new Error(tr('未登入最多暫存 {MAX_GUEST} 件，請登入後再收藏', { MAX_GUEST: String((MAX_GUEST) ?? '') }))
       ids.value = next; writeGuest([...next]); return
     }
     pending.value.add(productId)

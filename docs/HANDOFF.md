@@ -1,5 +1,38 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-08：Web 全介面英日翻譯完成（本機，不 push）
+
+- 完成員工後台商品／庫存／採購、訂單／配送／退貨、預購、報表／財務、會員／行銷、客服／通知、權限／安全與共用版型的介面文字、提示、選項、狀態標籤及可及屬性翻譯。修正稽核內嵌狀態、報表退款原因等遺漏，具變數句子與跨連結句子可依英日語序重排。
+- 相對任務起點 cf761d7 共處理 162 檔：160 個 src 檔案（含 116 個 Vue 元件）、1 個新增測試與 HANDOFF；其中包括前次中斷留下的正確修改。
+- 共新增 2591 則訊息（m0939–m3529），字典總數 3526；messageKeys／zh-Hant／en／ja 的 ID 集合與具名參數完全相同。原先 935 個訊息的來源、ID 與三語內容均保持不變，預設繁中不變。
+- 最終驗證：python scripts/i18n_audit.py exit 0；模板 1747 段／102 檔 → 0／0；script 未登錄字串 901 段／120 檔 → 15／13。npm.cmd run build 通過（vue-tsc＋Vite）；npm.cmd test 94/94；git diff --check 通過。測試增加字典一致性、實際三語切換、具名文字／插槽安全與 AST 全模板漏翻檢查，原測試意圖未修改。
+- 15 段 script audit 殘留逐項分類：API 錯誤比對／AI 內容識別字串（7）、API 生效時間占位符（1）、內部分組鍵「未定」（1）、API 優惠碼的括號組合（1）、會送入 API 的公開尾款說明預填（1）、圖片 alt 去重識別字串（1）、audit 正規表示式未解碼換行跳脫而誤報的完整 tr 訊息（3）。沒有以移除掃描或抑制規則方式讓 audit 通過。
+- 刻意不翻譯：API 原值／商品／政策／使用者與模型產生內容、伺服器錯誤原文、測試固定值、匯入匯出的 CSV／Excel header，以及 Figura／SKU／UUID／TWD／MOCK／MFA／TOTP 等專有名詞。維持資料契約與原文，避免語系改變 API 請求或匯入格式。API 自帶譯文仍依既有機制呈現。
+- 保護範圍：src/assets/、package.json、package-lock.json 無變更；未連接 DB、未操作其他工作目錄、未新增套件。分為翻譯核心、顧客商店、員工後台三個本機 commit，皆附 Codex Co-Authored-By；依使用者指示不 push／PR／merge。
+- 未完成／限制：沒有已知未完成的介面翻譯項目；本輪未跑瀏覽器或真 API E2E／人工英日文逐頁目視驗收，不宣稱部署或實際收款／物流。build 仍有原本 simplebar 非 module 與大 bundle 警告。後續可在隔離本機 API 補英日文桌面／手機逐頁驗收。
+
+
+## 2026-12-08：顧客商店介面翻譯保存點
+
+- 完成 /shop 商品／預購、購物車／結帳、付款、收藏、會員、通知、客服、隱私與安全等頁面的原始介面文字與靜態屬性翻譯。具變數的句子使用單一具名訊息，夾有連結／強調的句子使用 TranslatedText 具名插槽。
+- 補正 AI fallback 於顯示點翻譯、完整收藏可及名稱、價格起價語序；API 商品／政策／使用者內容與錯誤回覆原文不翻譯，避免 tr(error) 意外把伺服器內容當訊息 key。
+- 字典追加完整句子後共 3526 則（相對任務起點新增 2591 則，m0939–m3529）；原有 key 不改號，三個語系與來源 key 集合／參數一致。
+- 驗證：npm.cmd run build（含 vue-tsc）通過；npm.cmd test 94/94；python scripts/i18n_audit.py exit 0（模板 0，script 15）。新增 AST 回歸檢查所有 Vue 模板，包含字典已存在但忘記 tr 的原始文字。
+- 下一步：保存員工後台與共用版型區域，核對受保護路徑及最終乾淨 status。不 push，不開 PR。
+
+
+## 2026-12-08：Web 介面英日翻譯核心（feat/v3-i18n-ui，本機續作）
+
+- 保留中斷執行留下的修改；只操作本 worktree，依本次指示不 push、不開 PR、不 merge。
+- 已核對 GitHub main 為 aeeeb9915402bf688ec4414c45cc51baf8ffea29，與 origin/main 一致；已透過連線 GitHub 工具讀取遠端 HANDOFF。CLI fetch 因共用 Git 中繼資料權限受阻，未同步或重置工作分支。
+- 第一個保存點：補齊 en／ja／zh-Hant／messageKeys、純文字翻譯橋接、具名插槽元件及 API fallback／UI helper 翻譯。來源常數留到顯示點翻譯；API 原內容、CSV 契約與表單資料保留。
+- 起始 audit（前次保存在忽略路徑的 before.json）：模板 1747 段／102 檔；script 901 段／120 檔。續作初始：模板 0、script 15；目前模板 0、script 15，audit exit 0。
+- 目前字典共 3518 則（新增 2583 則，m0939–m3521），四檔 ID 與具名參數完全一致。新增回歸測試涵蓋實際 vue-i18n 切換、插槽位置、安全文字參數及 CSV header 保留。
+- 驗證：npm.cmd run build（vue-tsc＋Vite）通過；npm.cmd test 93/93；額外 AST 檢查模板原始中文 0、缺少字典的 tr 字面值 0。Windows 以已安裝的 uv Python 3.15 完整路徑執行 scripts/i18n_audit.py；python 不在 PATH。
+- 尚未完成此保存點：顧客／員工元件修改仍在工作樹，接續按區域保存，最後重跑完整檢查並記錄結果。未執行瀏覽器／真 API E2E，不宣稱已部署。
+- 既有 build 警告：index.html 的 simplebar 非 module script、部分 bundle 大於 500 kB；未改 src/assets/、package.json、package-lock.json。
+
+
 
 
 ## 2026-12-02：商品列表搜尋競態修正（`feat/v3-integration`）

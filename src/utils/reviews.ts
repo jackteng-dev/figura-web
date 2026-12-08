@@ -1,15 +1,16 @@
+import { uiLocale, tr } from '../i18n/text.ts'
 /** Pure helpers for Commerce V3 Phase 5 (no network imports, so node --test can load them). */
 export const REVIEW_STATUS_LABELS: Record<string, string> = { PENDING: '審核中', APPROVED: '已公開', REJECTED: '未通過', HIDDEN: '已隱藏', DELETED: '已刪除' }
 export const REPORT_REASON_LABELS: Record<string, string> = { SPAM: '廣告或洗版', ABUSE: '人身攻擊或騷擾', INAPPROPRIATE: '不當內容', OTHER: '其他' }
 export const RECOMMENDATION_LABELS: Record<string, string> = { SAME_WORK: '同作品', SAME_BRAND: '同品牌', SAME_CATEGORY: '同分類', BOUGHT_TOGETHER: '常一起買', RECENTLY_VIEWED: '最近瀏覽' }
 export const EVENT_LABELS: Record<string, string> = { RELEASE: '發售', PREORDER_DEADLINE: '預購截止', PREORDER_ARRIVAL: '預估到貨' }
-export const reviewStatus = (status: string) => REVIEW_STATUS_LABELS[status] || status
-export const recommendationLabel = (reason: string) => RECOMMENDATION_LABELS[reason] || '推薦'
+export const reviewStatus = (status: string) => tr(REVIEW_STATUS_LABELS[status] || status)
+export const recommendationLabel = (reason: string) => tr(RECOMMENDATION_LABELS[reason] || tr('推薦'))
 
 /** "No reviews" is never rendered as zero stars. */
 export function ratingText(summary: { average: number | null; total: number } | null | undefined) {
-  if (!summary || !summary.total || summary.average == null) return '尚無評價'
-  return `${Number(summary.average).toFixed(1)} / 5（${summary.total} 則評價）`
+  if (!summary || !summary.total || summary.average == null) return tr('尚無評價')
+  return tr('{value} / 5（{total} 則評價）', { value: String((Number(summary.average).toFixed(1)) ?? ''), total: String((summary.total) ?? '') })
 }
 export const stars = (rating: number) => '★'.repeat(Math.max(0, Math.min(5, rating))) + '☆'.repeat(5 - Math.max(0, Math.min(5, rating)))
 export function starRows(summary: { stars: Record<string, number>; total: number } | null | undefined) {
@@ -22,16 +23,16 @@ export function starRows(summary: { stars: Record<string, number>; total: number
 export const MAX_REVIEW_IMAGES = 3, MAX_REVIEW_IMAGE_BYTES = 5 * 1024 * 1024
 /** Client-side pre-check only; the server decodes and re-encodes every image. */
 export function reviewImageError(file: { name: string; size: number; type: string }, existing: number) {
-  if (existing >= MAX_REVIEW_IMAGES) return '每則評價最多 3 張圖片。'
-  if (!['image/png', 'image/jpeg'].includes(file.type)) return '只接受 PNG 或 JPEG 圖片。'
-  if (file.size > MAX_REVIEW_IMAGE_BYTES) return '圖片不可超過 5 MB。'
+  if (existing >= MAX_REVIEW_IMAGES) return tr('每則評價最多 3 張圖片。')
+  if (!['image/png', 'image/jpeg'].includes(file.type)) return tr('只接受 PNG 或 JPEG 圖片。')
+  if (file.size > MAX_REVIEW_IMAGE_BYTES) return tr('圖片不可超過 5 MB。')
   return ''
 }
 export function reviewInputError(input: { rating: number; title: string; body: string }) {
-  if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) return '請選擇 1–5 顆星。'
-  if (!input.title.trim() || input.title.trim().length > 60) return '標題需為 1–60 字。'
+  if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) return tr('請選擇 1–5 顆星。')
+  if (!input.title.trim() || input.title.trim().length > 60) return tr('標題需為 1–60 字。')
   const body = input.body.trim().length
-  if (body < 10 || body > 2000) return '內容需為 10–2000 字。'
+  if (body < 10 || body > 2000) return tr('內容需為 10–2000 字。')
   return ''
 }
 
@@ -45,12 +46,16 @@ export function lastDay(end: string) {
 export function eventDateText(e: { start: string | null; end: string | null; allDay: boolean; monthOnly: boolean; month: string | null; estimated: boolean }) {
   const day = (v: string) => v.slice(0, 10).replace(/-/g, '/')
   let text: string
-  if (e.monthOnly && e.month) text = e.month.replace('-', ' 年 ') + ' 月（日期未定）'
-  else if (!e.start) text = '日期未定'
+  if (e.monthOnly && e.month) text = tr('{month}（日期未定）', { month: calendarMonth(e.month) })
+  else if (!e.start) text = tr('日期未定')
   else if (e.allDay && e.end && lastDay(e.end) > e.start.slice(0, 10)) text = `${day(e.start)} ～ ${day(lastDay(e.end))}`
   else if (e.allDay) text = day(e.start)
-  else text = new Date(e.start).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-  return e.estimated ? text + '（預估）' : text
+  else text = new Date(e.start).toLocaleString(uiLocale(), { timeZone: 'Asia/Taipei', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return e.estimated ? tr('{date}（預估）', { date: text }) : text
+}
+export function calendarMonth(value: string) {
+  const [year, month] = value.split('-')
+  return tr('{year} 年 {month} 月', { year: year || '', month: month || '' })
 }
 export function groupByMonth<T extends { start: string | null; month: string | null }>(events: T[]) {
   const groups = new Map<string, T[]>()

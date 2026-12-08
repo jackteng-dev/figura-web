@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 // Commerce V2 Phase 6：政策／說明頁、客服單、物流追蹤（契約見 figura-api docs/SUPPORT_API.md）
 import api from './api'
 import { customerRequest } from './customer'
@@ -21,7 +22,7 @@ export const PAGE_STATUS: Record<AdminPage['status'], string> = { DRAFT: '草稿
 async function publicGet<T>(path: string): Promise<T> {
   const r = await fetch('/api' + path, { credentials: 'omit' })
   const body = await r.json().catch(() => ({}))
-  if (!r.ok || body.code !== 0) throw Object.assign(new Error(r.status === 404 ? '找不到頁面' : '頁面暫時無法載入'), { status: r.status })
+  if (!r.ok || body.code !== 0) throw Object.assign(new Error(r.status === 404 ? tr('找不到頁面') : tr('頁面暫時無法載入')), { status: r.status })
   return body.data
 }
 export const sitePages = () => publicGet<PublicPage[]>('/site-pages')

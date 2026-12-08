@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
 // Commerce V3 P11 §11.1/§11.3/§11.4: customer MFA, sessions and security events.
 // Secrets and backup codes live only in this component's memory; nothing is written to storage.
 import { computed, onMounted, ref } from 'vue'
@@ -74,10 +75,10 @@ const revokeOthers = () => run(async () => {
     <p v-else-if="!status.available" class="muted">{{ tr('雙因素驗證目前未開放。') }}</p>
     <template v-else>
       <p>{{ status.enabled ? tr('已啟用：登入時除了密碼，還需要驗證 App 產生的 6 位數驗證碼。') : tr('未啟用。啟用後，登入時除了密碼還需要驗證碼，帳號更安全。') }}</p>
-      <p v-if="status.enabled" class="muted">{{ tr('剩餘備用碼') }}：{{ status.backupCodesRemaining }}</p>
+      <p v-if="status.enabled" class="muted">{{ tr('剩餘備用碼：{backupCodesRemaining}', { backupCodesRemaining: toDisplayString(status.backupCodesRemaining) }) }}</p>
 
       <div v-if="codes.length" class="codes" aria-live="polite">
-        <p><strong>{{ tr('備用碼（只顯示這一次）') }}</strong>：{{ tr('手機遺失時，可用備用碼登入，每組只能用一次。') }}</p>
+        <p><strong>{{ tr('備用碼（只顯示這一次）') }}</strong>{{ tr('：手機遺失時，可用備用碼登入，每組只能用一次。') }}</p>
         <ol><li v-for="c in codes" :key="c"><code>{{ c }}</code></li></ol>
         <button type="button" class="shop-button" @click="downloadCodes">{{ tr('下載備用碼') }}</button>
         <button type="button" class="link-btn" @click="codes = []">{{ tr('我已保存') }}</button>
@@ -128,7 +129,7 @@ const revokeOthers = () => run(async () => {
     <button v-if="sessions.length > 1" type="button" class="shop-button secondary" :disabled="busy" @click="revokeOthers">{{ tr('登出其他所有裝置') }}</button>
 
     <h2>{{ tr('最近的安全紀錄') }}</h2>
-    <ul v-if="events.length" class="events"><li v-for="e in events" :key="e.id">{{ date(e.createdAt) }}・{{ tr(eventLabel(e.kind)) }}・{{ e.clientSummary }}・{{ e.ipMasked }}</li></ul>
+    <ul v-if="events.length" class="events"><li v-for="e in events" :key="e.id">{{ tr('{createdAt}・{value}・{clientSummary}・{ipMasked}', { createdAt: toDisplayString(date(e.createdAt)), value: toDisplayString(tr(eventLabel(e.kind))), clientSummary: toDisplayString(e.clientSummary), ipMasked: toDisplayString(e.ipMasked) }) }}</li></ul>
     <p v-else class="muted">{{ tr('尚無紀錄。') }}</p>
   </section>
 </template>

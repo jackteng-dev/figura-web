@@ -1,3 +1,4 @@
+import { uiLocale, tr } from '../i18n/text.ts'
 import { localeUrl } from '@/i18n'
 import type { LocalizedContent, Locale } from '@/utils/i18n'
 import api from '@/api/api'
@@ -16,7 +17,7 @@ export type Availability = 'IN_STOCK' | 'PREORDER' | 'SOLD_OUT'
 export interface PreorderSummary { batchId: string; openedAt: string | null; deadlineAt: string; arrivalFrom: string; arrivalTo: string; priceTwd: number; orderingEnabled: boolean }
 export const emptySpecs = (): ProductSpecs => ({ characterName: null, manufacturer: null, scale: null, heightMm: null, dimensions: null, materials: [], productType: null, edition: null, limited: false, accessories: [], releaseDate: null, releaseMonth: null, specNote: null, contentOrigin: 'REAL', conceptMaterials: [] })
 export const SCALES = ['1/1', '1/2', '1/3', '1/4', '1/5', '1/6', '1/7', '1/8', '1/10', '1/12', '1/20', '1/35', '1/60', '1/100', '1/144', 'NON_SCALE'] as const
-export const scaleLabel = (v: string) => v === 'NON_SCALE' ? '無比例' : v
+export const scaleLabel = (v: string) => v === 'NON_SCALE' ? tr('無比例') : v
 export const MATERIAL_LABELS: Record<string, string> = { PVC: 'PVC', ABS: 'ABS', RESIN: '樹脂', POLYSTONE: '聚石', METAL: '金屬', FABRIC: '布料', OTHER: '其他' }
 export const TYPE_LABELS: Record<string, string> = { PREPAINTED: '完成品', ACTION_FIGURE: '可動模型', MODEL_KIT: '組裝模型', GARAGE_KIT: 'GK 套件', PRIZE: '景品', BLIND_BOX: '盒玩', STATUE: '雕像', PLUSH: '布偶', OTHER: '其他' }
 export const EDITION_LABELS: Record<string, string> = { STANDARD: '一般版', LIMITED: '限定版', BONUS: '特典版', DELUXE: '豪華版' }
@@ -45,7 +46,7 @@ function searchQuery(s: ProductSearch) {
 async function publicGet<T>(path: string, signal?: AbortSignal, language?: Locale): Promise<T> {
   const response = await fetch(localeUrl('/api/catalog' + path, language), { credentials: 'same-origin', signal })
   const result = await response.json().catch(() => ({}))
-  if (!response.ok || result.code !== 0) throw new Error(response.status === 400 ? (result.message || '搜尋條件不正確') : '商品暫時無法載入，請稍後重試。')
+  if (!response.ok || result.code !== 0) throw new Error(response.status === 400 ? (result.message || tr('搜尋條件不正確')) : tr('商品暫時無法載入，請稍後重試。'))
   return result.data
 }
 export const searchProducts = (s: ProductSearch, signal?: AbortSignal) => publicGet<Page<PublicProduct>>('/products?' + searchQuery(s), signal)
@@ -56,7 +57,7 @@ export interface Page<T> { items: T[]; page: number; pageSize: number; total: nu
 async function publicRead<T>(path: string): Promise<T> {
   const response = await fetch(localeUrl('/api/catalog/products' + path), { credentials: 'same-origin' })
   const result = await response.json()
-  if (!response.ok || result.code !== 0) throw new Error(response.status === 404 ? '找不到商品，可能已下架。' : '商品暫時無法載入，請稍後重試。')
+  if (!response.ok || result.code !== 0) throw new Error(response.status === 404 ? tr('找不到商品，可能已下架。') : tr('商品暫時無法載入，請稍後重試。'))
   return result.data
 }
 export const publicProducts = (page: number) => publicRead<Page<PublicProduct>>(`?page=${page}&pageSize=12`)
@@ -72,5 +73,5 @@ export const saveProduct = async (id: string | undefined, body: ProductWrite) =>
   : await api.post<any, { data: AdminProduct }>('/admin/products', payload(body))).data
 export const publishProduct = async (product: AdminProduct, published: boolean) => (await api.patch<any, { data: AdminProduct }>(`/admin/products/${product.id}/publication`, { expectedVersion: product.version, published })).data
 export const archiveProduct = (product: AdminProduct) => api.delete('/admin/products/' + product.id, { params: { expectedVersion: product.version } })
-export function catalogError(error: any): string { return error.response?.data?.message || error.message || '商品暫時無法儲存。' }
-export const money = (value: number) => 'NT$ ' + new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 }).format(value)
+export function catalogError(error: any): string { return error.response?.data?.message || error.message || tr('商品暫時無法儲存。') }
+export const money = (value: number) => 'NT$ ' + new Intl.NumberFormat(uiLocale(), { maximumFractionDigits: 0 }).format(value)
