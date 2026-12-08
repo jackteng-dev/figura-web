@@ -11,7 +11,12 @@
 - **依賴**：vue-i18n 11.4.22 在獨立分支 `chore/vue-i18n-11.4.22`，會修改 `package-lock.json`，需要 contract switch。
 - **AI e2e**：新增英文、日文智慧搜尋；llama.cpp 後端 18/18。
 - **驗證**：build（vue-tsc）通過、`npm test` 94/94、i18n audit 模板 0；在瀏覽器確認備援頁會清除 code。
-- **未完成**：業務 e2e（`test/v3-business-e2e`）撰寫中；英日語系的手機逐頁目視待執行。
+- **業務 e2e**：`scripts/e2e/v3_business_e2e.mjs`（Codex 撰寫，Claude 實跑修正）。走完 16 個業務流程：優惠、會員、採購四眼審核、多倉調撥、盤點、匯入匯出、財務與模擬發票、評價、推薦、個資、風控、MFA、英日與幣別、3D、AI fallback、通知／推播／第三方登入顯示。
+  - 執行方式：本機的 `work/e2e-business-run.sh`（被 Git 忽略；會重設 shop_admin MFA、確認 DB 名稱為 figura_shop_demo）。API 用 launch 設定 `figura-api-business-e2e`，在 V3 開關之外另需 `SHOP_FULFILLMENT_MOCK_ENABLED`、`SHOP_REFUNDS_MOCK_ENABLED`、`SHOP_IMPORTS_WORKER_ENABLED`、`SHOP_IMAGES_ENABLED`。不可與 API 整合測試同時執行。
+  - 結果：**70 PASS／0 FAIL／1 SKIP**。SKIP 的是個資實際匿名化：伺服器固定 7 天冷靜期，已驗證提早執行會回 409。
+  - 實跑時找到並修正的產品問題：關鍵字搜尋遇到標點後的 1 字片段（例如 `-0`、`.2`）會整個查不到（API `CatalogService`）；部署文件漏列 `shop.imports.worker-enabled`，只開匯入不開 worker 會讓匯入一直停在佇列。
+  - 腳本本身的修正：label 包住的欄位改用 `field()`／`sel()` 尋找；Strict DTO 不送 `note`；CSV header 去引號；後台發票頁路徑為 `/admin/finance/invoices`；價格匯入只能改草稿商品；未處理的 `waitForResponse` 不再讓程式崩潰而略過清理。
+- **未完成**：英日語系的手機逐頁目視待執行。
 
 ## 2026-12-08：Web 全介面英日翻譯完成（本機，不 push）
 
