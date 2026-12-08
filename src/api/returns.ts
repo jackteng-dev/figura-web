@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 import api from '@/api/api'
 import { customerRequest } from '@/api/customer'
 import type { OrderView } from '@/api/orders'
@@ -7,8 +8,8 @@ export interface ReturnAudit { requestId:string;orderId:string;actorId:number;ac
 export interface ReturnDetail { mockEnabled:boolean;canReceive:boolean;canReject:boolean;canRefund:boolean;request:ReturnProgress|null;events:ReturnAudit[] }
 export interface ReturnOptions { enabled:boolean;canRequest:boolean;order:OrderView }
 export interface ReturnRequest { requestId:string;expectedOrderVersion:number;reason:string }
-export const returnStatus=(status:ReturnProgress['status'])=>({REQUESTED:'退貨申請待驗收',RECEIVED:'已模擬驗收，待退款',REJECTED:'申請已拒絕',REFUNDED:'退貨模擬退款完成'})[status]
-export const dispositionName=(value:ReturnProgress['disposition'])=>value==='RESTOCK'?'可重新入庫（退款時回補）':value==='NO_RESTOCK'?'不回補庫存':''
+export const returnStatus=(status:ReturnProgress['status'])=>tr(({REQUESTED:'退貨申請待驗收',RECEIVED:'已模擬驗收，待退款',REJECTED:'申請已拒絕',REFUNDED:'退貨模擬退款完成'})[status])
+export const dispositionName=(value:ReturnProgress['disposition'])=>value==='RESTOCK'?tr('可重新入庫（退款時回補）'):value==='NO_RESTOCK'?tr('不回補庫存'):tr('')
 export const getReturn=(id:string)=>customerRequest<ReturnOptions>(`/orders/${encodeURIComponent(id)}/mock-return`)
 export const requestReturn=(id:string,body:ReturnRequest)=>customerRequest<{order:OrderView;replayed:boolean}>(`/orders/${encodeURIComponent(id)}/mock-return`,'POST',body)
 export const staffReturn=async(id:string)=>(await api.get<any,{data:ReturnDetail}>(`/admin/orders/${encodeURIComponent(id)}/returns`)).data

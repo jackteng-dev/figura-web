@@ -1,13 +1,14 @@
+import { tr } from '../i18n/text.ts'
 // Pure helpers for P11 account security / privacy / risk UI. No API or DOM imports (node --test).
 export const EVENT_LABELS: Record<string, string> = {
   LOGIN_NEW_DEVICE: '新裝置登入', LOGIN_LOCKED: '登入嘗試過多，暫時鎖定', MFA_ENABLED: '啟用雙因素驗證', MFA_DISABLED: '停用雙因素驗證',
   MFA_BACKUP_REGENERATED: '重新產生備用碼', SESSION_REVOKED: '登出其他裝置', PASSWORD_CHANGED: '密碼已變更',
   PRIVACY_EXPORT: '匯出個人資料', DELETION_REQUESTED: '申請刪除帳號', DELETION_CANCELLED: '取消刪除申請'
 }
-export const eventLabel = (kind: string) => EVENT_LABELS[kind] ?? kind
+export const eventLabel = (kind: string) => tr(EVENT_LABELS[kind] ?? kind)
 export const DELETION_LABELS: Record<string, string> = { REQUESTED: '冷靜期／待審核', CANCELLED: '已取消', APPROVED: '已核准，等待執行', REJECTED: '已駁回', EXECUTED: '已刪除' }
-export const deletionLabel = (status: string) => DELETION_LABELS[status] ?? status
-export const realmLabel = (realm: string | null) => realm === 'APP' ? 'App' : realm === 'WEB' ? '網站' : '—'
+export const deletionLabel = (status: string) => tr(DELETION_LABELS[status] ?? status)
+export const realmLabel = (realm: string | null) => realm === 'APP' ? 'App' : realm === 'WEB' ? tr('網站') : '—'
 
 /** TOTP code (6 digits) or backup code (10 chars, dashes/spaces allowed). Returns the trimmed value or null. */
 export function normalizeMfaCode(raw: string, allowBackup: boolean): string | null {
@@ -18,7 +19,7 @@ export function normalizeMfaCode(raw: string, allowBackup: boolean): string | nu
 }
 /** Plain-text backup code file; codes stay in memory and are only written by the browser download. */
 export function backupCodesText(codes: string[], generatedAt: string): string {
-  return ['Figura 雙因素驗證備用碼', `產生時間：${generatedAt}`, '每組只能使用一次，請妥善保存。', '', ...codes.map((c, i) => `${String(i + 1).padStart(2, '0')}. ${c}`), ''].join('\n')
+  return [tr("Figura 雙因素驗證備用碼"), tr('產生時間：{generatedAt}', { generatedAt: String((generatedAt) ?? '') }), tr("每組只能使用一次，請妥善保存。"), '', ...codes.map((c, i) => `${String(i + 1).padStart(2, '0')}. ${c}`), ''].join('\n')
 }
 export const canCancelDeletion = (status: string, coolingUntil: string, now = Date.now()) => (status === 'REQUESTED' || status === 'APPROVED') && Date.parse(coolingUntil) > now
 
@@ -31,7 +32,7 @@ export const RISK_TYPES: { type: RiskType; label: string; hint: string }[] = [
   { type: 'NEW_ACCOUNT_HIGH_VALUE', label: '新帳號高額', hint: '註冊未滿 N 天且訂單金額達門檻' },
   { type: 'SHARED_ADDRESS', label: '共用收件地址', hint: '同一收件地址在期間內被多少位顧客使用' }
 ]
-export const riskTypeLabel = (t: string) => RISK_TYPES.find(r => r.type === t)?.label ?? t
+export const riskTypeLabel = (t: string) => tr(RISK_TYPES.find(r => r.type === t)?.label ?? t)
 export function riskFields(type: RiskType): FieldSpec[] {
   switch (type) {
     case 'PRODUCT_LIMIT': return [{ key: 'maxPerOrder', label: '每筆上限', min: 1, max: 1000, required: false }, { key: 'maxPerCustomer', label: '每人上限', min: 1, max: 10000, required: false }, { key: 'windowDays', label: '每人上限期間（天，空白＝不限）', min: 1, max: 3650, required: false }]
@@ -46,30 +47,30 @@ export function buildRiskParams(type: RiskType, form: Record<string, string>): {
   const params: Record<string, string | number> = {}
   if (type === 'PRODUCT_LIMIT') {
     const id = (form.productId ?? '').trim().toLowerCase()
-    if (!UUID.test(id)) return { error: '請填寫正確的商品編號' }
+    if (!UUID.test(id)) return { error: tr('請填寫正確的商品編號') }
     params.productId = id
   }
   for (const f of riskFields(type)) {
     const raw = (form[f.key] ?? '').trim()
-    if (!raw) { if (f.required) return { error: `請填寫「${f.label}」` }; continue }
-    if (!/^\d+$/.test(raw)) return { error: `「${f.label}」需為整數` }
+    if (!raw) { if (f.required) return { error: tr('請填寫「{label}」', { label: tr(f.label) }) }; continue }
+    if (!/^\d+$/.test(raw)) return { error: tr('「{label}」需為整數', { label: tr(f.label) }) }
     const n = Number(raw)
-    if (n < f.min || n > f.max) return { error: `「${f.label}」需介於 ${f.min}–${f.max}` }
+    if (n < f.min || n > f.max) return { error: tr('「{label}」需介於 {min}–{max}', { label: tr(f.label), min: f.min, max: f.max }) }
     params[f.key] = n
   }
   if (type === 'PRODUCT_LIMIT') {
-    if (params.maxPerOrder === undefined && params.maxPerCustomer === undefined) return { error: '至少設定每筆或每人上限' }
-    if (params.windowDays !== undefined && params.maxPerCustomer === undefined) return { error: '期間只適用於每人上限' }
+    if (params.maxPerOrder === undefined && params.maxPerCustomer === undefined) return { error: tr('至少設定每筆或每人上限') }
+    if (params.windowDays !== undefined && params.maxPerCustomer === undefined) return { error: tr('期間只適用於每人上限') }
   }
   return { params }
 }
 export function describeParams(type: string, params: Record<string, string | number>): string {
   const p = params
   switch (type) {
-    case 'PRODUCT_LIMIT': return [p.maxPerOrder !== undefined ? `每筆 ≤ ${p.maxPerOrder}` : '', p.maxPerCustomer !== undefined ? `每人 ≤ ${p.maxPerCustomer}${p.windowDays !== undefined ? `（${p.windowDays} 天）` : ''}` : ''].filter(Boolean).join('，') + `｜商品 ${String(p.productId).slice(0, 8)}…`
-    case 'ORDER_VELOCITY': return `${p.windowMinutes} 分鐘內最多 ${p.maxOrders} 筆`
-    case 'NEW_ACCOUNT_HIGH_VALUE': return `註冊未滿 ${p.accountAgeDays} 天且金額 ≥ ${p.minTotalTwd} TWD`
-    case 'SHARED_ADDRESS': return `${p.windowDays} 天內同地址最多 ${p.maxCustomers} 位顧客`
+    case 'PRODUCT_LIMIT': return [p.maxPerOrder !== undefined ? tr('每筆 ≤ {maxPerOrder}', { maxPerOrder: String((p.maxPerOrder) ?? '') }) : '', p.maxPerCustomer !== undefined ? tr('每人 ≤ {maxPerCustomer}{value}', { maxPerCustomer: String((p.maxPerCustomer) ?? ''), value: String((p.windowDays !== undefined ? tr('（{windowDays} 天）', { windowDays: String((p.windowDays) ?? '') }) : '') ?? '') }) : ''].filter(Boolean).join('，') + tr('｜商品 {value}…', { value: String((String(p.productId).slice(0, 8)) ?? '') })
+    case 'ORDER_VELOCITY': return tr('{windowMinutes} 分鐘內最多 {maxOrders} 筆', { windowMinutes: String((p.windowMinutes) ?? ''), maxOrders: String((p.maxOrders) ?? '') })
+    case 'NEW_ACCOUNT_HIGH_VALUE': return tr('註冊未滿 {accountAgeDays} 天且金額 ≥ {minTotalTwd} TWD', { accountAgeDays: String((p.accountAgeDays) ?? ''), minTotalTwd: String((p.minTotalTwd) ?? '') })
+    case 'SHARED_ADDRESS': return tr('{windowDays} 天內同地址最多 {maxCustomers} 位顧客', { windowDays: String((p.windowDays) ?? ''), maxCustomers: String((p.maxCustomers) ?? '') })
     default: return JSON.stringify(p)
   }
 }

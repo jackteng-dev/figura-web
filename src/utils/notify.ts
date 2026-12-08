@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 export const NOTIFY_CATEGORIES = ['ORDER', 'PREORDER', 'PRODUCT_ALERT', 'PROMOTION', 'LOYALTY'] as const
 export const NOTIFY_CHANNELS = ['INBOX', 'EMAIL', 'PUSH'] as const
 export type NotifyCategory = typeof NOTIFY_CATEGORIES[number]
@@ -28,7 +29,7 @@ export function maskDevice(value: unknown): string {
   return '******' + value.replace(/^\*+/, '').slice(-6)
 }
 export function providerLabel(provider: string): string {
-  return ({ google: 'Google', line: 'LINE', apple: 'Apple' } as Record<string, string>)[provider.toLowerCase()] ?? '第三方帳號'
+  return ({ google: 'Google', line: 'LINE', apple: 'Apple' } as Record<string, string>)[provider.toLowerCase()] ?? tr('第三方帳號')
 }
 /** Keep the original server timestamp precision for the read-all cutoff. */
 export function newestNoticeBefore(items: readonly { createdAt: string }[]): string | null {

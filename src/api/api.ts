@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
@@ -15,7 +16,7 @@ instance.interceptors.response.use(response => {
     if (['/admin/login', '/admin/logout'].includes(response.config.url || '')) clearCsrfToken()
     return response.data
   }
-  if (!/^\/admin\/ai(?:\/|$)/.test(response.config.url || '')) ElMessage.error(response.data.message || '操作失敗')
+  if (!/^\/admin\/ai(?:\/|$)/.test(response.config.url || '')) ElMessage.error(response.data.message || tr('操作失敗'))
   return Promise.reject(response.data)
 }, async error => {
   const config = error.config
@@ -31,7 +32,7 @@ instance.interceptors.response.use(response => {
     } catch { /* 服務故障交由下方顯示。 */ }
   }
   if (error.response?.status === 403 && error.response?.data?.errorCode === 'MFA_BACKUP_ACK_REQUIRED') {
-    ElMessage.warning('請先下載並確認保存雙因素備援碼')
+    ElMessage.warning(tr('請先下載並確認保存雙因素備援碼'))
     if (router.currentRoute.value.path !== '/admin/security') await router.push('/admin/security')
     return Promise.reject(error)
   }
@@ -39,7 +40,7 @@ instance.interceptors.response.use(response => {
   const importsDisabled = error.response?.status === 404 && /^\/admin\/imports(?:\/|$)/.test(config?.url || '') && error.response?.data?.message === '匯入功能尚未啟用'
   // AI availability and report denials are rendered locally, without global failure toasts.
   const aiRequest = /^\/admin\/ai(?:\/|$)/.test(config?.url || '')
-  if (!importsDisabled && !aiRequest) ElMessage.error(error.response?.data?.message || '服務暫時無法使用')
+  if (!importsDisabled && !aiRequest) ElMessage.error(error.response?.data?.message || tr('服務暫時無法使用'))
   if (error.response?.status === 401 && !sessionEndpoint) {
     const { useUserInfoStore } = await import('@/stores/userInfo')
     useUserInfoStore().removeInfo()

@@ -1,3 +1,4 @@
+import { uiLocale, tr } from '../i18n/text.ts'
 import api from '@/api/api'
 import type { Page } from './catalog'
 
@@ -37,7 +38,7 @@ export interface PublicBatch {
 }
 /** 顧客可讀的付款條件說明 */
 export const termsText = (b: { paymentMode: PaymentMode; depositTwd: number | null; balanceDays: number | null }) =>
-  b.paymentMode === 'DEPOSIT' && b.depositTwd ? `訂金 NT$ ${b.depositTwd.toLocaleString()}／件，到貨通知後 ${b.balanceDays} 天內付尾款` : '下單時付清全額'
+  b.paymentMode === 'DEPOSIT' && b.depositTwd ? tr('訂金 NT$ {value}／件，到貨通知後 {balanceDays} 天內付尾款', { value: String((b.depositTwd.toLocaleString()) ?? ''), balanceDays: String((b.balanceDays) ?? '') }) : tr('下單時付清全額')
 type Applied = { event: BatchEvent; current: Batch; replayed: boolean }
 export const batchList = async (page = 1) => (await api.get<any, { data: Page<Batch> }>('/admin/preorders', { params: { page, pageSize: 20 } })).data
 export const batchDetail = async (id: string) => (await api.get<any, { data: { batch: Batch; events: BatchEvent[]; schedules: ScheduleEvent[] } }>(`/admin/preorders/${id}`)).data
@@ -52,11 +53,11 @@ export const batchCommand = async (id: string, action: 'OPEN' | 'CLOSE', body: B
 async function publicRead<T>(path: string): Promise<T> {
   const response = await fetch('/api/catalog/preorders' + path, { credentials: 'same-origin' })
   const result = await response.json()
-  if (!response.ok || result.code !== 0) throw new Error(response.status === 404 ? '找不到預購批次，可能尚未開放或商品已下架。' : '預購資料暫時無法載入，請重試。')
+  if (!response.ok || result.code !== 0) throw new Error(response.status === 404 ? tr('找不到預購批次，可能尚未開放或商品已下架。') : tr('預購資料暫時無法載入，請重試。'))
   return result.data
 }
 export const publicBatches = (page = 1) => publicRead<Page<PublicBatch>>(`?page=${page}&pageSize=12`)
 export const publicBatch = (id: string) => publicRead<PublicBatch>('/' + encodeURIComponent(id))
 export function taipeiTime(value: string) {
-  return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short', hour12: false }).format(new Date(value))
+  return new Intl.DateTimeFormat(uiLocale(), { timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short', hour12: false }).format(new Date(value))
 }

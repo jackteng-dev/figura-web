@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 // Commerce V3 P11: customer account security, privacy, and staff privacy/risk APIs.
 // Contract: figura-api docs/commerce-v3/COMMERCE_V3_API_CONTRACT.md §11.
 import api from './api'
@@ -42,7 +43,7 @@ export const cancelDeletion = (id: string, requestId: string) => customerRequest
 export async function downloadExport(id: string): Promise<void> {
   await getCustomer() // refreshes the access cookie if needed
   const response = await fetch(`/api/customer/privacy/exports/${encodeURIComponent(id)}/download`, { credentials: 'same-origin' })
-  if (!response.ok) throw new CustomerApiError(response.status, response.status === 404 ? '匯出檔已過期或不存在' : '下載失敗，請稍後再試')
+  if (!response.ok) throw new CustomerApiError(response.status, response.status === 404 ? tr('匯出檔已過期或不存在') : tr('下載失敗，請稍後再試'))
   const blob = await response.blob(), url = URL.createObjectURL(blob)
   try { const a = document.createElement('a'); a.href = url; a.download = `figura-personal-data-${id.slice(0, 8)}.json`; document.body.appendChild(a); a.click(); a.remove() }
   finally { setTimeout(() => URL.revokeObjectURL(url), 1000) }

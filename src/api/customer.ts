@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 import { clearCsrfToken, getCsrfToken } from '@/api/csrf'
 // email／phone／emailVerified 為 V19 新增；舊帳號（只有帳號名稱）可能為 null／false
 /** 本人資料：會員 ID、Email、手機與驗證狀態（沒有帳號名稱或暱稱）。 */
@@ -31,7 +32,7 @@ export async function customerRequest<T>(path: string, method = 'GET', body?: un
     if (await refreshing) response = await send(path,method,body)
   }
   const result = await response.json()
-  if (!response.ok || result.code !== 0) throw new CustomerApiError(response.status,result.message || '操作失敗，請稍後再試')
+  if (!response.ok || result.code !== 0) throw new CustomerApiError(response.status,result.message || tr('操作失敗，請稍後再試'))
   return result.data as T
 }
 export const getCustomer = () => customerRequest<CustomerView>('/me')

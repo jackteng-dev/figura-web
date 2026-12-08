@@ -1,9 +1,10 @@
+import { tr } from '../i18n/text.ts'
 /** Pure helpers: no transport, browser state, or model output interpreted as HTML. */
 export const AI_IMAGE_NOTE = '依外觀相似度比對，不代表同款或正版'
 export const AI_DISCLAIMER = 'AI 依政策頁整理，內容以政策頁原文為準'
 export const AI_OPS_NOTE = 'AI 摘要，數字以 data 為準'
 export function semanticFallbackNote(mode: string, reason?: string): string {
-  return mode === 'KEYWORD' && ['UNAVAILABLE', 'NOT_INDEXED', 'RATE_LIMITED'].includes(reason || '') ? '目前以關鍵字搜尋顯示結果' : ''
+  return mode === 'KEYWORD' && ['UNAVAILABLE', 'NOT_INDEXED', 'RATE_LIMITED'].includes(reason || '') ? tr('目前以關鍵字搜尋顯示結果') : ''
 }
 export function aiTextValid(value: string, min: number, max: number): boolean {
   const length = [...value.trim()].length
@@ -13,9 +14,9 @@ export function semanticEligible(query: string, hasFilters: boolean, sort: strin
   return aiTextValid(query, 1, 200) && !hasFilters && sort === 'relevance'
 }
 export function aiImageError(file: { type: string; size: number } | undefined): string {
-  if (!file) return '請選擇圖片。'
-  if (!['image/png', 'image/jpeg'].includes(file.type)) return '請選擇 PNG 或 JPEG 圖片。'
-  return file.size <= 0 || file.size > 5 * 1024 * 1024 ? '圖片需大於 0 且不超過 5 MB。' : ''
+  if (!file) return tr('請選擇圖片。')
+  if (!['image/png', 'image/jpeg'].includes(file.type)) return tr('請選擇 PNG 或 JPEG 圖片。')
+  return file.size <= 0 || file.size > 5 * 1024 * 1024 ? tr('圖片需大於 0 且不超過 5 MB。') : ''
 }
 export function policyCitationLink(slug: string): string {
   return /^[a-z0-9][a-z0-9_-]{0,39}$/i.test(slug) ? '/shop/pages/' + encodeURIComponent(slug) : '/shop/pages'
@@ -25,7 +26,7 @@ export function aiKeepsRequestId(status?: number): boolean {
   return !status || ![400, 401, 403, 404, 409, 422].includes(status)
 }
 export function aiUnknownMessage(status?: number): string {
-  return (status === 503 ? 'AI 服務暫時無法使用。' : '') + '結果未確認，請重試原操作（保留相同 requestId 與內容）；重整後先核對紀錄。'
+  return (status === 503 ? tr('AI 服務暫時無法使用。') : '') + tr('結果未確認，請重試原操作（保留相同 requestId 與內容）；重整後先核對紀錄。')
 }
 export interface AiDraftField { target: 'title' | 'description' | 'specNote'; value: string; append?: boolean }
 /** Product save DTO @Size limits count UTF-16 code units, unlike AI input limits. */

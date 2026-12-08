@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 import api from './api'
 import { customerRequest } from './customer'
 
@@ -23,7 +24,7 @@ export interface MethodWrite { requestId: string; expectedVersion: number; feeTw
 
 export const shipmentStatus = { WAITING: '準備中', READY: '可出貨', SHIPPED: '已出貨（測試物流）', DELIVERED: '已送達（測試物流）', CANCELLED: '已取消', MERGED: '已合併' } as const
 export const waitingText = { FEE: '運費待店長確認', PAYMENT: '等待付款', BALANCE: '等待支付尾款', ARRIVAL: '等待預購到貨', REVIEW: '付款待核對' } as const
-export const feeRule = (m: ShippingMethod) => `運費 NT$ ${m.feeTwd.toLocaleString()}${m.freeThresholdTwd ? `，滿 NT$ ${m.freeThresholdTwd.toLocaleString()} 免運` : ''}`
+export const feeRule = (m: ShippingMethod) => tr('運費 NT$ {value}{value2}', { value: String((m.feeTwd.toLocaleString()) ?? ''), value2: String((m.freeThresholdTwd ? tr('，滿 NT$ {value} 免運', { value: String((m.freeThresholdTwd.toLocaleString()) ?? '') }) : '') ?? '') })
 
 export const pickupStores = () => customerRequest<PickupStore[]>('/checkout/pickup-stores')
 export const shippingMethods = async () => (await api.get<any, { data: ShippingMethod[] }>('/admin/shipping-methods')).data

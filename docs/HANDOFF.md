@@ -1,5 +1,17 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-08：Web 介面英日翻譯核心（feat/v3-i18n-ui，本機續作）
+
+- 保留中斷執行留下的修改；只操作本 worktree，依本次指示不 push、不開 PR、不 merge。
+- 已核對 GitHub main 為 aeeeb9915402bf688ec4414c45cc51baf8ffea29，與 origin/main 一致；已透過連線 GitHub 工具讀取遠端 HANDOFF。CLI fetch 因共用 Git 中繼資料權限受阻，未同步或重置工作分支。
+- 第一個保存點：補齊 en／ja／zh-Hant／messageKeys、純文字翻譯橋接、具名插槽元件及 API fallback／UI helper 翻譯。來源常數留到顯示點翻譯；API 原內容、CSV 契約與表單資料保留。
+- 起始 audit（前次保存在忽略路徑的 before.json）：模板 1747 段／102 檔；script 901 段／120 檔。續作初始：模板 0、script 15；目前模板 0、script 15，audit exit 0。
+- 目前字典共 3518 則（新增 2583 則，m0939–m3521），四檔 ID 與具名參數完全一致。新增回歸測試涵蓋實際 vue-i18n 切換、插槽位置、安全文字參數及 CSV header 保留。
+- 驗證：npm.cmd run build（vue-tsc＋Vite）通過；npm.cmd test 93/93；額外 AST 檢查模板原始中文 0、缺少字典的 tr 字面值 0。Windows 以已安裝的 uv Python 3.15 完整路徑執行 scripts/i18n_audit.py；python 不在 PATH。
+- 尚未完成此保存點：顧客／員工元件修改仍在工作樹，接續按區域保存，最後重跑完整檢查並記錄結果。未執行瀏覽器／真 API E2E，不宣稱已部署。
+- 既有 build 警告：index.html 的 simplebar 非 module script、部分 bundle 大於 500 kB；未改 src/assets/、package.json、package-lock.json。
+
+
 
 
 ## 2026-12-02：商品列表搜尋競態修正（`feat/v3-integration`）
