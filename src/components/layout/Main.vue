@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
+import { uiLocale, tr } from '@/i18n'
 import { computed, onMounted, ref } from 'vue'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { staffOrders, type OrderSummary } from '@/api/fulfillment'
@@ -43,9 +45,9 @@ const kpis = computed(() => [
 ].filter(Boolean) as { key: string; label: string; hint: string; to: string; tone: string }[])
 
 const daysLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000))
-const shortTime = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
+const shortTime = (iso: string) => new Intl.DateTimeFormat(uiLocale(), { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
 const pct = (n: number, cap: number) => cap ? Math.min(100, Math.round(n / cap * 100)) : 0
-const today = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date())
+const today = computed(() => new Intl.DateTimeFormat(uiLocale(), { timeZone: 'Asia/Taipei', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date()))
 const quick = computed(() => [
   can('catalog.read.list') && { to: '/admin/products', label: '商品管理', primary: true },
   can('preorders.read') && { to: '/admin/preorders', label: '預購批次' },
@@ -58,28 +60,28 @@ const quick = computed(() => [
   <div class="dash">
     <div class="dash-head">
       <div>
-        <h1>Figura 工作首頁</h1>
-        <p>{{ user.info?.username }}，{{ today }}。選單依目前授權顯示；付款、配送與退款皆為模擬演練。</p>
+        <h1>{{ tr('Figura 工作首頁') }}</h1>
+        <p>{{ tr('{username}，{today}。選單依目前授權顯示；付款、配送與退款皆為模擬演練。', { username: toDisplayString(user.info?.username), today: toDisplayString(today) }) }}</p>
       </div>
-      <router-link to="/shop" class="btn btn-outline-primary">前往顧客入口 →</router-link>
+      <router-link to="/shop" class="btn btn-outline-primary">{{ tr('前往顧客入口 →') }}</router-link>
     </div>
 
-    <section v-if="kpis.length" class="kpis" aria-label="今日待辦">
+    <section v-if="kpis.length" class="kpis" :aria-label="tr('今日待辦')">
       <router-link v-for="k in kpis" :key="k.key" :to="k.to" class="kpi" :class="k.tone">
-        <span class="kpi-label">{{ k.label }}</span>
+        <span class="kpi-label">{{ tr(k.label) }}</span>
         <span class="kpi-value">{{ loading && counts[k.key] === undefined ? '…' : (counts[k.key] ?? '—') }}</span>
-        <span class="kpi-hint">{{ k.hint }} →</span>
+        <span class="kpi-hint">{{ tr(k.hint) }} →</span>
       </router-link>
     </section>
 
     <div class="row2">
       <section v-if="can('orders.read.list')" class="panel wide" aria-labelledby="dash-ship">
-        <div class="panel-head"><h2 id="dash-ship">待出貨訂單</h2><router-link to="/admin/orders">訂單管理 →</router-link></div>
-        <p v-if="loading && !toShip.length" class="muted">載入中…</p>
-        <p v-else-if="!toShip.length" class="muted">目前沒有待出貨的訂單。</p>
+        <div class="panel-head"><h2 id="dash-ship">{{ tr('待出貨訂單') }}</h2><router-link to="/admin/orders">{{ tr('訂單管理 →') }}</router-link></div>
+        <p v-if="loading && !toShip.length" class="muted">{{ tr('載入中…') }}</p>
+        <p v-else-if="!toShip.length" class="muted">{{ tr('目前沒有待出貨的訂單。') }}</p>
         <div v-else class="table-box">
           <table>
-            <thead><tr><th>訂單</th><th>建立時間</th><th>付款時間</th><th>金額</th></tr></thead>
+            <thead><tr><th>{{ tr('訂單') }}</th><th>{{ tr('建立時間') }}</th><th>{{ tr('付款時間') }}</th><th>{{ tr('金額') }}</th></tr></thead>
             <tbody>
               <tr v-for="o in toShip" :key="o.id">
                 <td class="mono">{{ o.id.slice(0, 8) }}</td>
@@ -93,15 +95,15 @@ const quick = computed(() => [
       </section>
 
       <section v-if="can('preorders.read')" class="panel" aria-labelledby="dash-batches">
-        <div class="panel-head"><h2 id="dash-batches">開放中預購批次</h2><router-link to="/admin/preorders">預購批次 →</router-link></div>
-        <p v-if="!loading && !batches.length" class="muted">目前沒有開放中的批次。</p>
+        <div class="panel-head"><h2 id="dash-batches">{{ tr('開放中預購批次') }}</h2><router-link to="/admin/preorders">{{ tr('預購批次 →') }}</router-link></div>
+        <p v-if="!loading && !batches.length" class="muted">{{ tr('目前沒有開放中的批次。') }}</p>
         <ul class="batches">
           <li v-for="b in batches.slice(0, 5)" :key="b.id">
-            <div class="b-top"><span class="b-name">{{ b.productTitle }}・{{ b.skuLabel }}</span><span class="b-days" :class="{ soon: daysLeft(b.deadlineAt) <= 3 }">剩 {{ daysLeft(b.deadlineAt) }} 天</span></div>
-            <div class="bar" role="img" :aria-label="`已付款 ${b.paidQuantity}、保留中 ${b.heldQuantity}、配額 ${b.capacity}`">
+            <div class="b-top"><span class="b-name">{{ tr('{productTitle}・{skuLabel}', { productTitle: toDisplayString(b.productTitle), skuLabel: toDisplayString(b.skuLabel) }) }}</span><span class="b-days" :class="{ soon: daysLeft(b.deadlineAt) <= 3 }">{{ tr('剩 {deadlineAt} 天', { deadlineAt: toDisplayString(daysLeft(b.deadlineAt)) }) }}</span></div>
+            <div class="bar" role="img" :aria-label="tr('已付款 {paidQuantity}、保留中 {heldQuantity}、配額 {capacity}', { paidQuantity: String(b.paidQuantity), heldQuantity: String(b.heldQuantity), capacity: String(b.capacity) })">
               <span class="paid" :style="{ width: pct(b.paidQuantity, b.capacity) + '%' }"></span><span class="held" :style="{ width: pct(b.heldQuantity, b.capacity) + '%' }"></span>
             </div>
-            <span class="b-meta">已付款 {{ b.paidQuantity }}・保留中 {{ b.heldQuantity }}・配額 {{ b.capacity }}</span>
+            <span class="b-meta">{{ tr('已付款 {paidQuantity}・保留中 {heldQuantity}・配額 {capacity}', { paidQuantity: toDisplayString(b.paidQuantity), heldQuantity: toDisplayString(b.heldQuantity), capacity: toDisplayString(b.capacity) }) }}</span>
           </li>
         </ul>
       </section>
@@ -109,17 +111,17 @@ const quick = computed(() => [
 
     <div class="row2">
       <section v-if="quick.length" class="panel" aria-labelledby="dash-quick">
-        <h2 id="dash-quick">快速前往</h2>
+        <h2 id="dash-quick">{{ tr('快速前往') }}</h2>
         <div class="quick">
-          <router-link v-for="q in quick" :key="q.to" :to="q.to" :class="{ primary: q.primary }">{{ q.label }}</router-link>
+          <router-link v-for="q in quick" :key="q.to" :to="q.to" :class="{ primary: q.primary }">{{ tr(q.label) }}</router-link>
         </div>
       </section>
       <section v-if="notify" class="panel wide" aria-labelledby="dash-notify">
-        <div class="panel-head"><h2 id="dash-notify">通知佇列</h2><router-link to="/admin/notifications">訂單通知 →</router-link></div>
+        <div class="panel-head"><h2 id="dash-notify">{{ tr('通知佇列') }}</h2><router-link to="/admin/notifications">{{ tr('訂單通知 →') }}</router-link></div>
         <div class="nstats">
-          <div><b>{{ notify.pending }}</b><span>等待派送</span></div>
-          <div><b>{{ notify.retry }}</b><span>等待重試</span></div>
-          <div :class="{ bad: notify.dead > 0 }"><b>{{ notify.dead }}</b><span>重試已用盡</span></div>
+          <div><b>{{ notify.pending }}</b><span>{{ tr('等待派送') }}</span></div>
+          <div><b>{{ notify.retry }}</b><span>{{ tr('等待重試') }}</span></div>
+          <div :class="{ bad: notify.dead > 0 }"><b>{{ notify.dead }}</b><span>{{ tr('重試已用盡') }}</span></div>
         </div>
       </section>
     </div>

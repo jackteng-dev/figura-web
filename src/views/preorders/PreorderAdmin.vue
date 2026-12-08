@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -18,14 +19,14 @@ const pending = ref<{ action: 'SAVE'; id?: string; body: BatchWrite } | { action
 const locked = computed(() => sending.value || !!pending.value)
 const selectedProduct = computed(() => products.value.find(p => p.id === form.productId))
 const states = { DRAFT: '草稿', OPEN: '已開放', CLOSED: '已截單' }
-function failure(e: any) { return e.response?.data?.message || e.message || '暫時無法連線。' }
+function failure(e: any) { return e.response?.data?.message || e.message || tr('暫時無法連線。') }
 async function loadProducts() {
   const all: AdminProduct[] = []
   for (let p = 1; p <= 100; p++) {
     const result = await adminProducts(p); all.push(...result.items)
     if (all.length >= result.total) { products.value = all.filter(x => x.status !== 'ARCHIVED'); return }
   }
-  throw Error('商品數量超出選單範圍，請先縮小商品目錄。')
+  throw Error(tr('商品數量超出選單範圍，請先縮小商品目錄。'))
 }
 async function load() {
   if (sending.value) return
@@ -91,8 +92,8 @@ async function send() {
     const p = pending.value
     const result = p.action === 'SAVE' ? await batchSave(p.id, p.body) : p.action === 'SCHEDULE' ? await batchSchedule(p.id, p.body) : p.action === 'BALANCE' ? await batchBalanceCall(p.id, p.body) : await batchCommand(p.id, p.action, p.body)
     pending.value = undefined; acknowledged = true; editing.value = false; selected.value = result.current
-    const affected = 'affectedOrders' in result.event ? `，影響 ${result.event.affectedOrders} 張訂單並已排入通知` : ''
-    message.value = result.replayed ? '操作已核對，沒有重複保存。' : `預購批次已保存並記錄稽核${affected}。`
+    const affected = 'affectedOrders' in result.event ? tr('，影響 {affectedOrders} 張訂單並已排入通知', { affectedOrders: String((result.event.affectedOrders) ?? '') }) : ''
+    message.value = result.replayed ? tr('操作已核對，沒有重複保存。') : tr('預購批次已保存並記錄稽核{affected}。', { affected: String((affected) ?? '') })
     if (p.action === 'SCHEDULE') Object.assign(scheduleForm, { publicReason: '', note: '' })
     if (p.action === 'BALANCE') balanceForm.note = ''
     commandNote.value = ''
@@ -100,8 +101,8 @@ async function send() {
     const status = e.response?.status
     if (status && status >= 400 && status < 500) {
       pending.value = undefined; stale.value = status === 409; if (stale.value) ready.value = false
-      error.value = failure(e) + (stale.value ? '；保留未送內容，請重讀後重新開啟詳情或編輯。' : '')
-    } else error.value = '結果尚未確認。表單暫時凍結，請重試同一操作；重整後先核對稽核。'
+      error.value = failure(e) + (stale.value ? tr('；保留未送內容，請重讀後重新開啟詳情或編輯。') : '')
+    } else error.value = tr('結果尚未確認。表單暫時凍結，請重試同一操作；重整後先核對稽核。')
   } finally { sending.value = false }
   if (acknowledged) await load()
 }
@@ -111,52 +112,52 @@ onMounted(load)
 
 <template>
   <section class="preorder-admin card"><div class="card-body">
-    <h1>預購批次管理</h1>
-    <p>一批次對應一款 SKU，配額與現貨庫存分開。開放後固定價格、配額與到貨區間；截單後不可重新開放。顧客可下單保留獨立配額，預購付款僅提供模擬，不會實際收款。</p>
-    <p v-if="!has('preorders.create') && !has('preorders.update')">目前為唯讀，不能新增或編輯批次。</p>
-    <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p><p v-if="loading" role="status">載入中…</p>
-    <div class="actions"><button :disabled="loading || sending" @click="load">重讀資料</button><button v-if="has('preorders.create')" :disabled="!ready || locked" @click="begin()">新增預購批次</button></div>
-    <p v-if="pending">待核對操作：{{ pending.body.requestId }}</p><button v-if="pending" :disabled="sending" @click="send">{{ tr("重試同一操作") }}</button>
+    <h1>{{ tr('預購批次管理') }}</h1>
+    <p>{{ tr('一批次對應一款 SKU，配額與現貨庫存分開。開放後固定價格、配額與到貨區間；截單後不可重新開放。顧客可下單保留獨立配額，預購付款僅提供模擬，不會實際收款。') }}</p>
+    <p v-if="!has('preorders.create') && !has('preorders.update')">{{ tr('目前為唯讀，不能新增或編輯批次。') }}</p>
+    <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p><p v-if="loading" role="status">{{ tr('載入中…') }}</p>
+    <div class="actions"><button :disabled="loading || sending" @click="load">{{ tr('重讀資料') }}</button><button v-if="has('preorders.create')" :disabled="!ready || locked" @click="begin()">{{ tr('新增預購批次') }}</button></div>
+    <p v-if="pending">{{ tr('待核對操作：{requestId}', { requestId: toDisplayString(pending.body.requestId) }) }}</p><button v-if="pending" :disabled="sending" @click="send">{{ tr("重試同一操作") }}</button>
     <form v-if="editing" @submit.prevent="save">
-      <h2>{{ editId ? '編輯草稿' : '新增預購批次' }}</h2>
+      <h2>{{ editId ? tr('編輯草稿') : tr('新增預購批次') }}</h2>
       <fieldset :disabled="locked || stale">
-        <label>批次商品<select aria-label="批次商品" v-model="form.productId" required :disabled="!!editId" @change="form.skuId = ''"><option value="">請選擇商品</option><option v-for="p in products" :key="p.id" :value="p.id">{{ p.title }} · {{ p.status === 'PUBLISHED' ? '已上架' : '草稿' }}</option></select></label>
-        <label>批次款式<select aria-label="批次款式" v-model="form.skuId" required :disabled="!!editId"><option value="">請選擇 SKU</option><option v-for="s in selectedProduct?.skus" :key="s.id" :value="s.id" :disabled="!s.enabled">{{ s.label }} · {{ s.code }}{{ s.enabled ? '' : '（停用）' }}</option></select></label>
-        <label>批次名稱<input v-model="form.name" required maxlength="120"></label>
-        <label>批次說明<textarea v-model="form.description" maxlength="2000" /></label>
-        <div class="columns"><label>預購單價（TWD）<input v-model.number="form.priceTwd" type="number" min="1" max="99999999" step="1" required></label><label>供應配額<input v-model.number="form.capacity" type="number" min="1" max="100000" step="1" required></label></div>
-        <label>付款條件<select aria-label="付款條件" v-model="form.paymentMode"><option value="FULL">下單付清全額</option><option value="DEPOSIT">先付訂金，到貨後付尾款</option></select></label>
-        <div v-if="form.paymentMode === 'DEPOSIT'" class="columns"><label>每件訂金（TWD，需小於單價）<input v-model.number="form.depositTwd" type="number" min="1" :max="form.priceTwd - 1" step="1" required></label><label>到貨通知後尾款期限（天）<input v-model.number="form.balanceDays" type="number" min="1" max="60" step="1" required></label></div>
-        <label>截止時間（台北時間）<input v-model="form.deadlineAt" type="datetime-local" step="1" required></label>
-        <div class="columns"><label>預計到貨起日<input v-model="form.arrivalFrom" type="date" required></label><label>預計到貨迄日<input v-model="form.arrivalTo" type="date" required></label></div>
-        <label>異動原因<textarea v-model="form.note" required maxlength="500" /></label>
+        <label>{{ tr('批次商品') }}<select :aria-label="tr('批次商品')" v-model="form.productId" required :disabled="!!editId" @change="form.skuId = ''"><option value="">{{ tr('請選擇商品') }}</option><option v-for="p in products" :key="p.id" :value="p.id">{{ p.title }} · {{ p.status === 'PUBLISHED' ? tr('已上架') : tr('草稿') }}</option></select></label>
+        <label>{{ tr('批次款式') }}<select :aria-label="tr('批次款式')" v-model="form.skuId" required :disabled="!!editId"><option value="">{{ tr('請選擇 SKU') }}</option><option v-for="s in selectedProduct?.skus" :key="s.id" :value="s.id" :disabled="!s.enabled">{{ s.label }} · {{ s.code }}{{ s.enabled ? '' : tr('（停用）') }}</option></select></label>
+        <label>{{ tr('批次名稱') }}<input v-model="form.name" required maxlength="120"></label>
+        <label>{{ tr('批次說明') }}<textarea v-model="form.description" maxlength="2000" /></label>
+        <div class="columns"><label>{{ tr('預購單價（TWD）') }}<input v-model.number="form.priceTwd" type="number" min="1" max="99999999" step="1" required></label><label>{{ tr('供應配額') }}<input v-model.number="form.capacity" type="number" min="1" max="100000" step="1" required></label></div>
+        <label>{{ tr('付款條件') }}<select :aria-label="tr('付款條件')" v-model="form.paymentMode"><option value="FULL">{{ tr('下單付清全額') }}</option><option value="DEPOSIT">{{ tr('先付訂金，到貨後付尾款') }}</option></select></label>
+        <div v-if="form.paymentMode === 'DEPOSIT'" class="columns"><label>{{ tr('每件訂金（TWD，需小於單價）') }}<input v-model.number="form.depositTwd" type="number" min="1" :max="form.priceTwd - 1" step="1" required></label><label>{{ tr('到貨通知後尾款期限（天）') }}<input v-model.number="form.balanceDays" type="number" min="1" max="60" step="1" required></label></div>
+        <label>{{ tr('截止時間（台北時間）') }}<input v-model="form.deadlineAt" type="datetime-local" step="1" required></label>
+        <div class="columns"><label>{{ tr('預計到貨起日') }}<input v-model="form.arrivalFrom" type="date" required></label><label>{{ tr('預計到貨迄日') }}<input v-model="form.arrivalTo" type="date" required></label></div>
+        <label>{{ tr('異動原因') }}<textarea v-model="form.note" required maxlength="500" /></label>
       </fieldset>
-      <button type="submit" :disabled="locked || stale || !ready">保存批次草稿</button><button type="button" :disabled="locked" @click="editing = false">{{ tr("關閉編輯") }}</button>
+      <button type="submit" :disabled="locked || stale || !ready">{{ tr('保存批次草稿') }}</button><button type="button" :disabled="locked" @click="editing = false">{{ tr("關閉編輯") }}</button>
     </form>
-    <div class="batch-list"><article v-for="b in rows" :key="b.id"><h2>{{ b.name }}</h2><p>{{ b.productTitle }} · {{ b.skuLabel }}</p><p>{{ states[b.status] }} · NT$ {{ b.priceTwd.toLocaleString() }} · 配額 {{ b.capacity }} · 版本 {{ b.version }}</p><p>{{ termsText(b) }}</p><p>截止：{{ taipeiTime(b.deadlineAt) }}（台北）</p><button v-if="has('preorders.detail')" :disabled="!ready || locked || loading" @click="inspect(b)">查看 {{ b.name }}</button></article><p v-if="ready && !rows.length">尚無預購批次。</p></div>
-    <div class="actions"><button :disabled="page === 1 || loading || locked" @click="page--; load()">{{ tr("上一頁") }}</button><span>第 {{ page }} 頁 · 共 {{ total }} 筆</span><button :disabled="page * 20 >= total || loading || locked" @click="page++; load()">{{ tr("下一頁") }}</button></div>
-    <section v-if="selected" class="batch-detail"><h2>批次詳情：{{ selected.name }}</h2><p>{{ selected.description }}</p><p>配額 {{ selected.capacity }} · 保留 {{ selected.heldQuantity }} · 已付款 {{ selected.paidQuantity }}（獨立預購配額）</p><p>預計到貨：{{ selected.arrivalFrom }} ～ {{ selected.arrivalTo }}</p><p>付款條件：{{ termsText(selected) }}<template v-if="selected.balanceCalledAt"> · 已於 {{ taipeiTime(selected.balanceCalledAt) }} 通知尾款</template> · 已登記到貨 {{ selected.receivedQuantity }}</p>
-      <div class="actions"><button v-if="selected.status === 'DRAFT' && has('preorders.update')" :disabled="!ready || locked || stale" @click="begin(selected)">編輯批次草稿</button><router-link v-if="selected.openedAt" :to="'/shop/preorders/' + selected.id">查看顧客頁</router-link></div>
+    <div class="batch-list"><article v-for="b in rows" :key="b.id"><h2>{{ b.name }}</h2><p>{{ b.productTitle }} · {{ b.skuLabel }}</p><p>{{ tr('{value} · NT$ {value2} · 配額 {capacity} · 版本 {version}', { value: toDisplayString(tr(states[b.status])), value2: toDisplayString(b.priceTwd.toLocaleString()), capacity: toDisplayString(b.capacity), version: toDisplayString(b.version) }) }}</p><p>{{ termsText(b) }}</p><p>{{ tr('截止：{deadlineAt}（台北）', { deadlineAt: toDisplayString(taipeiTime(b.deadlineAt)) }) }}</p><button v-if="has('preorders.detail')" :disabled="!ready || locked || loading" @click="inspect(b)">{{ tr('查看 {name}', { name: toDisplayString(b.name) }) }}</button></article><p v-if="ready && !rows.length">{{ tr('尚無預購批次。') }}</p></div>
+    <div class="actions"><button :disabled="page === 1 || loading || locked" @click="page--; load()">{{ tr("上一頁") }}</button><span>{{ tr('第 {page} 頁 · 共 {total} 筆', { page: toDisplayString(page), total: toDisplayString(total) }) }}</span><button :disabled="page * 20 >= total || loading || locked" @click="page++; load()">{{ tr("下一頁") }}</button></div>
+    <section v-if="selected" class="batch-detail"><h2>{{ tr('批次詳情：{name}', { name: toDisplayString(selected.name) }) }}</h2><p>{{ selected.description }}</p><p>{{ tr('配額 {capacity} · 保留 {heldQuantity} · 已付款 {paidQuantity}（獨立預購配額）', { capacity: toDisplayString(selected.capacity), heldQuantity: toDisplayString(selected.heldQuantity), paidQuantity: toDisplayString(selected.paidQuantity) }) }}</p><p>{{ tr('預計到貨：{arrivalFrom} ～ {arrivalTo}', { arrivalFrom: toDisplayString(selected.arrivalFrom), arrivalTo: toDisplayString(selected.arrivalTo) }) }}</p><p>{{ tr('付款條件：{selected}', { selected: toDisplayString(termsText(selected)) }) }}<template v-if="selected.balanceCalledAt"> {{ tr('· 已於 {balanceCalledAt} 通知尾款', { balanceCalledAt: toDisplayString(taipeiTime(selected.balanceCalledAt)) }) }}</template> {{ tr('· 已登記到貨 {receivedQuantity}', { receivedQuantity: toDisplayString(selected.receivedQuantity) }) }}</p>
+      <div class="actions"><button v-if="selected.status === 'DRAFT' && has('preorders.update')" :disabled="!ready || locked || stale" @click="begin(selected)">{{ tr('編輯批次草稿') }}</button><router-link v-if="selected.openedAt" :to="'/shop/preorders/' + selected.id">{{ tr('查看顧客頁') }}</router-link></div>
       <form v-if="!editing && selected.status !== 'CLOSED' && (has('preorders.open') || has('preorders.close'))" @submit.prevent>
-        <label>操作原因<textarea v-model="commandNote" required maxlength="500" :disabled="locked || stale" /></label>
-        <button v-if="selected.status === 'DRAFT' && has('preorders.open')" :disabled="!ready || locked || stale || !commandNote.trim()" @click="command('OPEN')">開放批次</button>
-        <button v-if="has('preorders.close')" :disabled="!ready || locked || stale || !commandNote.trim()" @click="command('CLOSE')">{{ selected.status === 'DRAFT' ? '取消草稿批次' : '批次截單' }}</button>
+        <label>{{ tr('操作原因') }}<textarea v-model="commandNote" required maxlength="500" :disabled="locked || stale" /></label>
+        <button v-if="selected.status === 'DRAFT' && has('preorders.open')" :disabled="!ready || locked || stale || !commandNote.trim()" @click="command('OPEN')">{{ tr('開放批次') }}</button>
+        <button v-if="has('preorders.close')" :disabled="!ready || locked || stale || !commandNote.trim()" @click="command('CLOSE')">{{ selected.status === 'DRAFT' ? tr('取消草稿批次') : tr('批次截單') }}</button>
       </form>
       <form v-if="!editing && selected.status !== 'DRAFT' && has('preorders.schedule')" data-testid="schedule-form" @submit.prevent="schedule">
-        <h3>延期／調整預估到貨</h3>
-        <p>會更新尚未到貨、未結束的訂單並通知顧客；「顧客說明」會顯示給顧客，「內部原因」只留在稽核。</p>
-        <fieldset :disabled="locked || stale"><div class="columns"><label>新預計到貨起日<input v-model="scheduleForm.arrivalFrom" type="date" required></label><label>新預計到貨迄日<input v-model="scheduleForm.arrivalTo" type="date" required></label></div>
-        <label>顧客說明<input v-model="scheduleForm.publicReason" required maxlength="200"></label><label>內部原因<textarea v-model="scheduleForm.note" required maxlength="500" /></label></fieldset>
-        <button type="submit" :disabled="!ready || locked || stale || !scheduleForm.publicReason.trim() || !scheduleForm.note.trim()">更新到貨時程並通知</button>
+        <h3>{{ tr('延期／調整預估到貨') }}</h3>
+        <p>{{ tr('會更新尚未到貨、未結束的訂單並通知顧客；「顧客說明」會顯示給顧客，「內部原因」只留在稽核。') }}</p>
+        <fieldset :disabled="locked || stale"><div class="columns"><label>{{ tr('新預計到貨起日') }}<input v-model="scheduleForm.arrivalFrom" type="date" required></label><label>{{ tr('新預計到貨迄日') }}<input v-model="scheduleForm.arrivalTo" type="date" required></label></div>
+        <label>{{ tr('顧客說明') }}<input v-model="scheduleForm.publicReason" required maxlength="200"></label><label>{{ tr('內部原因') }}<textarea v-model="scheduleForm.note" required maxlength="500" /></label></fieldset>
+        <button type="submit" :disabled="!ready || locked || stale || !scheduleForm.publicReason.trim() || !scheduleForm.note.trim()">{{ tr('更新到貨時程並通知') }}</button>
       </form>
       <form v-if="!editing && selected.paymentMode === 'DEPOSIT' && has('preorders.balance.call')" data-testid="balance-form" @submit.prevent="balanceCall">
-        <h3>通知尾款</h3>
-        <p>登記到貨後才可通知；已付訂金、尚未通知的訂單會改為待付尾款（{{ selected.balanceDays }} 天內），之後才付訂金的訂單會自動跟進。模擬環境不會實際寄送或收款。</p>
-        <fieldset :disabled="locked || stale"><label>顧客說明<input v-model="balanceForm.publicReason" required maxlength="200"></label><label>內部原因<textarea v-model="balanceForm.note" required maxlength="500" /></label></fieldset>
-        <button type="submit" :disabled="!ready || locked || stale || selected.receivedQuantity < 1 || !balanceForm.publicReason.trim() || !balanceForm.note.trim()">通知已付訂金的訂單付尾款</button>
+        <h3>{{ tr('通知尾款') }}</h3>
+        <p>{{ tr('登記到貨後才可通知；已付訂金、尚未通知的訂單會改為待付尾款（{balanceDays} 天內），之後才付訂金的訂單會自動跟進。模擬環境不會實際寄送或收款。', { balanceDays: toDisplayString(selected.balanceDays) }) }}</p>
+        <fieldset :disabled="locked || stale"><label>{{ tr('顧客說明') }}<input v-model="balanceForm.publicReason" required maxlength="200"></label><label>{{ tr('內部原因') }}<textarea v-model="balanceForm.note" required maxlength="500" /></label></fieldset>
+        <button type="submit" :disabled="!ready || locked || stale || selected.receivedQuantity < 1 || !balanceForm.publicReason.trim() || !balanceForm.note.trim()">{{ tr('通知已付訂金的訂單付尾款') }}</button>
       </form>
-      <h2 v-if="schedules.length">時程與尾款紀錄</h2><details v-for="e in schedules" :key="e.requestId"><summary>{{ taipeiTime(e.createdAt) }} · {{ scheduleActions[e.action] }} · {{ e.actorUsername }} · 影響 {{ e.affectedOrders }} 張</summary><p>操作 ID：{{ e.requestId }}</p><p>顧客說明：{{ e.publicReason }}</p><p>內部原因：{{ e.note }}</p><p v-if="e.action !== 'BALANCE_CALL'">到貨：{{ e.arrivalFromBefore }} ～ {{ e.arrivalToBefore }} → {{ e.arrivalFromAfter }} ～ {{ e.arrivalToAfter }}</p><p v-else>尾款期限：{{ e.balanceDueAt ? taipeiTime(e.balanceDueAt) : '—' }}</p></details>
-      <h2>批次稽核</h2><details v-for="e in events" :key="e.requestId"><summary>{{ taipeiTime(e.createdAt) }} · {{ e.action }} · {{ e.actorUsername }}</summary><p>操作 ID：{{ e.requestId }}</p><p>原因：{{ e.note }}</p><h3>修改前</h3><pre>{{ pretty(e.beforeState) }}</pre><h3>修改後</h3><pre>{{ pretty(e.afterState) }}</pre></details>
+      <h2 v-if="schedules.length">{{ tr('時程與尾款紀錄') }}</h2><details v-for="e in schedules" :key="e.requestId"><summary>{{ tr('{createdAt} · {value} · {actorUsername} · 影響 {affectedOrders} 張', { createdAt: toDisplayString(taipeiTime(e.createdAt)), value: toDisplayString(tr(scheduleActions[e.action])), actorUsername: toDisplayString(e.actorUsername), affectedOrders: toDisplayString(e.affectedOrders) }) }}</summary><p>{{ tr('操作 ID：{requestId}', { requestId: toDisplayString(e.requestId) }) }}</p><p>{{ tr('顧客說明：{publicReason}', { publicReason: toDisplayString(e.publicReason) }) }}</p><p>{{ tr('內部原因：{note}', { note: toDisplayString(e.note) }) }}</p><p v-if="e.action !== 'BALANCE_CALL'">{{ tr('到貨：{arrivalFromBefore} ～ {arrivalToBefore} → {arrivalFromAfter} ～ {arrivalToAfter}', { arrivalFromBefore: toDisplayString(e.arrivalFromBefore), arrivalToBefore: toDisplayString(e.arrivalToBefore), arrivalFromAfter: toDisplayString(e.arrivalFromAfter), arrivalToAfter: toDisplayString(e.arrivalToAfter) }) }}</p><p v-else>{{ tr('尾款期限：{value}', { value: toDisplayString(e.balanceDueAt ? taipeiTime(e.balanceDueAt) : '—') }) }}</p></details>
+      <h2>{{ tr('批次稽核') }}</h2><details v-for="e in events" :key="e.requestId"><summary>{{ taipeiTime(e.createdAt) }} · {{ e.action }} · {{ e.actorUsername }}</summary><p>{{ tr('操作 ID：{requestId}', { requestId: toDisplayString(e.requestId) }) }}</p><p>{{ tr('原因：{note}', { note: toDisplayString(e.note) }) }}</p><h3>{{ tr('修改前') }}</h3><pre>{{ pretty(e.beforeState) }}</pre><h3>{{ tr('修改後') }}</h3><pre>{{ pretty(e.afterState) }}</pre></details>
     </section>
   </div></section>
 </template>
