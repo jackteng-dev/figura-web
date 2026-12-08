@@ -159,6 +159,8 @@ try {
     { q: '想找拿魔杖的女孩子公仔', expect: 'red' },
     { q: '可以自己組裝的機器人', expect: 'blue' },
     { q: '森林裡的小精靈', expect: 'green' },
+    { q: 'girl figure holding a magic wand', expect: 'red' },
+    { q: '組み立て式のロボット', expect: 'blue' },
   ]
   for (const s of semantic) {
     await step(`智慧搜尋：「${s.q}」第一名是${s.expect}商品`, page, cp, async () => {
