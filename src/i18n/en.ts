@@ -3532,5 +3532,7 @@ export default {
   "m3533": "Device registered. Notifications will be sent to this browser.",
   "m3534": "Finish signing in in the Figura app",
   "m3535": "This link is meant for the Figura app. If the app is installed on this phone, open the link with it; otherwise sign in on the website.",
-  "m3536": "Sign in on the website"
+  "m3536": "Sign in on the website",
+  "m3537": "Figures & Collectibles",
+  "m3538": "Terms under review"
 }

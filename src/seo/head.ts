@@ -3,6 +3,7 @@
 import type { Router } from 'vue-router'
 import { watch } from 'vue'
 import { locale, tr } from '@/i18n'
+import { tabTitle } from './tabTitle.ts'
 
 interface SeoMeta { title: string; description: string; canonical: string; index: boolean; ogType: string; image: string | null; jsonLd: unknown[]; found: boolean; htmlLang?: string; alternates?: Record<string,string> }
 const BASE = 'https://figura.jackteng.dev'
@@ -58,7 +59,7 @@ export function installSeo(router: Router) {
     try {
       const r = await fetch('/api/seo/meta?path=' + encodeURIComponent(to.fullPath), { credentials: 'omit' })
       const body = await r.json()
-      if (n === seq && r.ok && body.code === 0) applySeo(body.data)
+      if (n === seq && r.ok && body.code === 0) { applySeo(body.data); document.title = tabTitle(body.data) }
     } catch { /* 取不到就保留目前 head */ }
   })
 }
