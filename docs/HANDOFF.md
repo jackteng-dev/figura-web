@@ -1,5 +1,18 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-08：V3 最終功能補齊（`feat/v3-final-activation`）
+
+- **整體交接**：figura-api `docs/commerce-v3/COMMERCE_V3_FINAL_ACTIVATION_HANDOFF.md`。
+- **翻譯**：合併 `feat/v3-i18n-ui`（下節）。新增 `scripts/i18n_audit.py`（模板中無法翻譯的中文必須為 0）與 `scripts/i18n_add.py`（同步新增四份字典）。
+- **匯率**：參考價說明改在前端依目前語系組句，並顯示匯率來源（自動來源名稱或「人工設定」），不再直接顯示 API 的中文原文。
+- **推播**：`public/push-sw.js` 改為顯示伺服器送來的安全標題、內文與 tag，點擊只開啟同源的 `/shop/` 路徑（其餘一律導向通知中心），並優先切換到已開啟的分頁。推播裝置頁依 `/push/config` 的 `delivery` 顯示「模擬」或「實際送達」的說明。
+- **App Links 備援頁**：`/app/oidc/:provider/callback`。App 沒有接手這個連結時（未安裝或在電腦上），顯示說明並提供網站登入連結；不讀取 code，並把 code 從瀏覽器紀錄中移除。`/.well-known/assetlinks.json` 需要 App 簽章指紋，由伺服器端提供（見 API `OAUTH_PUSH_SETUP.md`）。
+- **CI**：OSV-Scanner（PR 只在新增漏洞時失敗）、Dependabot（npm PR 需要 contract switch）。
+- **依賴**：vue-i18n 11.4.22 在獨立分支 `chore/vue-i18n-11.4.22`，會修改 `package-lock.json`，需要 contract switch。
+- **AI e2e**：新增英文、日文智慧搜尋；llama.cpp 後端 18/18。
+- **驗證**：build（vue-tsc）通過、`npm test` 94/94、i18n audit 模板 0；在瀏覽器確認備援頁會清除 code。
+- **未完成**：業務 e2e（`test/v3-business-e2e`）撰寫中；英日語系的手機逐頁目視待執行。
+
 ## 2026-12-08：Web 全介面英日翻譯完成（本機，不 push）
 
 - 完成員工後台商品／庫存／採購、訂單／配送／退貨、預購、報表／財務、會員／行銷、客服／通知、權限／安全與共用版型的介面文字、提示、選項、狀態標籤及可及屬性翻譯。修正稽核內嵌狀態、報表退款原因等遺漏，具變數句子與跨連結句子可依英日語序重排。
