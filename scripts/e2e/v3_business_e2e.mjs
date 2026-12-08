@@ -24,7 +24,7 @@ assert(process.env.DEMO_ADMIN_PASSWORD, 'DEMO_ADMIN_PASSWORD is required')
   const webRoot = path.resolve(process.env.E2E_WEB_ROOT || '.')
   const { loadEnv } = await import(pathToFileURL(path.join(webRoot, 'node_modules/vite/dist/node/index.js')).href)
   const modes = new Set(['production', 'development'])
-  for (const name of fs.readdirSync(webRoot)) { const m = name.match(/^\.env\.([^.]+)(\.local)?$/); if (m && m[1] !== 'example' && m[1] !== 'local') modes.add(m[1]) }
+  for (const name of fs.readdirSync(webRoot)) { const m = name.match(/^\.env\.(.+?)(\.local)?$/); if (m && m[1] !== 'example' && m[1] !== 'local') modes.add(m[1]) } // modes may contain dots (qa.remote)
   const targets = [process.env.VITE_API_PROXY_TARGET, 'http://127.0.0.1:19092/figura']
   for (const mode of modes) targets.push(loadEnv(mode, webRoot, '').VITE_API_PROXY_TARGET)
   for (const target of targets.filter(Boolean)) {
