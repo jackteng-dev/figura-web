@@ -3525,5 +3525,12 @@ export default {
   "m3526": "Current status: {status} (cooling-off period ends {coolingUntil})",
   "m3527": "Follow the API deployment guide {guide}: use local or self-hosted models only; no cloud account or API key is required. Keep models and private settings out of Git. The author must perform a controlled contract switch and acceptance checks for V42 first.",
   "m3528": "{status} · Version {version}",
-  "m3529": "Your review: {status}"
+  "m3529": "Your review: {status}",
+  "m3530": "Foreign-currency amounts are for reference only, converted at the rate effective {time}. You are charged in TWD.",
+  "m3531": "Rate source: {source}",
+  "m3532": "set by staff",
+  "m3533": "Device registered. Notifications will be sent to this browser.",
+  "m3534": "Finish signing in in the Figura app",
+  "m3535": "This link is meant for the Figura app. If the app is installed on this phone, open the link with it; otherwise sign in on the website.",
+  "m3536": "Sign in on the website"
 }

@@ -7,14 +7,14 @@ import { useCustomerStore } from '@/stores/customer'
 import { pushConfig, pushDevices, registerPushDevice, removePushDevice, type PushDevice, type PushRegistration } from '@/api/notify'
 import { maskDevice } from '@/utils/notify'
 
-const devices = ref<PushDevice[]>([]), enabled = ref(false), publicKey = ref(''), ready = ref(false), busy = ref(false), error = ref(''), notice = ref('')
+const devices = ref<PushDevice[]>([]), enabled = ref(false), realDelivery = ref(false), publicKey = ref(''), ready = ref(false), busy = ref(false), error = ref(''), notice = ref('')
 const pending = shallowRef<PushRegistration>()
 const owner = useCustomerStore().profile?.id
 async function read() { devices.value = await pushDevices(); ready.value = true }
 async function load() {
   if (busy.value || pending.value) return
   busy.value = true; error.value = ''; ready.value = false; enabled.value = false
-  try { await read(); const config = await pushConfig(); enabled.value = config.enabled === true; publicKey.value = config.publicKey || '' }
+  try { await read(); const config = await pushConfig(); enabled.value = config.enabled === true; publicKey.value = config.publicKey || ''; realDelivery.value = config.delivery === 'REAL' }
   catch (e) { error.value = e instanceof Error ? e.message : tr('推播裝置讀取失敗') }
   finally { busy.value = false }
 }
@@ -58,7 +58,7 @@ async function execute() {
     if (!owner || (await getCustomer()).id !== owner) throw new CustomerApiError(401, tr('登入會員已變更，請重新載入核對裝置。'))
     const result = await registerPushDevice(pending.value)
     if (!result?.id) throw new Error(tr('無法確認登錄結果'))
-    pending.value = undefined; notice.value = tr('裝置已登錄。派送目前只有模擬，不會實際送出。')
+    pending.value = undefined; notice.value = realDelivery.value ? tr('裝置已登錄。通知會以瀏覽器推播送到此裝置。') : tr('裝置已登錄。派送目前只有模擬，不會實際送出。')
     try { await read() } catch { ready.value = false; error.value = tr('登錄已確認，裝置讀取失敗。請重新載入核對。') }
   } catch (e) {
     if (e instanceof CustomerApiError && e.status === 409) {
