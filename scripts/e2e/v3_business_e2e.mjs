@@ -10,20 +10,23 @@ import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
 const base = new URL(process.env.SHOP_FRONTEND_URL || 'http://127.0.0.1:15176')
 assert(['127.0.0.1', 'localhost'].includes(base.hostname) && ['http:', 'https:'].includes(base.protocol), 'loopback only')
 assert(!base.username && !base.password && base.pathname === '/' && !base.search && !base.hash, 'frontend must be a bare origin')
 assert(process.env.DEMO_ADMIN_PASSWORD, 'DEMO_ADMIN_PASSWORD is required')
-// The browser only sees the loopback frontend; Vite's /api proxy decides where writes really go. The frontend may
-// run in any mode, so EVERY candidate target (process env and each .env* file in the web root) must be loopback.
+// The browser only sees the loopback frontend; Vite's /api proxy decides where writes really go. Resolve the target
+// with Vite's own loadEnv (the exact parser vite.config.ts uses) for every mode the web root has .env files for,
+// plus dev/preview defaults; hand-parsing dotenv dialects misses syntax Vite accepts.
 {
   const webRoot = path.resolve(process.env.E2E_WEB_ROOT || '.')
+  const { loadEnv } = await import(pathToFileURL(path.join(webRoot, 'node_modules/vite/dist/node/index.js')).href)
+  const modes = new Set(['production', 'development'])
+  for (const name of fs.readdirSync(webRoot)) { const m = name.match(/^\.env\.([^.]+)(\.local)?$/); if (m && m[1] !== 'example' && m[1] !== 'local') modes.add(m[1]) }
   const targets = [process.env.VITE_API_PROXY_TARGET, 'http://127.0.0.1:19092/figura']
-  for (const name of fs.readdirSync(webRoot).filter(n => /^\.env(\..+)?$/.test(n) && n !== '.env.example')) {
-    for (const m of fs.readFileSync(path.join(webRoot, name), 'utf8').matchAll(/^\s*(?:export\s+)?VITE_API_PROXY_TARGET\s*=\s*["']?([^"'\r\n]+)/gm)) targets.push(m[1])
-  }
+  for (const mode of modes) targets.push(loadEnv(mode, webRoot, '').VITE_API_PROXY_TARGET)
   for (const target of targets.filter(Boolean)) {
     const api = new URL(target)
     assert(['127.0.0.1', 'localhost', '[::1]'].includes(api.hostname), `refusing: an /api proxy target is not loopback (${api.host})`)
