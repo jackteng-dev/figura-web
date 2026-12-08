@@ -7,14 +7,14 @@ import { useCustomerStore } from '@/stores/customer'
 import { pushConfig, pushDevices, registerPushDevice, removePushDevice, type PushDevice, type PushRegistration } from '@/api/notify'
 import { maskDevice } from '@/utils/notify'
 
-const devices = ref<PushDevice[]>([]), enabled = ref(false), realDelivery = ref(false), publicKey = ref(''), ready = ref(false), busy = ref(false), error = ref(''), notice = ref('')
+const devices = ref<PushDevice[]>([]), enabled = ref(false), realDelivery = ref(false), configLoaded = ref(false), publicKey = ref(''), ready = ref(false), busy = ref(false), error = ref(''), notice = ref('')
 const pending = shallowRef<PushRegistration>()
 const owner = useCustomerStore().profile?.id
 async function read() { devices.value = await pushDevices(); ready.value = true }
 async function load() {
   if (busy.value || pending.value) return
   busy.value = true; error.value = ''; ready.value = false; enabled.value = false
-  try { await read(); const config = await pushConfig(); enabled.value = config.enabled === true; publicKey.value = config.publicKey || ''; realDelivery.value = config.delivery === 'REAL' }
+  try { await read(); const config = await pushConfig(); enabled.value = config.enabled === true; publicKey.value = config.publicKey || ''; realDelivery.value = config.delivery === 'REAL'; configLoaded.value = true }
   catch (e) { error.value = e instanceof Error ? e.message : tr('推播裝置讀取失敗') }
   finally { busy.value = false }
 }
@@ -84,7 +84,7 @@ window.addEventListener('beforeunload', guardUnload)
 onBeforeUnmount(() => window.removeEventListener('beforeunload', guardUnload))
 onMounted(load)
 </script>
-<template><section class="shop-panel"><h2>{{ tr('推播裝置') }}</h2><p>{{ tr('推播派送目前只有模擬，不會向裝置實際送出通知。') }}</p>
+<template><section class="shop-panel"><h2>{{ tr('推播裝置') }}</h2><p v-if="configLoaded">{{ realDelivery ? tr('已登錄的裝置會收到瀏覽器推播通知。') : tr('推播派送目前只有模擬，不會向裝置實際送出通知。') }}</p>
   <p v-if="error" class="shop-error" role="alert">{{ error }}</p><p v-if="notice" class="shop-success" role="status">{{ notice }}</p>
   <button type="button" :disabled="busy || !!pending" @click="load">{{ tr('重新載入裝置') }}</button>
   <button v-if="enabled && !pending" type="button" class="shop-button" :disabled="busy || !publicKey" @click="subscribe">{{ tr('啟用瀏覽器推播') }}</button>

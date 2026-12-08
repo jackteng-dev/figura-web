@@ -16,6 +16,19 @@ const base = new URL(process.env.SHOP_FRONTEND_URL || 'http://127.0.0.1:15176')
 assert(['127.0.0.1', 'localhost'].includes(base.hostname) && ['http:', 'https:'].includes(base.protocol), 'loopback only')
 assert(!base.username && !base.password && base.pathname === '/' && !base.search && !base.hash, 'frontend must be a bare origin')
 assert(process.env.DEMO_ADMIN_PASSWORD, 'DEMO_ADMIN_PASSWORD is required')
+// The browser only sees the loopback frontend; Vite's /api proxy decides where writes really go. Resolve the
+// proxy target the same way vite.config.ts does (process env, then .env* in the web root) and refuse non-loopback.
+{
+  const webRoot = path.resolve(process.env.E2E_WEB_ROOT || '.')
+  let target = process.env.VITE_API_PROXY_TARGET
+  for (const name of ['.env.production.local', '.env.local', '.env.production', '.env']) {
+    if (target) break
+    const file = path.join(webRoot, name)
+    if (fs.existsSync(file)) target = fs.readFileSync(file, 'utf8').match(/^\s*VITE_API_PROXY_TARGET\s*=\s*["']?([^"'\r\n]+)/m)?.[1]
+  }
+  const api = new URL(target || 'http://127.0.0.1:19092/figura')
+  assert(['127.0.0.1', 'localhost', '[::1]'].includes(api.hostname), `refusing: /api proxy target is not loopback (${api.host})`)
+}
 const OUT = path.resolve(process.env.E2E_OUT || 'work/e2e-business')
 fs.mkdirSync(OUT, { recursive: true })
 const uuid = () => crypto.randomUUID(), runId = uuid().replaceAll('-', '').slice(0, 12)
@@ -59,7 +72,7 @@ async function step(name, p, fn, sensitive = false) {
     if (status === 'FAIL' && p && !sensitive && !/MFA|密碼|備援|備用|個資/.test(name)) {
       screenshot = path.join(OUT, `fail-${results.length + 1}.png`)
       try {
-        await p.screenshot({ path: screenshot, fullPage: true, mask: [p.locator('input[type=password], input[autocomplete=one-time-code], code.secret, .codes, .secret')] })
+        await p.screenshot({ path: screenshot, fullPage: true, mask: [p.locator('input[type=password], input[autocomplete=one-time-code], code.secret, .codes, .secret, img.qr, img[alt*="QR"], canvas')] })
       } catch (shotError) { screenshot = null; warnings.push(redact(`Screenshot unavailable: ${shotError.message}`)) }
     }
     const reason = redact([e.message || e, ...extra].join('; ')).slice(0, 1500)
@@ -72,6 +85,22 @@ const need = (value, name) => { assert(value, `Prerequisite failed: ${name}`); r
 const command = version => ({ requestId: uuid(), expectedVersion: version, note })
 // Server CSV quotes every field (RFC 4180); strip a BOM and the quotes for header checks.
 const csvHeader = text => text.replace(/^﻿/, '').split(/\r?\n/)[0].split(',').map(h => h.trim().replace(/^"(.*)"$/, '$1').replace(/""/g, '"'))
+// Full RFC 4180 rows (quoted commas, doubled quotes, CRLF) so assertions can target one exact record.
+function csvRows(text) {
+  const t = text.replace(/^﻿/, ''), rows = [[]]
+  let f = '', q = false
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++ } else q = false } else f += c }
+    else if (c === '"') q = true
+    else if (c === ',') { rows.at(-1).push(f); f = '' }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; rows.at(-1).push(f); f = ''; rows.push([]) }
+    else f += c
+  }
+  if (f || rows.at(-1).length) rows.at(-1).push(f)
+  const [header, ...body] = rows.filter(r => r.length > 1 || r[0])
+  return body.map(r => Object.fromEntries(header.map((h, i) => [h.trim(), r[i]])))
+}
 const goto = (p, route) => p.goto(new URL(route, base).href)
 // A <select> wrapped in its <label> gets the selected option text in its accessible name, so exact getByLabel never matches.
 const escapeRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -169,7 +198,7 @@ async function staffLogin(p, username, password) {
   secrets.add(secret); assert.match(secret, /^[A-Z2-7]{16,}$/)
   await p.locator('form input[autocomplete="one-time-code"]').fill(totp(secret))
   await p.getByRole('button', { name: '完成綁定' }).click()
-  const download = p.waitForEvent('download')
+  const download = p.waitForEvent('download'); download.catch(() => {})
   await p.getByRole('button', { name: /下載備援碼/ }).click()
   const d = await download; assert.equal(await d.failure(), null); await d.delete()
   await p.getByLabel('我已妥善保存備援碼').check()
@@ -501,7 +530,9 @@ try {
     const csv = await textFile(staff, '/admin/exports/products.csv')
     const header = csvHeader(csv)
     for (const key of ['product_id', 'sku_id', 'code', 'price_twd', 'brand', 'category']) assert(header.includes(key), key)
-    assert(csv.includes(fixtures.importDraft.skus[0].code)); assert(csv.includes('1238'))
+    const own = csvRows(csv).filter(r => r.sku_id === fixtures.importDraft.skus[0].id)
+    assert.equal(own.length, 1, 'exactly one export row for the imported SKU')
+    assert.equal(own[0].code, fixtures.importDraft.skus[0].code); assert.equal(own[0].price_twd, '1238')
     // Exports can contain unrelated demo rows; save only the header and our own fixture rows.
     fs.writeFileSync(path.join(OUT, 'products-export-synthetic.csv'), csv.split(/\r?\n/).filter((l, i) => i === 0 || l.includes(`BIZ-${runId}`)).join('\n'))
   })
@@ -778,7 +809,7 @@ try {
     assert.equal(file.status, 200); assert.match(file.headers['content-type'], /application\/json/); assert.match(file.headers['cache-control'], /no-store/)
     assert(JSON.stringify(file.json).includes(fixtures.customer.id)); assert(JSON.stringify(file.json).includes(email))
     assert(!JSON.stringify(file.json).includes(password), 'export contains password')
-    const download = page.waitForEvent('download'); await page.getByRole('button', { name: '下載', exact: true }).click()
+    const download = page.waitForEvent('download'); download.catch(() => {}); await page.getByRole('button', { name: '下載', exact: true }).click()
     const d = await download; assert.equal(await d.failure(), null); await d.delete()
     // PII export stays in browser memory only; report records no personal payload.
     evidence.privacyExport = { status: x.status, bytes: x.sizeBytes, ownerMatched: true }
@@ -816,11 +847,18 @@ try {
   // All cleanup is scoped to IDs captured from this run's successful mutations. Never delete audits.
   // Run each cleanup independently so one failure cannot prevent subsequent unpublication.
   if (staff) {
-    for (const id of fixtures.orders) await step(`清理：結清未付款合成訂單 ${id}（API）`, staff, async () => {
+    for (const id of fixtures.orders) await step(`清理：結清未付款／未結清合成訂單 ${id}（API）`, staff, async () => {
       const d = await get(staff, `/admin/orders/${id}`)
       if (d.order.status === 'PENDING_PAYMENT') {
         const o = await customerOrder(id); await post(page, `/customer/orders/${id}/cancel`, { expectedVersion: o.version })
         assert.equal((await customerOrder(id)).status, 'CANCELLED')
+      } else if (d.order.status === 'PAID' && (await customerOrder(id)).fulfillment?.status !== 'DELIVERED') {
+        // A flow failed between payment and refund/delivery: settle it, or report it instead of passing silently.
+        // PAID + DELIVERED is a completed order and needs nothing.
+        const o = await customerOrder(id)
+        const r = await api(staff, 'POST', `/admin/orders/${id}/mock-refund`, { requestId: uuid(), expectedOrderVersion: o.version, note })
+        if (r.status !== 200 || r.json?.code !== 0) skip(`PAID 合成訂單無法自動退款（HTTP ${r.status}），需人工結清：${id}`)
+        assert.equal((await customerOrder(id)).status, 'REFUNDED')
       }
     })
     for (const id of fixtures.imports) await step(`清理：取消未完成合成匯入 ${id}（API）`, staff, async () => {

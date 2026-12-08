@@ -16,6 +16,14 @@
   - 結果：**70 PASS／0 FAIL／1 SKIP**。SKIP 的是個資實際匿名化：伺服器固定 7 天冷靜期，已驗證提早執行會回 409。
   - 實跑時找到並修正的產品問題：關鍵字搜尋遇到標點後的 1 字片段（例如 `-0`、`.2`）會整個查不到（API `CatalogService`）；部署文件漏列 `shop.imports.worker-enabled`，只開匯入不開 worker 會讓匯入一直停在佇列。
   - 腳本本身的修正：label 包住的欄位改用 `field()`／`sel()` 尋找；Strict DTO 不送 `note`；CSV header 去引號；後台發票頁路徑為 `/admin/finance/invoices`；價格匯入只能改草稿商品；未處理的 `waitForResponse` 不再讓程式崩潰而略過清理。
+- **Codex 唯讀審查後修正（業務 e2e 與推播頁）**：
+  - e2e 開始前核對 Vite `/api` 代理目標必須是 loopback（與 `vite.config.ts` 相同來源：環境變數、`.env*`），避免前端在本機、寫入卻被代理到遠端。
+  - 下載等待不再留下未處理的 rejection（可能讓程式中止並略過清理）。
+  - 失敗截圖遮住 MFA QR code（`img.qr`，會員安全頁的 QR 也加上 class）。
+  - 清理會把付款後未出貨、未退款的合成訂單做模擬退款；做不到時以 SKIP 列出訂單編號，不再當成清理成功。
+  - 匯出斷言改用 RFC 4180 解析，精確核對該 SKU 那一列的價格。
+  - 推播裝置頁：伺服器為 REAL 時，不再固定顯示「只有模擬」（新增 m3539）。
+  - 重跑業務 e2e：**70 PASS／0 FAIL／1 SKIP**；build、`npm test` 95/95、i18n 模板 audit 0。
 - **英日手機目視（375px，本機）**：首頁、商品列表的英日版面沒有水平溢出。另修正瀏覽器分頁標題：英日文頁面原本顯示伺服器的中文標題，現在由 `src/seo/tabTitle.ts` 依 UI 字典翻譯固定片段（新增 m3537–m3538）；商品名稱屬於內容，不經 UI 字典；og:title 與 SEO 不變。測試 `tests/seo-title.test.ts`。
 - **未完成**：本機隔離資料庫沒有上架中的展示商品，商品詳情頁與結帳頁的英日目視只由業務 e2e 的英日步驟涵蓋，未逐頁人工檢查。
 

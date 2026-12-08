@@ -3534,5 +3534,6 @@ export default {
   "m3535": "This link is meant for the Figura app. If the app is installed on this phone, open the link with it; otherwise sign in on the website.",
   "m3536": "Sign in on the website",
   "m3537": "Figures & Collectibles",
-  "m3538": "Terms under review"
+  "m3538": "Terms under review",
+  "m3539": "Registered devices receive browser push notifications."
 }

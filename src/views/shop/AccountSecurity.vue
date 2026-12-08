@@ -98,7 +98,7 @@ const revokeOthers = () => run(async () => {
       </form>
       <form v-if="mode === 'setup' && setup" @submit.prevent="enable">
         <p>{{ tr('用驗證 App（如 Google Authenticator、1Password）掃描 QR code，或手動輸入金鑰。') }}</p>
-        <img :src="qr" :alt="tr('雙因素驗證 QR code')" width="200" height="200">
+        <img :src="qr" class="qr" :alt="tr('雙因素驗證 QR code')" width="200" height="200">
         <p class="secret"><span>{{ tr('金鑰') }}</span> <code>{{ setup.secret }}</code></p>
         <label for="mfa-code">{{ tr('輸入 App 顯示的 6 位數驗證碼') }}</label>
         <input id="mfa-code" v-model="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
