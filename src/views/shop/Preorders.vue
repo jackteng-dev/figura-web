@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
+import { tr } from '@/i18n'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { publicBatches, publicBatch, taipeiTime, termsText, type PublicBatch } from '@/api/preorders'
@@ -29,7 +31,7 @@ async function load() {
       if (generation !== request) return
       rows.value = result.items; total.value = result.total
     }
-  } catch (e: any) { if (generation === request) error.value = e.message || '預購資料暫時無法載入。' }
+  } catch (e: any) { if (generation === request) error.value = e.message || tr('預購資料暫時無法載入。') }
   finally { if (generation === request) loading.value = false }
 }
 watch(() => route.params.id, () => { page.value = 1; load() })
@@ -39,52 +41,51 @@ onMounted(load)
 <template>
   <!-- 單一批次：左商品圖、右批次條件與下單 -->
   <section v-if="detail" class="batch-page">
-    <nav class="shop-crumbs" aria-label="麵包屑">
-      <router-link to="/shop">首頁</router-link> ／ <router-link to="/shop/preorders">預購情報</router-link>
-      <template v-if="batch"> ／ <router-link :to="'/shop/products/' + batch.productId">{{ batch.productTitle }}</router-link></template>
+    <nav class="shop-crumbs" :aria-label="tr('麵包屑')">
+      <router-link to="/shop">{{ tr('首頁') }}</router-link> {{ tr('／') }} <router-link to="/shop/preorders">{{ tr('預購情報') }}</router-link>
+      <template v-if="batch"> {{ tr('／') }} <router-link :to="'/shop/products/' + batch.productId">{{ batch.productTitle }}</router-link></template>
     </nav>
-    <p v-if="loading" role="status">載入中…</p>
-    <div v-if="error" class="shop-error" role="alert">{{ error }} <button type="button" class="shop-button" :disabled="loading" @click="load">重新載入</button></div>
+    <p v-if="loading" role="status">{{ tr('載入中…') }}</p>
+    <div v-if="error" class="shop-error" role="alert">{{ error }} <button type="button" class="shop-button" :disabled="loading" @click="load">{{ tr('重新載入') }}</button></div>
 
     <article v-if="batch" class="batch-layout">
-      <router-link :to="'/shop/products/' + batch.productId" class="gallery" :aria-label="'查看商品：' + batch.productTitle">
+      <router-link :to="'/shop/products/' + batch.productId" class="gallery" :aria-label="tr('查看商品：{title}', { title: batch.productTitle })">
         <ProductCover :image="product?.image" :category="product?.category" eager />
       </router-link>
 
       <div class="preorder-cards">
         <div class="card">
           <div class="head">
-            <span class="badge" :class="batch.status">{{ status[batch.status] }}</span>
-            <span v-if="batch.status === 'OPEN'" class="days">剩 {{ daysLeft(batch.deadlineAt) }} 天截單</span>
-            <button type="button" class="reload" :disabled="loading" @click="load"><span aria-hidden="true">↻ </span>重新載入</button>
+            <span class="badge" :class="batch.status">{{ tr(status[batch.status]) }}</span>
+            <span v-if="batch.status === 'OPEN'" class="days">{{ tr('剩 {deadlineAt} 天截單', { deadlineAt: toDisplayString(daysLeft(batch.deadlineAt)) }) }}</span>
+            <button type="button" class="reload" :disabled="loading" @click="load"><span aria-hidden="true">↻ </span>{{ tr('重新載入') }}</button>
           </div>
           <h1>{{ batch.name }}</h1>
           <p class="sub">
-            <router-link :to="'/shop/products/' + batch.productId">{{ batch.productTitle }}</router-link>・{{ batch.skuLabel }}
-            <template v-if="product"><br><span class="meta">{{ product.brand }}<template v-if="product.work">・{{ product.work }}</template>・{{ product.category }}</span></template>
+            <router-link :to="'/shop/products/' + batch.productId">{{ batch.productTitle }}</router-link>{{ tr('・{skuLabel}', { skuLabel: toDisplayString(batch.skuLabel) }) }} <template v-if="product"><br><span class="meta">{{ product.brand }}<template v-if="product.work">{{ tr('・{work}', { work: toDisplayString(product.work) }) }}</template>{{ tr('・{category}', { category: toDisplayString(product.category) }) }}</span></template>
           </p>
           <p class="price">{{ money(batch.priceTwd) }}</p>
 
           <dl class="facts">
-            <div><dt>截止時間（台北）</dt><dd>{{ taipeiTime(batch.deadlineAt) }}</dd></div>
-            <div><dt>預計到貨</dt><dd>{{ batch.arrivalFrom }} ～ {{ batch.arrivalTo }}</dd></div>
-            <div><dt>付款方式</dt><dd>{{ termsText(batch) }}</dd></div>
-            <div><dt>批次剩餘配額</dt><dd>{{ batch.availableQuota }} 件</dd></div>
+            <div><dt>{{ tr('截止時間（台北）') }}</dt><dd>{{ taipeiTime(batch.deadlineAt) }}</dd></div>
+            <div><dt>{{ tr('預計到貨') }}</dt><dd>{{ tr('{arrivalFrom} ～ {arrivalTo}', { arrivalFrom: toDisplayString(batch.arrivalFrom), arrivalTo: toDisplayString(batch.arrivalTo) }) }}</dd></div>
+            <div><dt>{{ tr('付款方式') }}</dt><dd>{{ termsText(batch) }}</dd></div>
+            <div><dt>{{ tr('批次剩餘配額') }}</dt><dd>{{ tr('{availableQuota} 件', { availableQuota: toDisplayString(batch.availableQuota) }) }}</dd></div>
           </dl>
 
           <div class="actions">
-            <router-link v-if="batch.orderingEnabled" class="shop-button primary" :to="'/shop/preorders/' + batch.id + '/checkout'">預購下單</router-link>
-            <p v-else class="closed">此批次目前無法下單</p>
-            <router-link class="shop-button ghost" :to="'/shop/products/' + batch.productId">查看商品 →</router-link>
+            <router-link v-if="batch.orderingEnabled" class="shop-button primary" :to="'/shop/preorders/' + batch.id + '/checkout'">{{ tr('預購下單') }}</router-link>
+            <p v-else class="closed">{{ tr('此批次目前無法下單') }}</p>
+            <router-link class="shop-button ghost" :to="'/shop/products/' + batch.productId">{{ tr('查看商品 →') }}</router-link>
           </div>
 
           <ul class="notes">
-            <li>可以到商品頁加入購物車，和現貨一起結帳（系統自動拆成這個批次的預購訂單），也可以直接預購下單。下單才保留配額，請於時限內付款，未付款配額會在保留期限到時釋放。</li>
-            <li>到貨區間為預估，可能調整；到貨前可整筆退款。付款僅提供模擬，不會實際收款。</li>
+            <li>{{ tr('可以到商品頁加入購物車，和現貨一起結帳（系統自動拆成這個批次的預購訂單），也可以直接預購下單。下單才保留配額，請於時限內付款，未付款配額會在保留期限到時釋放。') }}</li>
+            <li>{{ tr('到貨區間為預估，可能調整；到貨前可整筆退款。付款僅提供模擬，不會實際收款。') }}</li>
           </ul>
 
-          <section v-if="batch.description" class="desc" aria-label="批次說明">
-            <h2>批次說明</h2>
+          <section v-if="batch.description" class="desc" :aria-label="tr('批次說明')">
+            <h2>{{ tr('批次說明') }}</h2>
             <p>{{ batch.description }}</p>
           </section>
         </div>
@@ -93,12 +94,12 @@ onMounted(load)
   </section>
 
   <!-- 批次列表（預購情報） -->
-  <section v-else class="preorders"><h1>預購情報</h1>
-    <p>查看批次價格、截止時間與預計到貨區間。到貨區間為預估，可能調整；預購付款僅提供模擬，未付款配額會在保留期限到時釋放。</p>
-    <p v-if="loading" role="status">載入中…</p><p v-if="error" role="alert" class="shop-error">{{ error }}</p><button :disabled="loading" class="shop-button" @click="load">重新載入</button>
-    <div class="preorder-cards list"><article v-for="b in rows" :key="b.id"><span class="badge">{{ status[b.status] }}</span><h2>{{ b.name }}</h2><p>{{ b.productTitle }} · {{ b.skuLabel }}</p><p class="price">NT$ {{ b.priceTwd.toLocaleString() }}</p><p>{{ b.description }}</p><dl><dt>截止時間（台北）</dt><dd>{{ taipeiTime(b.deadlineAt) }}</dd><dt>預計到貨</dt><dd>{{ b.arrivalFrom }} ～ {{ b.arrivalTo }}</dd><dt>批次剩餘配額</dt><dd>{{ b.availableQuota }} 件</dd></dl><router-link v-if="b.orderingEnabled" class="shop-button" :to="'/shop/preorders/' + b.id + '/checkout'">預購下單</router-link><p v-else>此批次目前無法下單</p><router-link :to="'/shop/preorders/' + b.id">查看批次詳情 →</router-link></article></div>
-    <p v-if="!loading && !error && !rows.length">目前沒有公開的預購批次。</p>
-    <div class="pagination"><button class="shop-button" :disabled="loading || page === 1" @click="page--; load()">上一頁</button><span>第 {{ page }} 頁</span><button class="shop-button" :disabled="loading || page * 12 >= total" @click="page++; load()">下一頁</button></div>
+  <section v-else class="preorders"><h1>{{ tr('預購情報') }}</h1>
+    <p>{{ tr('查看批次價格、截止時間與預計到貨區間。到貨區間為預估，可能調整；預購付款僅提供模擬，未付款配額會在保留期限到時釋放。') }}</p>
+    <p v-if="loading" role="status">{{ tr('載入中…') }}</p><p v-if="error" role="alert" class="shop-error">{{ error }}</p><button :disabled="loading" class="shop-button" @click="load">{{ tr('重新載入') }}</button>
+    <div class="preorder-cards list"><article v-for="b in rows" :key="b.id"><span class="badge">{{ tr(status[b.status]) }}</span><h2>{{ b.name }}</h2><p>{{ b.productTitle }} · {{ b.skuLabel }}</p><p class="price">NT$ {{ b.priceTwd.toLocaleString() }}</p><p>{{ b.description }}</p><dl><dt>{{ tr('截止時間（台北）') }}</dt><dd>{{ taipeiTime(b.deadlineAt) }}</dd><dt>{{ tr('預計到貨') }}</dt><dd>{{ tr('{arrivalFrom} ～ {arrivalTo}', { arrivalFrom: toDisplayString(b.arrivalFrom), arrivalTo: toDisplayString(b.arrivalTo) }) }}</dd><dt>{{ tr('批次剩餘配額') }}</dt><dd>{{ tr('{availableQuota} 件', { availableQuota: toDisplayString(b.availableQuota) }) }}</dd></dl><router-link v-if="b.orderingEnabled" class="shop-button" :to="'/shop/preorders/' + b.id + '/checkout'">{{ tr('預購下單') }}</router-link><p v-else>{{ tr('此批次目前無法下單') }}</p><router-link :to="'/shop/preorders/' + b.id">{{ tr('查看批次詳情 →') }}</router-link></article></div>
+    <p v-if="!loading && !error && !rows.length">{{ tr('目前沒有公開的預購批次。') }}</p>
+    <div class="pagination"><button class="shop-button" :disabled="loading || page === 1" @click="page--; load()">{{ tr('上一頁') }}</button><span>{{ tr('第 {page} 頁', { page: toDisplayString(page) }) }}</span><button class="shop-button" :disabled="loading || page * 12 >= total" @click="page++; load()">{{ tr('下一頁') }}</button></div>
   </section>
 </template>
 

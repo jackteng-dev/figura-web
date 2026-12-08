@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import {computed,ref,watch} from 'vue'
 import type {ProductImage} from '@/api/catalog'
@@ -18,16 +19,16 @@ function close(){dialog.value?.close();opener.value?.focus()}
 <template>
  <section class="product-gallery" :aria-label='tr("商品展示圖片")' @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
   <button ref="opener" class="expand" :disabled="!current" :aria-label='tr("放大商品圖片")' @click="dialog?.showModal()" @touchstart.passive="touchStart" @touchend.passive="touchEnd"><ProductCover :image="current" :category="category" eager priority sizes="(max-width: 800px) 94vw, 560px"/><span v-if="current">{{ tr("點擊放大") }}</span></button>
-  <p v-if="error" class="gallery-note" role="status">{{ tr(error) }} {{ tr("目前仍可查看主圖。") }}</p>
+  <p v-if="error" class="gallery-note" role="status">{{ tr("{value} 目前仍可查看主圖。", { value: toDisplayString(error) }) }}</p>
   <p v-if="includesAi" class="gallery-note">{{ tr("AI 生成示意圖，非實物攝影；此圖組不代表可操作的 3D 模型。") }}</p>
   <div v-if="images.length>1" class="thumbnails" :aria-label='tr("選擇圖片")'>
    <button v-for="(image,i) in images" :key="image.id" :aria-label="tr('商品圖片 {index}', {index: i+1})" :aria-pressed="index===i" @click="index=i"><ProductCover :image="image" sizes="80px"/><small>{{ tr(imageTypeLabel[image.type]) }}</small></button>
   </div>
-  <p v-if="images.length>1" class="gallery-note" aria-live="polite">{{ tr("第") }} {{index+1}}／{{images.length}} {{ tr("張 · 可使用左右方向鍵或滑動切換") }}</p>
+  <p v-if="images.length>1" class="gallery-note" aria-live="polite">{{ tr('第 {value}／{length} 張 · 可使用左右方向鍵或滑動切換', { value: toDisplayString(index+1), length: toDisplayString(images.length) }) }}</p>
   <dialog ref="dialog" :aria-label='tr("放大商品圖片")' @click="e=>{if(e.target===dialog)close()}" @close="opener?.focus()">
    <button class="close" autofocus @click="close">{{ tr("關閉放大圖片") }}</button>
    <div @touchstart.passive="touchStart" @touchend.passive="touchEnd"><ProductCover :image="current" :category="category" eager sizes="90vw"/></div>
-   <div v-if="images.length>1" class="dialog-controls"><button @click="step(-1)">{{ tr("上一張") }}</button><span aria-live="polite">{{index+1}}／{{images.length}}</span><button @click="step(1)">{{ tr("下一張") }}</button></div>
+   <div v-if="images.length>1" class="dialog-controls"><button @click="step(-1)">{{ tr("上一張") }}</button><span aria-live="polite">{{ tr('{value}／{length}', { value: toDisplayString(index+1), length: toDisplayString(images.length) }) }}</span><button @click="step(1)">{{ tr("下一張") }}</button></div>
   </dialog>
  </section>
 </template>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TranslatedText from '@/components/TranslatedText.vue'
+import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 // 到貨／開賣提醒：會員才能設定；只在狀態「轉換」時通知一次（不會重複轟炸）。
 import { ref, watch } from 'vue'
@@ -26,7 +28,7 @@ function toggle(k: AlertKind) { kinds.value = kinds.value.includes(k) ? kinds.va
 <template>
   <div class="alert-panel">
     <button type="button" class="alert-toggle" :aria-expanded="open" aria-controls="alert-body" @click="open = !open">
-      {{ tr("🔔 到貨／開賣提醒") }}<span v-if="saved.length" class="count">{{ tr("已訂閱") }} {{ saved.length }} {{ tr("項") }}</span>
+      {{ tr("🔔 到貨／開賣提醒") }}<span v-if="saved.length" class="count">{{ tr("已訂閱 {length} 項", { length: toDisplayString(saved.length) }) }}</span>
     </button>
     <div v-show="open" id="alert-body" class="alert-body">
       <template v-if="customer.profile">
@@ -36,9 +38,9 @@ function toggle(k: AlertKind) { kinds.value = kinds.value.includes(k) ? kinds.va
         <p class="hint">{{ tr("提醒會出現在「通知」，並可在通知設定開啟 Email。每次狀態改變只通知一次。") }}</p>
         <button type="button" class="shop-button" :disabled="pending" @click="save">{{ pending ? tr('儲存中…') : tr('儲存提醒') }}</button>
         <p v-if="message" class="shop-success" role="status">{{ tr(message) }}</p>
-        <p v-if="error" class="shop-error" role="alert">{{ tr(error) }}</p>
+        <p v-if="error" class="shop-error" role="alert">{{ error }}</p>
       </template>
-      <p v-else>{{ tr("請先") }} <router-link to="/shop/login" @click="rememberReturn(route.fullPath)">{{ tr("登入會員") }}</router-link> {{ tr("再設定到貨或開賣提醒。") }}</p>
+      <p v-else><TranslatedText :source="'請先 {login} 再設定到貨或開賣提醒。'"><template #login><router-link to="/shop/login" @click="rememberReturn(route.fullPath)">{{ tr("登入會員") }}</router-link></template></TranslatedText></p>
     </div>
   </div>
 </template>

@@ -3517,5 +3517,13 @@ export default {
   "m3518": "Scale: {scale}",
   "m3519": "Materials: {materials}",
   "m3520": "Type: {types}",
-  "m3521": "Edition: {editions}"
+  "m3521": "Edition: {editions}",
+  "m3522": "Items added before sign-in have not been merged into your cart. Please {cart} to complete the merge and check your items before checkout.",
+  "m3523": "Some items cannot be purchased. Please {cart} and update your items before checkout.",
+  "m3524": "Please {login} to set restock or preorder alerts.",
+  "m3525": "Current stock: {quantity} units · Reserved: {reserved} units · Available: {available} units",
+  "m3526": "Current status: {status} (cooling-off period ends {coolingUntil})",
+  "m3527": "Follow the API deployment guide {guide}: use local or self-hosted models only; no cloud account or API key is required. Keep models and private settings out of Git. The author must perform a controlled contract switch and acceptance checks for V42 first.",
+  "m3528": "{status} · Version {version}",
+  "m3529": "Your review: {status}"
 }

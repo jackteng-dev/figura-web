@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
+import { tr } from '@/i18n'
 import { computed, onMounted, ref } from 'vue'
 import ProductCard from './ProductCard.vue'
 import ProductCover from './ProductCover.vue'
@@ -29,15 +31,15 @@ const slides = computed<HeroSlide[]>(() => {
     seen.add(b.productId)
     const p = productById.value.get(b.productId)
     pre.push({
-      key: 'b-' + b.id, to: batchLink(b), pill: `預購受付中・${shortDate(b.deadlineAt)} 截單`,
-      title: b.productTitle, sub: `${b.skuLabel}・剩餘配額 ${b.availableQuota} 件`, price: money(b.priceTwd), cta: '立即預購',
+      key: 'b-' + b.id, to: batchLink(b), pill: tr('預購受付中・{value} 截單', { value: String((shortDate(b.deadlineAt)) ?? '') }),
+      title: b.productTitle, sub: tr('{skuLabel}・剩餘配額 {availableQuota} 件', { skuLabel: String((b.skuLabel) ?? ''), availableQuota: String((b.availableQuota) ?? '') }), price: money(b.priceTwd), cta: tr("立即預購"),
       image: p?.image, category: p?.category
     })
   }
   const stock: HeroSlide[] = products.value.filter(p => inStock(p) && p.image && !seen.has(p.id)).slice(0, 2).map(p => ({
-    key: 'p-' + p.id, to: '/shop/products/' + p.id, pill: '現貨供應中',
+    key: 'p-' + p.id, to: '/shop/products/' + p.id, pill: tr("現貨供應中"),
     title: p.title, sub: p.brand + (p.work ? '・' + p.work : ''),
-    price: money(minPrice(p)) + (new Set(p.skus.map(s => s.priceTwd)).size > 1 ? ' 起' : ''), cta: '查看商品',
+    price: new Set(p.skus.map(s => s.priceTwd)).size > 1 ? tr('{price} 起', { price: money(minPrice(p)) }) : money(minPrice(p)), cta: tr("查看商品"),
     image: p.image, category: p.category
   }))
   const out: HeroSlide[] = []
@@ -59,81 +61,81 @@ onMounted(() => load())
 <template>
   <div class="home">
     <header class="home-intro">
-      <h1 class="home-title">讓喜歡的角色，走進你的日常<span>PVC・GK・可動模型與景品，現貨與預購一次看齊</span></h1>
+      <h1 class="home-title">{{ tr('讓喜歡的角色，走進你的日常') }}<span>{{ tr('PVC・GK・可動模型與景品，現貨與預購一次看齊') }}</span></h1>
       <p v-if="hasGeneratedProducts" class="catalog-notice">
-        <strong>AI 生成商品</strong>
-        <span v-if="isGeneratedCatalog">本站商品名稱、系列與圖片皆由 AI 生成。圖片採公仔渲染風格，非實物攝影或可操作的 3D 模型。價格與庫存僅供商店功能展示。</span>
-        <span v-else>本站包含 AI 生成的虛構展示商品；相關商品名稱、系列與圖片以商品說明標示為準。AI 圖片非實物攝影或可操作的 3D 模型，相關價格與庫存僅供功能展示。</span>
+        <strong>{{ tr('AI 生成商品') }}</strong>
+        <span v-if="isGeneratedCatalog">{{ tr('本站商品名稱、系列與圖片皆由 AI 生成。圖片採公仔渲染風格，非實物攝影或可操作的 3D 模型。價格與庫存僅供商店功能展示。') }}</span>
+        <span v-else>{{ tr('本站包含 AI 生成的虛構展示商品；相關商品名稱、系列與圖片以商品說明標示為準。AI 圖片非實物攝影或可操作的 3D 模型，相關價格與庫存僅供功能展示。') }}</span>
       </p>
     </header>
-    <div v-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load(true)">重新載入</button></div>
+    <div v-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load(true)">{{ tr('重新載入') }}</button></div>
 
     <div class="hero-row">
       <HeroCarousel v-if="slides.length" :slides="slides" />
       <div v-else class="hero hero-empty">
         <div class="hero-copy">
-          <span class="pill">Figura 公仔收藏</span>
-          <span class="hero-title">{{ loading ? '正在載入商品…' : '新商品準備中' }}</span>
-          <span class="hero-sub">PVC 完成品、GK 雕像、可動模型與景品，上架後會第一時間出現在這裡。</span>
+          <span class="pill">{{ tr('Figura 公仔收藏') }}</span>
+          <span class="hero-title">{{ loading ? tr('正在載入商品…') : tr('新商品準備中') }}</span>
+          <span class="hero-sub">{{ tr('PVC 完成品、GK 雕像、可動模型與景品，上架後會第一時間出現在這裡。') }}</span>
         </div>
       </div>
 
       <div class="side-cards">
         <router-link v-if="closingFirst" class="side-card yellow" :to="batchLink(closingFirst)">
-          <span class="side-label">截單倒數</span>
-          <span class="side-title">{{ closingFirst.productTitle }}<br>剩 {{ daysLeft(closingFirst.deadlineAt) }} 天</span>
-          <span>配額剩 {{ closingFirst.availableQuota }} 件 →</span>
+          <span class="side-label">{{ tr('截單倒數') }}</span>
+          <span class="side-title">{{ closingFirst.productTitle }}<br>{{ tr('剩 {deadlineAt} 天', { deadlineAt: toDisplayString(daysLeft(closingFirst.deadlineAt)) }) }}</span>
+          <span>{{ tr('配額剩 {availableQuota} 件 →', { availableQuota: toDisplayString(closingFirst.availableQuota) }) }}</span>
         </router-link>
         <router-link v-else class="side-card yellow" to="/shop/preorders">
-          <span class="side-label">預購情報</span>
-          <span class="side-title">目前沒有開放中的預購</span>
-          <span>查看所有批次 →</span>
+          <span class="side-label">{{ tr('預購情報') }}</span>
+          <span class="side-title">{{ tr('目前沒有開放中的預購') }}</span>
+          <span>{{ tr('查看所有批次 →') }}</span>
         </router-link>
         <router-link class="side-card outline" :to="{ path: '/shop/products', query: { type: 'stock' } }">
-          <span class="side-label blue">現貨商品</span>
-          <span class="side-title">目前有庫存<br>{{ stockCount }} 款</span>
-          <span class="blue">下單保留 30 分鐘 →</span>
+          <span class="side-label blue">{{ tr('現貨商品') }}</span>
+          <span class="side-title">{{ tr('目前有庫存') }}<br>{{ tr('{stockCount} 款', { stockCount: toDisplayString(stockCount) }) }}</span>
+          <span class="blue">{{ tr('下單保留 30 分鐘 →') }}</span>
         </router-link>
       </div>
     </div>
 
     <section class="shop-card block" aria-labelledby="home-latest">
       <div class="shop-section-head">
-        <h2 id="home-latest">最新上架</h2>
-        <div class="tabs" role="tablist" aria-label="商品類型">
-          <button type="button" role="tab" :aria-selected="tab === 'all'" :class="{ on: tab === 'all' }" @click="tab = 'all'">全部</button>
-          <button type="button" role="tab" :aria-selected="tab === 'pre'" :class="{ on: tab === 'pre' }" @click="tab = 'pre'">預購</button>
-          <button type="button" role="tab" :aria-selected="tab === 'stock'" :class="{ on: tab === 'stock' }" @click="tab = 'stock'">現貨</button>
+        <h2 id="home-latest">{{ tr('最新上架') }}</h2>
+        <div class="tabs" role="tablist" :aria-label="tr('商品類型')">
+          <button type="button" role="tab" :aria-selected="tab === 'all'" :class="{ on: tab === 'all' }" @click="tab = 'all'">{{ tr('全部') }}</button>
+          <button type="button" role="tab" :aria-selected="tab === 'pre'" :class="{ on: tab === 'pre' }" @click="tab = 'pre'">{{ tr('預購') }}</button>
+          <button type="button" role="tab" :aria-selected="tab === 'stock'" :class="{ on: tab === 'stock' }" @click="tab = 'stock'">{{ tr('現貨') }}</button>
         </div>
       </div>
-      <p v-if="loading && !products.length" role="status">正在載入商品…</p>
+      <p v-if="loading && !products.length" role="status">{{ tr('正在載入商品…') }}</p>
       <div v-else-if="latest.length" class="shop-grid"><ProductCard v-for="p in latest" :key="p.id" :product="p" /></div>
-      <p v-else class="shop-empty">這個分類目前沒有商品。</p>
-      <div class="more"><router-link class="shop-button ghost" :to="{ path: '/shop/products', query: tab === 'all' ? {} : { type: tab } }">看更多商品</router-link></div>
+      <p v-else class="shop-empty">{{ tr('這個分類目前沒有商品。') }}</p>
+      <div class="more"><router-link class="shop-button ghost" :to="{ path: '/shop/products', query: tab === 'all' ? {} : { type: tab } }">{{ tr('看更多商品') }}</router-link></div>
     </section>
 
     <div class="two-col">
       <section class="shop-card block closing" aria-labelledby="home-closing">
-        <div class="shop-section-head"><h2 id="home-closing">預購截單倒數</h2><router-link to="/shop/preorders">全部批次 →</router-link></div>
+        <div class="shop-section-head"><h2 id="home-closing">{{ tr('預購截單倒數') }}</h2><router-link to="/shop/preorders">{{ tr('全部批次 →') }}</router-link></div>
         <div v-if="openBatches.length" class="closing-list">
           <router-link v-for="b in openBatches.slice(0, 5)" :key="b.id" :to="batchLink(b)" class="closing-item">
             <div class="thumb"><ProductCover :image="productById.get(b.productId)?.image" /></div>
             <div class="closing-copy">
-              <span class="closing-title">{{ b.productTitle }}<span class="sku">・{{ b.skuLabel }}</span></span>
-              <span class="closing-meta">{{ shortDate(b.deadlineAt) }} 截單・配額剩 {{ b.availableQuota }} 件・{{ money(b.priceTwd) }}</span>
+              <span class="closing-title">{{ b.productTitle }}<span class="sku">{{ tr('・{skuLabel}', { skuLabel: toDisplayString(b.skuLabel) }) }}</span></span>
+              <span class="closing-meta">{{ tr('{deadlineAt} 截單・配額剩 {availableQuota} 件・{priceTwd}', { deadlineAt: toDisplayString(shortDate(b.deadlineAt)), availableQuota: toDisplayString(b.availableQuota), priceTwd: toDisplayString(money(b.priceTwd)) }) }}</span>
             </div>
-            <span class="days">剩 {{ daysLeft(b.deadlineAt) }} 天</span>
+            <span class="days">{{ tr('剩 {deadlineAt} 天', { deadlineAt: toDisplayString(daysLeft(b.deadlineAt)) }) }}</span>
           </router-link>
         </div>
-        <p v-else class="shop-empty">目前沒有開放中的預購批次。</p>
+        <p v-else class="shop-empty">{{ tr('目前沒有開放中的預購批次。') }}</p>
       </section>
       <HomeSections />
       <section class="shop-card block" aria-labelledby="home-works">
-        <div class="shop-section-head"><h2 id="home-works">依作品逛</h2><router-link to="/shop/products">所有商品 →</router-link></div>
+        <div class="shop-section-head"><h2 id="home-works">{{ tr('依作品逛') }}</h2><router-link to="/shop/products">{{ tr('所有商品 →') }}</router-link></div>
         <ul v-if="works.length" class="work-list">
           <li v-for="w in works.slice(0, 8)" :key="w.name"><router-link :to="{ path: '/shop/products', query: { work: w.name } }"><span>{{ w.name }}</span><span class="count">{{ w.count }}</span></router-link></li>
         </ul>
-        <p v-else class="shop-empty">尚未有作品分類。</p>
+        <p v-else class="shop-empty">{{ tr('尚未有作品分類。') }}</p>
       </section>
     </div>
   </div>

@@ -1,6 +1,9 @@
 ﻿import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import ts from 'typescript'
+import { parse as parseSfc } from '@vue/compiler-sfc'
+import { parse as parseTemplate } from '@vue/compiler-dom'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 import zh from '../src/i18n/zh-Hant.ts'
@@ -71,3 +74,40 @@ test('translated rich text reorders named slots and preserves parameter text wit
   assert.deepEqual(translatedParts((_s, p) => p.title as string, 'unused', params), [{ text: params.title }])
 })
 
+
+
+test('Vue UI has no raw Chinese text or attributes and literal tr calls have catalog entries', () => {
+  const root = new URL('../src/', import.meta.url), failures: string[] = []
+  const cjk = /[぀-ヿ㐀-鿿]/
+  const checkScript = (code: string, file: string) => {
+    const ast = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true)
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node) && node.expression.getText(ast) === 'tr') {
+        const first = node.arguments[0]
+        if (first && ts.isStringLiteral(first) && cjk.test(first.text) && !keys[first.text]) failures.push(file + ': missing ' + first.text)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(ast)
+  }
+  for (const relative of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+    const name = relative.replaceAll(String.fromCharCode(92), '/')
+    if (!/\.(vue|ts)$/.test(name) || /^(assets|brand|i18n)\//.test(name)) continue
+    const file = new URL(name, root), source = readFileSync(file, 'utf8')
+    if (name.endsWith('.ts')) { checkScript(source, name); continue }
+    const { descriptor } = parseSfc(source)
+    for (const script of [descriptor.script, descriptor.scriptSetup]) if (script) checkScript(script.content, name)
+    if (!descriptor.template) continue
+    const visit = (node: any) => {
+      if (node.type === 2 && cjk.test(node.content)) failures.push(name + ': raw ' + node.content)
+      if (node.type === 5) checkScript(node.content.content, name)
+      for (const prop of node.props || []) {
+        if (prop.type === 6 && prop.value && cjk.test(prop.value.content)) failures.push(name + ': raw attribute ' + prop.name)
+        if (prop.type === 7 && prop.exp) checkScript(prop.exp.content, name)
+      }
+      for (const child of node.children || []) visit(child)
+    }
+    visit(parseTemplate(descriptor.template.content))
+  }
+  assert.deepEqual(failures, [])
+})

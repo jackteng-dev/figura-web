@@ -3519,5 +3519,13 @@ export const messageKeys: Record<string, string> = {
   "比例：{scale}": "m3518",
   "材質：{materials}": "m3519",
   "類型：{types}": "m3520",
-  "版本：{editions}": "m3521"
+  "版本：{editions}": "m3521",
+  "登入前加入的商品還沒有合併進購物車。請先{cart}完成合併與核對，再結帳。": "m3522",
+  "有商品無法購買，請{cart}調整後再結帳。": "m3523",
+  "請先 {login} 再設定到貨或開賣提醒。": "m3524",
+  "目前庫存 {quantity} 件 · 訂單保留 {reserved} 件 · 可售 {available} 件": "m3525",
+  "目前狀態：{status}（冷靜期至 {coolingUntil}）": "m3526",
+  "部署方式依 API 文件 {guide}：只用本機或自架模型，不需雲端帳號或 API key。模型與私有設定留在 Git 以外；V42 須先由作者受控切換與驗收。": "m3527",
+  "{status} · 版本 {version}": "m3528",
+  "你的評價：{status}": "m3529"
 }

@@ -63,7 +63,7 @@ onMounted(() => {
           <router-link to="/shop/promotions" class="member-link">{{ tr("優惠活動") }}</router-link><router-link v-if="customer.profile" to="/shop/coupons" class="member-link hide-sm">{{ tr("優惠券") }}</router-link><router-link to="/shop/favorites" class="member-link hide-sm">{{ tr("收藏") }}</router-link>
           <router-link v-if="customer.profile" to="/shop/notifications" class="member-link">{{ tr("通知") }}<span v-if="unreadCount" class="notice-count"><span class="visually-hidden">{{ tr("，未讀") }}</span>{{ unreadCount > 99 ? '99+' : unreadCount }}<span class="visually-hidden"> {{ tr("則") }}</span></span></router-link>
           <router-link to="/shop/my-orders" class="member-link hide-sm">{{ tr("我的訂單") }}</router-link>
-          <router-link to="/shop/cart" class="cart-link">{{ tr("購物車") }}<span v-if="cartCount" class="cart-count"><span class="visually-hidden">，</span>{{ cartCount > 99 ? '99+' : cartCount }}<span class="visually-hidden"> {{ tr("件") }}</span></span></router-link>
+          <router-link to="/shop/cart" class="cart-link">{{ tr("購物車") }}<span v-if="cartCount" class="cart-count"><span class="visually-hidden">{{ tr('，') }}</span>{{ cartCount > 99 ? '99+' : cartCount }}<span class="visually-hidden"> {{ tr("件") }}</span></span></router-link>
         </nav>
       </div>
       <nav class="shop-cats" :aria-label='tr("商品分類")'>
