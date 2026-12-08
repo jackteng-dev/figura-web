@@ -17,7 +17,7 @@
   - 實跑時找到並修正的產品問題：關鍵字搜尋遇到標點後的 1 字片段（例如 `-0`、`.2`）會整個查不到（API `CatalogService`）；部署文件漏列 `shop.imports.worker-enabled`，只開匯入不開 worker 會讓匯入一直停在佇列。
   - 腳本本身的修正：label 包住的欄位改用 `field()`／`sel()` 尋找；Strict DTO 不送 `note`；CSV header 去引號；後台發票頁路徑為 `/admin/finance/invoices`；價格匯入只能改草稿商品；未處理的 `waitForResponse` 不再讓程式崩潰而略過清理。
 - **Codex 唯讀審查後修正（業務 e2e 與推播頁）**：
-  - e2e 開始前核對 Vite `/api` 代理目標必須是 loopback（與 `vite.config.ts` 相同來源：環境變數、`.env*`），避免前端在本機、寫入卻被代理到遠端。
+  - e2e 不再連線既有前端：腳本自行以本 repo `vite.config.ts` 在隨機 loopback port 啟動 Vite，並以環境變數強制 `/api` 代理到 `http://127.0.0.1:19092/figura`（Vite loadEnv 中環境變數優先於所有 `.env*`），確認經代理可連到本機 API 後才開始；`SHOP_FRONTEND_URL` 一律拒絕。結束（含失敗）時關閉該 Vite。Codex 最終複核 P1 修正後本機業務 e2e 70 通過／0 失敗／1 略過；結束時關閉 Vite 的修正只驗證了「API 未啟動→60 秒內失敗並關閉 Vite」路徑。
   - 下載等待不再留下未處理的 rejection（可能讓程式中止並略過清理）。
   - 失敗截圖遮住 MFA QR code（`img.qr`，會員安全頁的 QR 也加上 class）。
   - 清理會把付款後未出貨、未退款的合成訂單做模擬退款；做不到時以 SKIP 列出訂單編號，不再當成清理成功。

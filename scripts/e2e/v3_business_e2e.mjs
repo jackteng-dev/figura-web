@@ -1,36 +1,44 @@
 // Commerce V3 business acceptance. Local, isolated demo services ONLY; never run against production.
 // Uses the same runner environment / staff MFA reset as work-e2e-run.sh.reference.
-// Required: PLAYWRIGHT_MODULE_PATH, DEMO_ADMIN_PASSWORD. Optional: SHOP_FRONTEND_URL,
+// Required: PLAYWRIGHT_MODULE_PATH, DEMO_ADMIN_PASSWORD. Optional: E2E_WEB_ROOT (.),
 // PLAYWRIGHT_CHROMIUM_PATH, E2E_OUT (work/e2e-business), FIGURA_API_ROOT,
 // E2E_PYTHON (python), E2E_IMPORT_TIMEOUT_MS (90000).
 // No dependencies installed, DB access, external providers, raw traces or credential files.
 // Missing required feature switches FAIL; SKIP is reserved for explicitly documented limitations.
 import { createRequire } from 'node:module'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import net from 'node:net'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
-const base = new URL(process.env.SHOP_FRONTEND_URL || 'http://127.0.0.1:15176')
-assert(['127.0.0.1', 'localhost'].includes(base.hostname) && ['http:', 'https:'].includes(base.protocol), 'loopback only')
-assert(!base.username && !base.password && base.pathname === '/' && !base.search && !base.hash, 'frontend must be a bare origin')
 assert(process.env.DEMO_ADMIN_PASSWORD, 'DEMO_ADMIN_PASSWORD is required')
-// The browser only sees the loopback frontend; Vite's /api proxy decides where writes really go. Resolve the target
-// with Vite's own loadEnv (the exact parser vite.config.ts uses) for every mode the web root has .env files for,
-// plus dev/preview defaults; hand-parsing dotenv dialects misses syntax Vite accepts.
+// The browser only sees the frontend; Vite's /api proxy decides where writes really go. An already-running frontend
+// cannot be proven to proxy to the local API (it may have been started with another env, config or root), so this
+// runner always starts its own Vite from this repo's vite.config.ts with the loopback API target forced through
+// process.env, which Vite's loadEnv ranks above every .env file. SHOP_FRONTEND_URL is refused, not trusted.
+assert(!process.env.SHOP_FRONTEND_URL, 'refusing: SHOP_FRONTEND_URL is not supported; this runner starts its own loopback frontend')
+const API_TARGET = 'http://127.0.0.1:19092/figura'
+let base, vite
+// The child keeps the event loop alive, so it is stopped explicitly at the end (and on any early exit).
+const stopVite = () => { if (vite && vite.exitCode === null) vite.kill() }
+process.on('exit', stopVite)
 {
   const webRoot = path.resolve(process.env.E2E_WEB_ROOT || '.')
-  const { loadEnv } = await import(pathToFileURL(path.join(webRoot, 'node_modules/vite/dist/node/index.js')).href)
-  const modes = new Set(['production', 'development'])
-  for (const name of fs.readdirSync(webRoot)) { const m = name.match(/^\.env\.(.+?)(\.local)?$/); if (m && m[1] !== 'example' && m[1] !== 'local') modes.add(m[1]) } // modes may contain dots (qa.remote)
-  const targets = [process.env.VITE_API_PROXY_TARGET, 'http://127.0.0.1:19092/figura']
-  for (const mode of modes) targets.push(loadEnv(mode, webRoot, '').VITE_API_PROXY_TARGET)
-  for (const target of targets.filter(Boolean)) {
-    const api = new URL(target)
-    assert(['127.0.0.1', 'localhost', '[::1]'].includes(api.hostname), `refusing: an /api proxy target is not loopback (${api.host})`)
+  const port = await new Promise((resolve, reject) => {
+    const s = net.createServer().once('error', reject).listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)) })
+  })
+  vite = spawn(process.execPath, [path.join(webRoot, 'node_modules/vite/bin/vite.js'), '--config', path.join(webRoot, 'vite.config.ts'),
+    '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: webRoot, stdio: 'ignore',
+    env: { ...process.env, VITE_API_PROXY_TARGET: API_TARGET } })
+  base = new URL(`http://127.0.0.1:${port}/`)
+  let ready = false
+  for (let i = 0; i < 120 && !ready && vite.exitCode === null; i++) {
+    ready = await fetch(new URL('/api/auth/csrf', base)).then(r => r.ok, () => false)
+    if (!ready) await new Promise(r => setTimeout(r, 500))
   }
+  if (!ready) { stopVite(); assert.fail('own loopback frontend (or the local API behind it) did not become ready') }
 }
 const OUT = path.resolve(process.env.E2E_OUT || 'work/e2e-business')
 fs.mkdirSync(OUT, { recursive: true })
@@ -962,4 +970,5 @@ try {
   fs.writeFileSync(path.join(OUT, 'results.json'), redact(JSON.stringify(report, null, 2)))
   console.log(`\nPASS ${passed} / FAIL ${failed} / SKIP ${skipped} -> ${path.join(OUT, 'results.json')}`)
   if (failed) process.exitCode = 1
+  stopVite()
 }
