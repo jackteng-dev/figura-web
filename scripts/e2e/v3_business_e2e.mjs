@@ -22,7 +22,7 @@ assert(process.env.DEMO_ADMIN_PASSWORD, 'DEMO_ADMIN_PASSWORD is required')
   const webRoot = path.resolve(process.env.E2E_WEB_ROOT || '.')
   const targets = [process.env.VITE_API_PROXY_TARGET, 'http://127.0.0.1:19092/figura']
   for (const name of fs.readdirSync(webRoot).filter(n => /^\.env(\..+)?$/.test(n) && n !== '.env.example')) {
-    for (const m of fs.readFileSync(path.join(webRoot, name), 'utf8').matchAll(/^\s*VITE_API_PROXY_TARGET\s*=\s*["']?([^"'\r\n]+)/gm)) targets.push(m[1])
+    for (const m of fs.readFileSync(path.join(webRoot, name), 'utf8').matchAll(/^\s*(?:export\s+)?VITE_API_PROXY_TARGET\s*=\s*["']?([^"'\r\n]+)/gm)) targets.push(m[1])
   }
   for (const target of targets.filter(Boolean)) {
     const api = new URL(target)
