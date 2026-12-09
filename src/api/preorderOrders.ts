@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 import { customerRequest } from './customer'
 import type { Page } from './catalog'
 import type { OrderView } from './orders'
@@ -15,7 +16,7 @@ export interface PreorderOrder {
   balanceDueAt: string | null; balancePaidAt: string | null; payNowTwd: number; schedule: ScheduleNotice[]
   shipment?: Shipment | null
 }
-export const balanceText = (o: PreorderOrder) => o.status === 'REFUNDED' ? '已退款' : o.status === 'CANCELLED' || o.status === 'EXPIRED' ? '訂單已結束，不需付款' : o.balanceStatus === 'NOT_DUE' && o.status !== 'PAID' ? '到貨後通知支付' : ({ NONE: '', NOT_DUE: '訂金已付，到貨後通知尾款', DUE: '待付尾款', PAID: '尾款已付清' }[o.balanceStatus] || '')
+export const balanceText = (o: PreorderOrder) => o.status === 'REFUNDED' ? tr('已退款') : o.status === 'CANCELLED' || o.status === 'EXPIRED' ? tr('訂單已結束，不需付款') : o.balanceStatus === 'NOT_DUE' && o.status !== 'PAID' ? tr('到貨後通知支付') : tr(({ NONE: '', NOT_DUE: '訂金已付，到貨後通知尾款', DUE: '待付尾款', PAID: '尾款已付清' }[o.balanceStatus] || ''))
 export interface PreorderPlace {
   requestId: string; batchId: string; quantity: number; addressId: string; addressVersion: number; expectedSubtotalTwd: number
 }

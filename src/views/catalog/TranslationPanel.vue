@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { translations, saveTranslation, type Translation } from '@/api/i18n'
 import { translationCommands, translationSending, translationResults, resolvedTranslation } from '@/stores/i18nCommands'
@@ -75,7 +76,7 @@ async function save() {
 <template>
  <section v-if="canRead" class="translation-panel">
   <h3>{{tr('人工譯文')}}</h3><p>{{tr('繁體中文為權威內容；留空欄位會退回繁體中文。')}}</p>
-  <div class="tabs" role="tablist" :aria-label="tr('譯文語言')"><button v-for="code in (['en','ja'] as const)" :key="code" role="tab" :aria-selected="lang === code" @click="lang = code">{{code === 'en' ? 'English' : '日本語'}}</button></div>
+  <div class="tabs" role="tablist" :aria-label="tr('譯文語言')"><button v-for="code in (['en','ja'] as const)" :key="code" role="tab" :aria-selected="lang === code" @click="lang = code">{{code === 'en' ? 'English' : tr('日本語')}}</button></div>
   <p v-if="error" role="alert">{{error}}</p><p v-if="message" role="status">{{message}}</p><p v-if="loading" role="status">{{tr('載入中…')}}</p>
   <button type="button" :disabled="loading || sending" @click="load">{{tr('重新載入')}}</button>
   <form @submit.prevent="save">
@@ -87,7 +88,7 @@ async function save() {
     </template>
     <template v-else><label>{{tr('名稱')}}<input v-model="name" maxlength="100"></label><small>{{utf16Length(name)}} / 100 UTF-16</small></template>
    </fieldset>
-   <p v-if="pending" role="status">{{tr('結果待核對，請使用原內容與操作編號重試。')}} {{pending.requestId}}</p>
+   <p v-if="pending" role="status">{{ tr("結果待核對，請使用原內容與操作編號重試。 {requestId}", { requestId: toDisplayString(pending.requestId) }) }}</p>
    <button v-if="canWrite" :disabled="sending || loading || (!ready && !pending)">{{tr(pending ? '重試同一操作' : '儲存譯文')}}</button>
   </form>
  </section>

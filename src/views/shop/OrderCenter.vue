@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
+import { uiLocale, tr } from '@/i18n'
 // 統一訂單中心：現貨與預購在同一個列表。篩選、排序與分頁由伺服器在兩種訂單合併後計算（全域正確）。
 // 詳情、付款、取消、退款、退貨等操作沿用原本的現貨／預購頁（以 ?focus= 帶到該筆）。
 import { computed, onMounted, ref, watch } from 'vue'
@@ -26,7 +28,7 @@ const data = ref<OrderCenterPage>(), busy = ref(false), error = ref('')
 const pages = computed(() => (data.value ? Math.max(1, Math.ceil(data.value.total / data.value.pageSize)) : 1))
 const visibleStages = computed(() => STAGES.filter(s => s === 'ALL' || s === stage.value || (data.value?.counts[s] ?? 0) > 0))
 const imageOf = (productId: string | null) => catalog.products.value.find(p => p.id === productId)?.image
-const time = (v: string) => new Intl.DateTimeFormat('zh-TW', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Taipei' }).format(new Date(v))
+const time = (v: string) => new Intl.DateTimeFormat(uiLocale(), { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Taipei' }).format(new Date(v))
 const kindLabel = { ALL: '全部', STOCK: '現貨', PREORDER: '預購' }
 const sortLabel = { NEWEST: '最新優先', OLDEST: '最舊優先', AMOUNT_DESC: '金額高到低', AMOUNT_ASC: '金額低到高' }
 
@@ -43,7 +45,7 @@ async function load() {
   } catch (e) {
     if (mine !== seq) return
     if (e instanceof CustomerApiError && e.status === 401) { await router.replace('/shop/login'); return }
-    error.value = e instanceof Error ? e.message : '讀取訂單失敗，請重試。'
+    error.value = e instanceof Error ? e.message : tr('讀取訂單失敗，請重試。')
   } finally { if (mine === seq) busy.value = false }
 }
 watch(() => [kind.value, stage.value, sort.value, page.value].join('|'), () => { void load() })
@@ -55,51 +57,51 @@ onMounted(() => { void catalog.load(); void load() })
 
 <template>
  <section class="order-center">
-  <div class="head"><h1>我的訂單</h1><button class="shop-button ghost" :disabled="busy" @click="load">重新整理</button></div>
-  <p class="intro">現貨與預購訂單都在這裡。付款、取消、退貨與出貨進度請點「查看詳情」。</p>
+  <div class="head"><h1>{{ tr('我的訂單') }}</h1><button class="shop-button ghost" :disabled="busy" @click="load">{{ tr('重新整理') }}</button></div>
+  <p class="intro">{{ tr('現貨與預購訂單都在這裡。付款、取消、退貨與出貨進度請點「查看詳情」。') }}</p>
 
   <div class="controls">
-   <div class="kinds" role="group" aria-label="訂單類型">
-    <button v-for="k in KINDS" :key="k" type="button" :aria-pressed="kind === k" :class="{ on: kind === k }" @click="setKind(k)">{{ kindLabel[k] }}</button>
+   <div class="kinds" role="group" :aria-label="tr('訂單類型')">
+    <button v-for="k in KINDS" :key="k" type="button" :aria-pressed="kind === k" :class="{ on: kind === k }" @click="setKind(k)">{{ tr(kindLabel[k]) }}</button>
    </div>
-   <label class="sort">排序<select :value="sort" @change="setSort"><option v-for="s in SORTS" :key="s" :value="s">{{ sortLabel[s] }}</option></select></label>
+   <label class="sort">{{ tr('排序') }}<select :value="sort" @change="setSort"><option v-for="s in SORTS" :key="s" :value="s">{{ tr(sortLabel[s]) }}</option></select></label>
   </div>
-  <nav class="stages" aria-label="訂單狀態">
+  <nav class="stages" :aria-label="tr('訂單狀態')">
    <button v-for="s in visibleStages" :key="s" type="button" :aria-pressed="stage === s" :class="{ on: stage === s }" :data-testid="'stage-' + s" @click="setStage(s)">
-    {{ stageLabel[s] }}<span class="count">{{ data?.counts[s] ?? 0 }}</span>
+    {{ tr(stageLabel[s]) }}<span class="count">{{ data?.counts[s] ?? 0 }}</span>
    </button>
   </nav>
 
-  <p v-if="error" role="alert" class="shop-error">{{ error }} <button class="link" @click="load">重試</button></p>
-  <p v-if="busy && !data" role="status">正在讀取訂單…</p>
+  <p v-if="error" role="alert" class="shop-error">{{ error }} <button class="link" @click="load">{{ tr('重試') }}</button></p>
+  <p v-if="busy && !data" role="status">{{ tr('正在讀取訂單…') }}</p>
   <div v-if="data && !data.items.length" class="empty" data-testid="order-center-empty">
-   <p>{{ stage === 'ALL' && kind === 'ALL' ? '目前沒有訂單。' : '這個篩選條件沒有訂單。' }}</p>
-   <router-link class="shop-button primary" to="/shop/products">去逛逛</router-link>
+   <p>{{ stage === 'ALL' && kind === 'ALL' ? tr('目前沒有訂單。') : tr('這個篩選條件沒有訂單。') }}</p>
+   <router-link class="shop-button primary" to="/shop/products">{{ tr('去逛逛') }}</router-link>
   </div>
 
   <ul v-if="data?.items.length" class="list" :aria-busy="busy">
    <li v-for="o in data.items" :key="o.kind + o.id" class="card" :data-testid="'center-' + o.id">
-    <router-link class="thumb" :to="detailLink(o)" :aria-label="'查看訂單 ' + (o.title || '')"><ProductCover :image="imageOf(o.productId)" /></router-link>
+    <router-link class="thumb" :to="detailLink(o)" :aria-label="tr('查看訂單 {title}', { title: o.title || '' })"><ProductCover :image="imageOf(o.productId)" /></router-link>
     <div class="info">
-     <p class="tags"><span class="tag" :class="o.kind === 'PREORDER' ? 'pre' : 'stock'">{{ o.kind === 'PREORDER' ? '預購' : '現貨' }}</span><span class="stage" :class="'st-' + o.stage">{{ stageLabel[o.stage] }}</span></p>
-     <h2>{{ o.title || '訂單' }}<span v-if="o.lineCount > 1" class="more">等 {{ o.lineCount }} 款</span></h2>
-     <p class="meta">共 {{ o.quantity }} 件 · {{ time(o.createdAt) }} 下單 · 編號 {{ o.id.slice(0, 8) }}</p>
-     <p v-if="o.balanceStatus === 'DUE' && o.status === 'PAID'" class="due" data-testid="balance-due">訂金已付，待付尾款<template v-if="o.balanceDueAt">：請在 {{ time(o.balanceDueAt) }} 前支付</template></p>
-     <p v-else-if="o.stage === 'PENDING_PAYMENT' && o.expiresAt" class="due">請在 {{ time(o.expiresAt) }} 前完成付款</p>
-     <p v-if="o.kind === 'PREORDER' && o.arrivalFrom" class="meta">預計到貨 {{ o.arrivalFrom }} ～ {{ o.arrivalTo }}</p>
-     <p v-if="o.paymentReviewRequired" class="warn">付款通知待人工核對</p>
+     <p class="tags"><span class="tag" :class="o.kind === 'PREORDER' ? 'pre' : 'stock'">{{ o.kind === 'PREORDER' ? tr('預購') : tr('現貨') }}</span><span class="stage" :class="'st-' + o.stage">{{ tr(stageLabel[o.stage]) }}</span></p>
+     <h2>{{ o.title || tr('訂單') }}<span v-if="o.lineCount > 1" class="more">{{ tr('等 {lineCount} 款', { lineCount: toDisplayString(o.lineCount) }) }}</span></h2>
+     <p class="meta">{{ tr('共 {quantity} 件 · {createdAt} 下單 · 編號 {value}', { quantity: toDisplayString(o.quantity), createdAt: toDisplayString(time(o.createdAt)), value: toDisplayString(o.id.slice(0, 8)) }) }}</p>
+     <p v-if="o.balanceStatus === 'DUE' && o.status === 'PAID'" class="due" data-testid="balance-due">{{ tr('訂金已付，待付尾款') }}<template v-if="o.balanceDueAt">{{ tr('：請在 {balanceDueAt} 前支付', { balanceDueAt: toDisplayString(time(o.balanceDueAt)) }) }}</template></p>
+     <p v-else-if="o.stage === 'PENDING_PAYMENT' && o.expiresAt" class="due">{{ tr('請在 {expiresAt} 前完成付款', { expiresAt: toDisplayString(time(o.expiresAt)) }) }}</p>
+     <p v-if="o.kind === 'PREORDER' && o.arrivalFrom" class="meta">{{ tr('預計到貨 {arrivalFrom} ～ {arrivalTo}', { arrivalFrom: toDisplayString(o.arrivalFrom), arrivalTo: toDisplayString(o.arrivalTo) }) }}</p>
+     <p v-if="o.paymentReviewRequired" class="warn">{{ tr('付款通知待人工核對') }}</p>
     </div>
     <div class="end">
      <strong class="total">{{ money(o.totalTwd) }}</strong>
-     <router-link class="shop-button" :class="o.stage === 'PENDING_PAYMENT' ? 'primary' : 'ghost'" :to="detailLink(o)">{{ o.stage === 'PENDING_PAYMENT' ? '前往付款' : '查看詳情' }}</router-link>
+     <router-link class="shop-button" :class="o.stage === 'PENDING_PAYMENT' ? 'primary' : 'ghost'" :to="detailLink(o)">{{ o.stage === 'PENDING_PAYMENT' ? tr('前往付款') : tr('查看詳情') }}</router-link>
     </div>
    </li>
   </ul>
 
-  <nav v-if="data && data.total > data.pageSize" class="pager" aria-label="分頁">
-   <button class="shop-button ghost" :disabled="busy || page <= 1" @click="go({ page: page - 1 })">上一頁</button>
-   <span>第 {{ page }} / {{ pages }} 頁，共 {{ data.total }} 筆</span>
-   <button class="shop-button ghost" :disabled="busy || page >= pages" @click="go({ page: page + 1 })">下一頁</button>
+  <nav v-if="data && data.total > data.pageSize" class="pager" :aria-label="tr('分頁')">
+   <button class="shop-button ghost" :disabled="busy || page <= 1" @click="go({ page: page - 1 })">{{ tr('上一頁') }}</button>
+   <span>{{ tr('第 {page} / {pages} 頁，共 {total} 筆', { page: toDisplayString(page), pages: toDisplayString(pages), total: toDisplayString(data.total) }) }}</span>
+   <button class="shop-button ghost" :disabled="busy || page >= pages" @click="go({ page: page + 1 })">{{ tr('下一頁') }}</button>
   </nav>
  </section>
 </template>

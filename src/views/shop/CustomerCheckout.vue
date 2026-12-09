@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TranslatedText from '@/components/TranslatedText.vue'
+import { toDisplayString } from 'vue'
 import { locale, tr } from '@/i18n'
 import ReferencePrice from '@/components/ReferencePrice.vue'
 // 結帳頁：購物車結帳與「直接購買」共用同一頁。
@@ -221,7 +223,7 @@ async function saveAddressForm(form: AddressWrite) {
   } catch (e) {
     addressBusy.value = false
     if (e instanceof CustomerApiError && e.status === 401) { await toLogin(); return }
-    addressError.value = tr('無法確認登入狀態（') + message(e, tr('連線失敗')) + tr('），地址尚未儲存，請稍後再試。'); return
+    addressError.value = tr('無法確認登入狀態（{reason}），地址尚未儲存，請稍後再試。', { reason: message(e, tr('連線失敗')) }); return
   }
   try {
     await saveAddress(id, form)
@@ -280,7 +282,7 @@ async function submit() {
   catch (e) {
     busy.value = false
     if (e instanceof CustomerApiError && e.status === 401) { if (attempt.value) error.value = tr('登入已失效，請重新登入後用同一操作重試。'); await toLogin(); return }
-    error.value = tr('無法確認登入狀態（') + message(e, tr('連線失敗')) + tr('），請稍後再試；尚未送出訂單。'); return
+    error.value = tr('無法確認登入狀態（{reason}），請稍後再試；尚未送出訂單。', { reason: message(e, tr('連線失敗')) }); return
   }
   // 畫面資料（或未確認操作）不是這位會員的：停止這次送出，改讀這位會員自己的資料與保存紀錄
   if (me.id !== viewOwner || (unknown.value && me.id !== attemptOwner)) { busy.value = false; store.profile = me; if (await load()) error.value = tr('登入的會員已變更，已重新讀取這位會員的結帳資料，請確認後再操作。'); return }
@@ -358,27 +360,27 @@ onMounted(() => { catalog.load(); void load() })
    <p><router-link to="/shop/invoice-settings">{{ tr("發票設定（模擬）→") }}</router-link></p>
    <ol class="steps" :aria-label='tr("結帳步驟")'>
     <li v-if="kind === 'cart'"><router-link to="/shop/cart">{{ tr("1 購物車") }}</router-link></li>
-    <li aria-current="step">{{ kind === 'cart' ? '2' : '1' }} {{ tr("確認訂單") }}</li><li>{{ kind === 'cart' ? '3' : '2' }} {{ tr("付款") }}</li>
+    <li aria-current="step">{{ tr("{value} 確認訂單", { value: toDisplayString(kind === 'cart' ? '2' : '1') }) }}</li><li>{{ tr("{value} 付款", { value: toDisplayString(kind === 'cart' ? '3' : '2') }) }}</li>
    </ol>
   </div>
-  <p v-if="error" role="alert" class="shop-error">{{ tr(error) }} <button v-if="needsReload" type="button" class="link" :disabled="busy" @click="load">{{ tr("重新讀取") }}</button><router-link v-if="unknown" to="/shop/my-orders">{{ tr("到我的訂單核對 →") }}</router-link> <button v-if="unknown" type="button" class="link" @click="abandon">{{ tr("已核對，放棄這次下單") }}</button></p>
+  <p v-if="error" role="alert" class="shop-error">{{ error }} <button v-if="needsReload" type="button" class="link" :disabled="busy" @click="load">{{ tr("重新讀取") }}</button><router-link v-if="unknown" to="/shop/my-orders">{{ tr("到我的訂單核對 →") }}</router-link> <button v-if="unknown" type="button" class="link" @click="abandon">{{ tr("已核對，放棄這次下單") }}</button></p>
   <p v-if="notice" role="status" class="shop-success">{{ tr(notice) }}</p>
   <div v-if="placedId" class="placed" role="status" data-testid="checkout-placed">
    <template v-if="placedOrders.length > 1">
-    <p>{{ tr("已依商品類型拆成") }} {{ placedOrders.length }} {{ tr("張訂單，每張各自付款、各自保留期限：") }}</p>
+    <p>{{ tr("已依商品類型拆成 {length} 張訂單，每張各自付款、各自保留期限：", { length: toDisplayString(placedOrders.length) }) }}</p>
     <ul class="placed-list">
      <li v-for="o in placedOrders" :key="o.id"><span class="tag" :class="o.kind === 'PREORDER' ? 'pre' : 'stock'">{{ o.kind === 'PREORDER' ? tr('預購') : tr('現貨') }}</span> {{ o.title }} · {{ money(o.totalTwd) }} <router-link class="shop-button primary" :to="o.kind === 'STOCK' ? { path: '/shop/orders', query: { pay: o.id } } : detailLink(o)">{{ tr("前往付款") }}</router-link></li>
     </ul>
     <router-link to="/shop/my-orders?stage=PENDING_PAYMENT">{{ tr("到我的訂單查看全部 →") }}</router-link>
    </template>
-   <template v-else><p>{{ tr("訂單已建立（編號") }} {{ placedId.slice(0, 8) }}{{ tr("），請前往付款。") }}</p><button class="shop-button primary" @click="goPay()">{{ tr("前往付款") }}</button></template>
+   <template v-else><p>{{ tr("訂單已建立（編號 {value}），請前往付款。", { value: toDisplayString(placedId.slice(0, 8)) }) }}</p><button class="shop-button primary" @click="goPay()">{{ tr("前往付款") }}</button></template>
   </div>
   <p v-if="loading" role="status">{{ tr("正在讀取結帳資料…") }}</p>
-  <div v-if="!loading && kind === 'cart' && guestUnmerged && !unknown" class="merge-warn top" role="alert" data-testid="checkout-guest-unmerged">{{ tr("登入前加入的商品還沒有合併進購物車。請先") }}<router-link to="/shop/cart">{{ tr("回購物車") }}</router-link>{{ tr("完成合併與核對，再結帳。") }}</div>
+  <div v-if="!loading && kind === 'cart' && guestUnmerged && !unknown" class="merge-warn top" role="alert" data-testid="checkout-guest-unmerged"><TranslatedText :source="'登入前加入的商品還沒有合併進購物車。請先{cart}完成合併與核對，再結帳。'"><template #cart><router-link to="/shop/cart">{{ tr("回購物車") }}</router-link></template></TranslatedText></div>
 
   <!-- 未確認、但商品資料讀不到時仍能重試或核對 -->
   <div v-if="!loading && unknown && attempt && !lines.length" class="pending-box" data-testid="checkout-pending">
-   <p>{{ tr("上一次下單：金額") }} {{ money(amountOf(attempt)) }}{{ tr("。商品資料目前無法讀取，仍可用同一操作重試或到我的訂單核對。") }}</p>
+   <p>{{ tr("上一次下單：金額 {value}。商品資料目前無法讀取，仍可用同一操作重試或到我的訂單核對。", { value: toDisplayString(money(amountOf(attempt))) }) }}</p>
    <button class="shop-button primary" :disabled="busy" @click="submit">{{ tr("用同一操作重試") }}</button>
   </div>
 
@@ -393,23 +395,23 @@ onMounted(() => { catalog.load(); void load() })
     <!-- ① 商品 -->
     <section class="card" aria-labelledby="co-items">
      <div class="card-head"><h2 id="co-items">{{ tr("商品明細") }}</h2><router-link v-if="kind === 'cart' && !unknown" to="/shop/cart" class="edit-link">{{ tr("修改購物車") }}</router-link></div>
-     <p v-if="kind === 'cart' && quote && quote.groups.length > 1" class="split-note" data-testid="checkout-split-note">{{ tr("這次結帳會拆成") }} {{ quote.groups.length }} {{ tr("張訂單：現貨一張、每個預購批次各一張，各自付款，依所選寄送方式出貨。") }}</p>
+     <p v-if="kind === 'cart' && quote && quote.groups.length > 1" class="split-note" data-testid="checkout-split-note">{{ tr("這次結帳會拆成 {length} 張訂單：現貨一張、每個預購批次各一張，各自付款，依所選寄送方式出貨。", { length: toDisplayString(quote.groups.length) }) }}</p>
      <template v-if="quote">
       <div v-for="g in quote.groups" :key="g.key" class="group" :data-testid="'checkout-group-' + g.key">
        <p class="group-head"><span class="tag" :class="g.kind === 'PREORDER' ? 'pre' : 'stock'">{{ g.kind === 'PREORDER' ? tr('預購') : tr('現貨') }}</span> <strong>{{ g.kind === 'PREORDER' ? g.title : tr('現貨訂單') }}</strong>
-        <span v-if="g.arrivalFrom" class="arrival">{{ tr("預計") }} {{ g.arrivalFrom }} ～ {{ g.arrivalTo }} {{ tr("到貨") }}</span><span v-else class="arrival">{{ quote?.deliveryStrategy === 'COMBINED' && quote.groups.length > 1 ? tr('付款後等預購到齊一起寄出') : tr('付款後出貨') }}</span></p>
+        <span v-if="g.arrivalFrom" class="arrival">{{ tr('預計 {arrivalFrom} ～ {arrivalTo} 到貨', { arrivalFrom: toDisplayString(g.arrivalFrom), arrivalTo: toDisplayString(g.arrivalTo) }) }}</span><span v-else class="arrival">{{ quote?.deliveryStrategy === 'COMBINED' && quote.groups.length > 1 ? tr('付款後等預購到齊一起寄出') : tr('付款後出貨') }}</span></p>
        <ul class="lines">
         <li v-for="l in g.lines" :key="l.batchId || l.skuId" class="line" :class="{ issue: l.issue }" :data-testid="'checkout-line-' + (l.batchId || l.skuId)">
          <router-link class="thumb" :to="'/shop/products/' + l.productId" :aria-label="tr('查看商品 {title}', {title: l.title})"><ProductCover :image="imageOf(l.productId)" /></router-link>
-         <div class="line-info"><h3>{{ l.title }}</h3><p>{{ tr("款式：") }}{{ l.label }}</p><p>{{ money(l.unitPriceTwd) }}{{ tr("／件") }}</p><p v-if="l.issue" class="shop-error">{{ l.batchId ? tr('此預購目前無法下單') : issueText(l.issue as any) }}</p></div>
+         <div class="line-info"><h3>{{ l.title }}</h3><p>{{ tr("款式：{label}", { label: toDisplayString(l.label) }) }}</p><p>{{ tr("{value}／件", { value: toDisplayString(money(l.unitPriceTwd)) }) }}</p><p v-if="l.issue" class="shop-error">{{ l.batchId ? tr('此預購目前無法下單') : tr(issueText(l.issue as any)) }}</p></div>
          <span class="qty-text">× {{ l.quantity }}</span>
          <strong class="line-total">{{ money(l.lineTotalTwd) }}</strong>
         </li>
        </ul>
-       <p v-if="!unknown" class="group-total">{{ tr("優惠折抵 −") }}{{ money(g.discountTwd) }}</p>
-       <p v-if="!unknown" class="group-total">{{ tr("點數折抵 −") }}{{ money(g.pointsTwd) }}</p>
-       <p v-if="!unknown" class="group-total">{{ tr("購物金折抵 −") }}{{ money(g.creditTwd) }}</p>
-       <p class="group-total">{{ tr("這張訂單") }} {{ money(g.totalTwd) }}<template v-if="g.payLaterTwd"> {{ tr("· 現在付") }} {{ money(g.payNowTwd) }}{{ tr("，之後付") }} {{ money(g.payLaterTwd) }}</template></p>
+       <p v-if="!unknown" class="group-total">{{ tr("優惠折抵 −{value}", { value: toDisplayString(money(g.discountTwd)) }) }}</p>
+       <p v-if="!unknown" class="group-total">{{ tr("點數折抵 −{value}", { value: toDisplayString(money(g.pointsTwd)) }) }}</p>
+       <p v-if="!unknown" class="group-total">{{ tr("購物金折抵 −{value}", { value: toDisplayString(money(g.creditTwd)) }) }}</p>
+       <p class="group-total">{{ tr("這張訂單") }} {{ money(g.totalTwd) }}<template v-if="g.payLaterTwd"> {{ tr("· 現在付 {value}，之後付 {value1}", { value: toDisplayString(money(g.payNowTwd)), value1: toDisplayString(money(g.payLaterTwd)) }) }}</template></p>
       </div>
      </template>
      <div v-if="kind === 'direct' && !unknown" class="qty-step" role="group" :aria-label='tr("購買數量")'>
@@ -418,7 +420,7 @@ onMounted(() => { catalog.load(); void load() })
      <p v-if="kind === 'direct'" class="fine">{{ tr("只購買這一款，不會改動購物車。") }}</p>
      <p v-if="kind === 'direct' && !validQty" class="shop-error">{{ tr("數量需為 1–99 的整數。") }}</p>
      <p v-if="kind === 'direct' && quote && !quote.ready" class="shop-error">{{ tr("這個商品目前無法購買，請回商品頁重新選擇。") }}</p>
-     <p v-if="kind === 'cart' && quote && !quote.ready" class="shop-error">{{ tr("有商品無法購買，請") }}<router-link to="/shop/cart">{{ tr("回購物車") }}</router-link>{{ tr("調整後再結帳。") }}</p>
+     <p v-if="kind === 'cart' && quote && !quote.ready" class="shop-error"><TranslatedText :source="'有商品無法購買，請{cart}調整後再結帳。'"><template #cart><router-link to="/shop/cart">{{ tr("回購物車") }}</router-link></template></TranslatedText></p>
     </section>
 
     <!-- ② 收件資訊 -->
@@ -445,16 +447,16 @@ onMounted(() => { catalog.load(); void load() })
      <h2 id="co-delivery">{{ tr("配送方式") }}</h2>
      <template v-if="quote">
       <fieldset class="choices" :disabled="busy || unknown"><legend class="sr-only">{{ tr("配送方式") }}</legend>
-       <label v-for="m in quote.methods" :key="m.code" class="choice" :class="{ off: !m.enabled }"><input type="radio" name="ship-method" :value="m.code" v-model="shipMethod" :disabled="!m.enabled" @change="changeShipping" :data-testid="'ship-' + m.code"> <strong>{{ m.name }}</strong><small>{{ m.enabled ? tr('運費 {amount}', {amount: money(m.feeTwd)}) + (m.freeThresholdTwd ? tr('，滿 {amount} 免運', {amount: money(m.freeThresholdTwd)}) : '') : tr('暫停使用') }}</small></label>
+       <label v-for="m in quote.methods" :key="m.code" class="choice" :class="{ off: !m.enabled }"><input type="radio" name="ship-method" :value="m.code" v-model="shipMethod" :disabled="!m.enabled" @change="changeShipping" :data-testid="'ship-' + m.code"> <strong>{{ m.name }}</strong><small>{{ m.enabled ? (m.freeThresholdTwd ? tr('運費 {fee}，滿 {threshold} 免運', { fee: money(m.feeTwd), threshold: money(m.freeThresholdTwd) }) : tr('運費 {amount}', { amount: money(m.feeTwd) })) : tr('暫停使用') }}</small></label>
       </fieldset>
       <label v-if="shipMethod === 'CVS'" class="store">{{ tr("取貨門市") }} <span class="tag">{{ tr("測試門市") }}</span>
-       <select v-model="storeId" data-testid="pickup-store" :disabled="busy || unknown"><option value="">{{ tr("請選擇門市") }}</option><option v-for="s in stores" :key="s.storeId" :value="s.storeId">{{ s.brandName }} {{ s.storeName }}（{{ s.address }}）</option></select>
+       <select v-model="storeId" data-testid="pickup-store" :disabled="busy || unknown"><option value="">{{ tr("請選擇門市") }}</option><option v-for="s in stores" :key="s.storeId" :value="s.storeId">{{ tr('{brandName} {storeName}（{address}）', { brandName: toDisplayString(s.brandName), storeName: toDisplayString(s.storeName), address: toDisplayString(s.address) }) }}</option></select>
        <small>{{ tr("收件人與電話使用下方收件資料；測試門市僅供開發驗收，不是實際超商。") }}</small></label>
       <fieldset v-if="quote.groups.length > 1" class="choices" :disabled="busy || unknown"><legend>{{ tr("寄送方式") }}</legend>
        <label class="choice"><input type="radio" name="ship-strategy" value="SPLIT" v-model="shipStrategy" @change="changeShipping" data-testid="strategy-SPLIT"> <strong>{{ tr("分開寄") }}</strong><small>{{ tr("現貨付款後先寄，預購到貨後再各自寄出（每個包裹各自計運費）") }}</small></label>
        <label class="choice"><input type="radio" name="ship-strategy" value="COMBINED" v-model="shipStrategy" @change="changeShipping" data-testid="strategy-COMBINED"> <strong>{{ tr("一起寄") }}</strong><small>{{ tr("全部到齊後一次寄出（只算一次運費）；現貨會等最晚到貨的預購") }}</small></label>
       </fieldset>
-      <p class="fine" data-testid="shipment-plan">{{ tr("共") }} {{ quote.shipments.length }} {{ tr("個包裹，運費") }} {{ money(quote.shippingTwd) }}{{ tr("。出貨與配送進度為測試物流，不會實際寄送。") }}</p>
+      <p class="fine" data-testid="shipment-plan">{{ tr("共 {length} 個包裹，運費 {value}。出貨與配送進度為測試物流，不會實際寄送。", { length: toDisplayString(quote.shipments.length), value: toDisplayString(money(quote.shippingTwd)) }) }}</p>
      </template>
      <p v-else class="fine">{{ unknown ? tr("將以原操作的配送方式重試。") : tr("正在讀取配送方式…") }}</p>
     </section>
@@ -470,18 +472,18 @@ onMounted(() => { catalog.load(); void load() })
      <p v-if="couponError" role="alert" class="shop-error">{{ tr(couponError) }}</p>
      <p v-if="unknown" class="fine">{{ tr("下單結果未確認，將以原優惠碼與會員券重試；下方最新報價不代表原訂單分攤。") }}</p>
      <template v-else-if="quote && !needsReload">
-      <ul><li v-for="(p, i) in appliedLines" :key="i">{{ tr("已套用：") }}{{ p.label }} · −{{ money(p.amountTwd) }}</li></ul>
-      <ul :aria-label='tr("未套用優惠原因")'><li v-for="(p, i) in quote.promotions.rejected" :key="i">{{ p.name || p.code || tr('會員券') }}：{{ p.reason }}</li></ul>
+      <ul><li v-for="(p, i) in appliedLines" :key="i">{{ tr("已套用：{label} · −{value}", { label: toDisplayString(p.label), value: toDisplayString(money(p.amountTwd)) }) }}</li></ul>
+      <ul :aria-label='tr("未套用優惠原因")'><li v-for="(p, i) in quote.promotions.rejected" :key="i">{{ tr('{value}：{reason}', { value: toDisplayString(p.name || p.code || tr('會員券')), reason: toDisplayString(p.reason) }) }}</li></ul>
      </template>
     </section>
     <section v-if="quote" class="card" aria-labelledby="co-loyalty">
      <h2 id="co-loyalty">{{ tr("點數與購物金") }}</h2>
      <p class="fine">{{ tr("1 點折 1 元，先折點數再折購物金，每張訂單至少支付 1 元；訂金制只折尾款。可用額度與實際分攤以伺服器最新報價為準。") }}<router-link to="/shop/member">{{ tr("會員中心") }}</router-link></p>
      <fieldset class="choices" :disabled="busy || unknown || loading || needsReload">
-      <label for="checkout-points">{{ tr("使用點數（可用") }} {{ quote.pointsBalance }} {{ tr("點）") }}</label><div class="coupon-entry"><input id="checkout-points" v-model.number="pointsToUse" type="number" min="0" :max="Math.min(99999999, quote.pointsBalance)" step="1" inputmode="numeric" @change="changeTender('POINTS')"><button type="button" class="shop-button" @click="changeTender('POINTS', true)">{{ tr("全部使用點數") }}</button></div>
-      <label for="checkout-credit">{{ tr("使用購物金（可用") }} {{ money(quote.creditBalance) }}）</label><div class="coupon-entry"><input id="checkout-credit" v-model.number="creditToUse" type="number" min="0" :max="Math.min(99999999, quote.creditBalance)" step="1" inputmode="numeric" @change="changeTender('CREDIT')"><button type="button" class="shop-button" @click="changeTender('CREDIT', true)">{{ tr("全部使用購物金") }}</button></div>
+      <label for="checkout-points">{{ tr("使用點數（可用 {pointsBalance} 點）", { pointsBalance: toDisplayString(quote.pointsBalance) }) }}</label><div class="coupon-entry"><input id="checkout-points" v-model.number="pointsToUse" type="number" min="0" :max="Math.min(99999999, quote.pointsBalance)" step="1" inputmode="numeric" @change="changeTender('POINTS')"><button type="button" class="shop-button" @click="changeTender('POINTS', true)">{{ tr("全部使用點數") }}</button></div>
+      <label for="checkout-credit">{{ tr('使用購物金（可用 {creditBalance}）', { creditBalance: toDisplayString(money(quote.creditBalance)) }) }}</label><div class="coupon-entry"><input id="checkout-credit" v-model.number="creditToUse" type="number" min="0" :max="Math.min(99999999, quote.creditBalance)" step="1" inputmode="numeric" @change="changeTender('CREDIT')"><button type="button" class="shop-button" @click="changeTender('CREDIT', true)">{{ tr("全部使用購物金") }}</button></div>
      </fieldset>
-     <p v-if="unknown && attempt?.kind === 'cart'" class="fine">{{ tr("下單結果未確認，將以原操作的點數") }} {{ attempt.body.pointsToUse || 0 }} {{ tr("點、購物金") }} {{ money(attempt.body.creditToUse || 0) }} {{ tr("重試；目前餘額不代表原訂單的折抵結果。") }}</p>
+     <p v-if="unknown && attempt?.kind === 'cart'" class="fine">{{ tr("下單結果未確認，將以原操作的點數 {value} 點、購物金 {value1} 重試；目前餘額不代表原訂單的折抵結果。", { value: toDisplayString(attempt.body.pointsToUse || 0), value1: toDisplayString(money(attempt.body.creditToUse || 0)) }) }}</p>
     </section>
     <section class="card" aria-labelledby="co-pay">
      <h2 id="co-pay">{{ tr("付款方式") }}</h2>
@@ -493,7 +495,7 @@ onMounted(() => { catalog.load(); void load() })
    <aside class="panel" aria-labelledby="co-summary">
     <h2 id="co-summary">{{ tr("訂單金額") }}</h2>
     <p v-if="needsReload && !unknown" class="fine warn" role="status">{{ tr("報價尚未更新，下方為上次報價。請重新讀取後再確認下單。") }}</p>
-    <div v-if="kind === 'cart' && quote && quote.groups.length > 1" class="sum-row"><span>{{ tr("訂單數") }}</span><span>{{ quote.groups.length }} {{ tr("張") }}</span></div>
+    <div v-if="kind === 'cart' && quote && quote.groups.length > 1" class="sum-row"><span>{{ tr("訂單數") }}</span><span>{{ tr("{length} 張", { length: toDisplayString(quote.groups.length) }) }}</span></div>
     <div v-if="!unknown && quote" class="sum-row"><span>{{ tr("商品小計") }}</span><span>{{ money(quote.subtotalTwd) }}</span></div>
     <template v-if="quote && quote.payLaterTwd > 0 && !unknown"><div class="sum-row" data-testid="pay-now"><span>{{ tr("下單後先付（含訂金）") }}</span><span>{{ money(quote.payNowTwd) }}</span></div><div class="sum-row"><span>{{ tr("預購尾款（到貨通知後付）") }}</span><span>{{ money(quote.payLaterTwd) }}</span></div></template>
     <div class="sum-row"><span>{{ tr("運費") }}</span><span data-testid="shipping-fee">{{ unknown ? tr('依原操作（已含在應付金額）') : money(quote ? quote.shippingTwd : 0) }}</span></div>
@@ -501,7 +503,7 @@ onMounted(() => { catalog.load(); void load() })
     <div v-if="quote && !unknown" class="sum-row"><span>{{ tr("點數折抵") }}</span><span>−{{ money(quote.pointsTwd) }}</span></div>
     <div v-if="quote && !unknown" class="sum-row"><span>{{ tr("購物金折抵") }}</span><span>−{{ money(quote.creditTwd) }}</span></div>
     <div class="sum-row total"><span>{{ tr("應付金額") }}</span><strong data-testid="order-total">{{ money(subtotal) }}<ReferencePrice :twd="subtotal" notice /></strong></div>
-    <div v-if="selectedAddress" class="mini-ship">{{ tr("寄送給") }} {{ selectedAddress.recipientName }}・{{ selectedAddress.city }}{{ selectedAddress.district }}</div>
+    <div v-if="selectedAddress" class="mini-ship">{{ tr('寄送給 {recipientName}・{city}{district}', { recipientName: toDisplayString(selectedAddress.recipientName), city: toDisplayString(selectedAddress.city), district: toDisplayString(selectedAddress.district) }) }}</div>
     <button class="shop-button primary submit" data-testid="checkout-submit" :disabled="!canSubmit" @click="submit">{{ busy ? tr('處理中…') : unknown ? tr('用同一操作重試') : tr('確認下單') }}</button>
     <p v-if="!unknown && !selectedAddress" class="fine warn">{{ tr("請先選擇或新增收件地址。") }}</p>
     <p class="fine">{{ tr("按下「確認下單」才會建立訂單並保留庫存／預購配額 30 分鐘（預購不超過截單時間），請在時限內完成付款，逾時自動取消。多張訂單會一起建立，任一張無法建立就全部不建立。") }}</p>

@@ -111,15 +111,15 @@ const pages = computed(() => { const n = pageCount.value, c = page.value; const 
 const heading = computed(() => q.value ? tr('搜尋結果：{query}', {query: q.value}) : category.value || work.value || brand.value || tr(type.value === 'stock' ? '現貨商品' : type.value === 'pre' ? '預購中商品' : type.value === 'out' ? '已售完商品' : '所有商品'))
 const chips = computed(() => [
   ...(['categoryId', 'brandId', 'workId'] as const).flatMap((key, i) => list(key).length ? [{k: key, label: list(key).map(id => [facets.value?.categories, facets.value?.brands, facets.value?.works][i]?.find(x => x.value === id)?.label || id).join(', ')}] : []),
-  q.value && { k: 'q', label: tr('關鍵字：') + q.value },
+  q.value && { k: 'q', label: tr('關鍵字：{query}', { query: q.value }) },
   type.value && { k: 'type', label: tr(AVAILABILITY_LABELS[TYPES[type.value]] || type.value) },
   category.value && { k: 'category', label: category.value },
   work.value && { k: 'work', label: work.value },
   brand.value && { k: 'brand', label: brand.value },
-  list('scale').length && { k: 'scale', label: tr('比例：') + list('scale').map(x => tr(scaleLabel(x))).join('、') },
-  list('material').length && { k: 'material', label: tr('材質：') + list('material').map(x => tr(MATERIAL_LABELS[x] || x)).join('、') },
-  list('ptype').length && { k: 'ptype', label: tr('類型：') + list('ptype').map(x => tr(TYPE_LABELS[x] || x)).join('、') },
-  list('edition').length && { k: 'edition', label: tr('版本：') + list('edition').map(x => tr(EDITION_LABELS[x] || x)).join('、') },
+  list('scale').length && { k: 'scale', label: tr('比例：{scale}', { scale: list('scale').map(x => tr(scaleLabel(x))).join('、') }) },
+  list('material').length && { k: 'material', label: tr('材質：{materials}', { materials: list('material').map(x => tr(MATERIAL_LABELS[x] || x)).join('、') }) },
+  list('ptype').length && { k: 'ptype', label: tr('類型：{types}', { types: list('ptype').map(x => tr(TYPE_LABELS[x] || x)).join('、') }) },
+  list('edition').length && { k: 'edition', label: tr('版本：{editions}', { editions: list('edition').map(x => tr(EDITION_LABELS[x] || x)).join('、') }) },
   str('limited') === '1' && { k: 'limited', label: tr('只看限定') },
   (minP.value || maxP.value) && { k: 'price', label: `NT$ ${minP.value || 0}–${maxP.value || '∞'}` }
 ].filter(Boolean) as { k: string; label: string }[])
@@ -135,7 +135,7 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
 
 <template>
   <section class="list-page">
-    <nav class="shop-crumbs" :aria-label='tr("麵包屑")'><router-link to="/shop">{{ tr("首頁") }}</router-link> ／ <span>{{ heading }}</span></nav>
+    <nav class="shop-crumbs" :aria-label='tr("麵包屑")'><router-link to="/shop">{{ tr("首頁") }}</router-link> {{ tr('／') }} <span>{{ heading }}</span></nav>
     <div class="list-head">
       <h1>{{ heading }}</h1>
       <span class="total" role="status">{{tr('共 {count} 件商品', {count: total})}}</span>
@@ -209,7 +209,7 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
         <div class="toolbar">
           <template v-if="chips.length">
             <span class="muted">{{ tr("已選：") }}</span>
-            <button v-for="c in chips" :key="c.k" type="button" class="chip" :aria-label="tr('移除條件 {label}', {label: c.label})" @click="clearChip(c.k)">{{ c.label }} ✕</button>
+            <button v-for="c in chips" :key="c.k" type="button" class="chip" :aria-label="tr('移除條件 {label}', { label: c.label })" @click="clearChip(c.k)">{{ c.label }} ✕</button>
             <router-link to="/shop/products" class="clear">{{ tr("清除全部") }}</router-link>
           </template>
           <span v-else class="muted">{{ tr("瀏覽全部商品") }}</span>
@@ -226,7 +226,7 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
         </div>
 
         <p v-if="loading && !products.length" role="status">{{ tr("正在載入商品…") }}</p>
-        <div v-else-if="error" role="alert" class="shop-error">{{ tr(error) }} <button class="shop-button" @click="run">{{ tr("重新載入") }}</button></div>
+        <div v-else-if="error" role="alert" class="shop-error">{{ error }} <button class="shop-button" @click="run">{{ tr("重新載入") }}</button></div>
         <div v-else-if="!products.length && !chips.length" class="shop-empty" role="status">{{ tr("目前沒有上架商品，歡迎稍後再來看看。") }}</div>
         <div v-else-if="!products.length" class="shop-empty" role="status">{{ tr("沒有符合條件的商品。") }}<router-link to="/shop/products">{{ tr("清除條件 →") }}</router-link></div>
         <div v-else class="shop-grid" :aria-busy="loading"><ProductCard v-for="p in products" :key="p.id" :product="p" /></div>

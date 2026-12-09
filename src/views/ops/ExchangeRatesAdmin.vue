@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { adminRates, saveRate, type AdminRates, type RateHistory } from '@/api/i18n'
 import { rateCommands, rateSending, rateResults, resolvedRate } from '@/stores/i18nCommands'
@@ -88,7 +89,7 @@ watch(() => rateResults.get(actor.value), async result => {
   <button :disabled="loading || busy" @click="load()">{{tr('重新載入')}}</button>
   <h2>{{tr('目前匯率')}}</h2><ul><li v-for="rate in data?.current" :key="rate.currency">1 {{rate.currency}} = {{rate.twdPerUnit}} TWD · {{rate.effectiveAt}}</li></ul>
   <form v-if="canWrite" @submit.prevent="submit"><fieldset :disabled="busy || !!pending"><label>{{tr('幣別')}}<select v-model="currency"><option>USD</option><option>JPY</option></select></label><label>{{tr('每單位外幣的新台幣金額')}}<input v-model="twdPerUnit" inputmode="decimal" pattern="[0-9]{1,10}(\.[0-9]{1,8})?" required></label><label>{{tr('生效時間（台北，留空為現在）')}}<input v-model="effectiveAt" type="datetime-local" step="60"></label><label>{{tr('原因')}}<textarea v-model="note" maxlength="2000" required /></label></fieldset>
-   <p v-if="pending" role="status">{{tr('結果待核對，請使用原內容與操作編號重試。')}} {{pending.currency}} {{pending.twdPerUnit}} · {{pending.requestId}}</p>
+   <p v-if="pending" role="status">{{ tr("結果待核對，請使用原內容與操作編號重試。 {currency} {twdPerUnit} · {requestId}", { currency: toDisplayString(pending.currency), twdPerUnit: toDisplayString(pending.twdPerUnit), requestId: toDisplayString(pending.requestId) }) }}</p>
    <button :disabled="busy">{{tr(pending ? '重試同一操作' : '新增匯率')}}</button></form>
   <h2>{{tr('匯率歷史')}}</h2><div class="table-wrap"><table><thead><tr><th>{{tr('幣別')}}</th><th>{{tr('原值')}}</th><th>{{tr('新值')}}</th><th>{{tr('生效時間')}}</th><th>{{tr('原因')}}</th><th>{{tr('操作者')}}</th><th>{{tr('建立時間')}}</th></tr></thead><tbody><tr v-for="row in data?.history.items" :key="row.id"><td>{{row.currency}}</td><td>{{row.previousTwdPerUnit ?? '—'}}</td><td>{{row.twdPerUnit}}</td><td>{{row.effectiveAt}} <span v-if="row.scheduled">{{tr('排程中')}}</span></td><td>{{row.note}}</td><td>{{row.createdBy}}</td><td>{{row.createdAt}}</td></tr></tbody></table></div>
   <nav :aria-label="tr('分頁')"><button :disabled="loading || page <= 1" @click="load(page - 1)">{{tr('上一頁')}}</button> {{page}} <button :disabled="loading || !data || page * data.history.pageSize >= data.history.total" @click="load(page + 1)">{{tr('下一頁')}}</button></nav>

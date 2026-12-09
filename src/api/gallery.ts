@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 import api from '@/api/api'
 import type { ProductImage } from './catalog'
 export type ImageType='MAIN'|'ANGLE'|'FACE'|'DETAIL'|'SCENE'|'REAR'
@@ -16,7 +17,7 @@ export async function commandGallery(id:string,input:GalleryCommand){
 }
 export async function publicGallery(id:string):Promise<GalleryImage[]>{
  const response=await fetch(`/api/catalog/products/${encodeURIComponent(id)}/image`,{credentials:'same-origin',signal:AbortSignal.timeout(5000)})
- const result=await response.json();if(!response.ok||result.code!==0)throw new Error('更多商品圖片暫時無法載入。')
+ const result=await response.json();if(!response.ok||result.code!==0)throw new Error(tr('更多商品圖片暫時無法載入。'))
  return result.data
 }
 export const imageTypeLabel:Record<ImageType,string>={MAIN:'完整主圖',ANGLE:'另一視角',FACE:'臉部特寫',DETAIL:'配件／底座特寫',SCENE:'情境展示',REAR:'已定稿背面'}

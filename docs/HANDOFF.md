@@ -1,5 +1,66 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-08：V3 最終功能補齊（`feat/v3-final-activation`）
+
+- **整體交接**：figura-api `docs/commerce-v3/COMMERCE_V3_FINAL_ACTIVATION_HANDOFF.md`。
+- **翻譯**：合併 `feat/v3-i18n-ui`（下節）。新增 `scripts/i18n_audit.py`（模板中無法翻譯的中文必須為 0）與 `scripts/i18n_add.py`（同步新增四份字典）。
+- **匯率**：參考價說明改在前端依目前語系組句，並顯示匯率來源（自動來源名稱或「人工設定」），不再直接顯示 API 的中文原文。
+- **推播**：`public/push-sw.js` 改為顯示伺服器送來的安全標題、內文與 tag，點擊只開啟同源的 `/shop/` 路徑（其餘一律導向通知中心），並優先切換到已開啟的分頁。推播裝置頁依 `/push/config` 的 `delivery` 顯示「模擬」或「實際送達」的說明。
+- **App Links 備援頁**：`/app/oidc/:provider/callback`。App 沒有接手這個連結時（未安裝或在電腦上），顯示說明並提供網站登入連結；不讀取 code，並把 code 從瀏覽器紀錄中移除。`/.well-known/assetlinks.json` 需要 App 簽章指紋，由伺服器端提供（見 API `OAUTH_PUSH_SETUP.md`）。
+- **CI**：OSV-Scanner（PR 只在新增漏洞時失敗）、Dependabot（npm PR 需要 contract switch）。
+- **依賴**：vue-i18n 11.4.22 在獨立分支 `chore/vue-i18n-11.4.22`，會修改 `package-lock.json`，需要 contract switch。
+- **AI e2e**：新增英文、日文智慧搜尋；llama.cpp 後端 18/18。
+- **驗證**：build（vue-tsc）通過、`npm test` 94/94、i18n audit 模板 0；在瀏覽器確認備援頁會清除 code。
+- **業務 e2e**：`scripts/e2e/v3_business_e2e.mjs`（Codex 撰寫，Claude 實跑修正）。走完 16 個業務流程：優惠、會員、採購四眼審核、多倉調撥、盤點、匯入匯出、財務與模擬發票、評價、推薦、個資、風控、MFA、英日與幣別、3D、AI fallback、通知／推播／第三方登入顯示。
+  - 執行方式：本機的 `work/e2e-business-run.sh`（被 Git 忽略；會重設 shop_admin MFA、確認 DB 名稱為 figura_shop_demo）。API 用 launch 設定 `figura-api-business-e2e`，在 V3 開關之外另需 `SHOP_FULFILLMENT_MOCK_ENABLED`、`SHOP_REFUNDS_MOCK_ENABLED`、`SHOP_IMPORTS_WORKER_ENABLED`、`SHOP_IMAGES_ENABLED`。不可與 API 整合測試同時執行。
+  - 結果：**70 PASS／0 FAIL／1 SKIP**。SKIP 的是個資實際匿名化：伺服器固定 7 天冷靜期，已驗證提早執行會回 409。
+  - 實跑時找到並修正的產品問題：關鍵字搜尋遇到標點後的 1 字片段（例如 `-0`、`.2`）會整個查不到（API `CatalogService`）；部署文件漏列 `shop.imports.worker-enabled`，只開匯入不開 worker 會讓匯入一直停在佇列。
+  - 腳本本身的修正：label 包住的欄位改用 `field()`／`sel()` 尋找；Strict DTO 不送 `note`；CSV header 去引號；後台發票頁路徑為 `/admin/finance/invoices`；價格匯入只能改草稿商品；未處理的 `waitForResponse` 不再讓程式崩潰而略過清理。
+- **Codex 唯讀審查後修正（業務 e2e 與推播頁）**：
+  - e2e 不再連線既有前端：腳本自行以本 repo `vite.config.ts` 在隨機 loopback port 啟動 Vite，並以環境變數強制 `/api` 代理到 `http://127.0.0.1:19092/figura`（Vite loadEnv 中環境變數優先於所有 `.env*`），確認經代理可連到本機 API 後才開始；`SHOP_FRONTEND_URL` 一律拒絕。結束（含失敗）時關閉該 Vite。Codex 最終複核 P1 修正後本機業務 e2e 70 通過／0 失敗／1 略過；2026-12-09 以 `de67d75` 重跑：正常完成 70／0／1、107 秒 exit 0；中途致命錯誤 exit 1；API 未啟動 exit 1；三種情況結束後都沒有殘留 Vite 程序。
+  - **Web Push 已知問題（正式啟用阻擋條件）**：登出只呼叫 `/auth/logout`，不刪除推播裝置也不取消瀏覽器訂閱；共用瀏覽器登出後仍會收到舊帳號通知。見 figura-api `COMMERCE_V3_FINAL_ACTIVATION_HANDOFF.md` 第 15 節。
+  - 下載等待不再留下未處理的 rejection（可能讓程式中止並略過清理）。
+  - 失敗截圖遮住 MFA QR code（`img.qr`，會員安全頁的 QR 也加上 class）。
+  - 清理會把付款後未出貨、未退款的合成訂單做模擬退款；做不到時以 SKIP 列出訂單編號，不再當成清理成功。
+  - 匯出斷言改用 RFC 4180 解析，精確核對該 SKU 那一列的價格。
+  - 推播裝置頁：伺服器為 REAL 時，不再固定顯示「只有模擬」（新增 m3539）。
+  - 重跑業務 e2e：**70 PASS／0 FAIL／1 SKIP**；build、`npm test` 95/95、i18n 模板 audit 0。
+- **英日手機目視（375px，本機）**：首頁、商品列表的英日版面沒有水平溢出。另修正瀏覽器分頁標題：英日文頁面原本顯示伺服器的中文標題，現在由 `src/seo/tabTitle.ts` 依 UI 字典翻譯固定片段（新增 m3537–m3538）；商品名稱屬於內容，不經 UI 字典；og:title 與 SEO 不變。測試 `tests/seo-title.test.ts`。
+- **未完成**：本機隔離資料庫沒有上架中的展示商品，商品詳情頁與結帳頁的英日目視只由業務 e2e 的英日步驟涵蓋，未逐頁人工檢查。
+
+## 2026-12-08：Web 全介面英日翻譯完成（本機，不 push）
+
+- 完成員工後台商品／庫存／採購、訂單／配送／退貨、預購、報表／財務、會員／行銷、客服／通知、權限／安全與共用版型的介面文字、提示、選項、狀態標籤及可及屬性翻譯。修正稽核內嵌狀態、報表退款原因等遺漏，具變數句子與跨連結句子可依英日語序重排。
+- 相對任務起點 cf761d7 共處理 162 檔：160 個 src 檔案（含 116 個 Vue 元件）、1 個新增測試與 HANDOFF；其中包括前次中斷留下的正確修改。
+- 共新增 2591 則訊息（m0939–m3529），字典總數 3526；messageKeys／zh-Hant／en／ja 的 ID 集合與具名參數完全相同。原先 935 個訊息的來源、ID 與三語內容均保持不變，預設繁中不變。
+- 最終驗證：python scripts/i18n_audit.py exit 0；模板 1747 段／102 檔 → 0／0；script 未登錄字串 901 段／120 檔 → 15／13。npm.cmd run build 通過（vue-tsc＋Vite）；npm.cmd test 94/94；git diff --check 通過。測試增加字典一致性、實際三語切換、具名文字／插槽安全與 AST 全模板漏翻檢查，原測試意圖未修改。
+- 15 段 script audit 殘留逐項分類：API 錯誤比對／AI 內容識別字串（7）、API 生效時間占位符（1）、內部分組鍵「未定」（1）、API 優惠碼的括號組合（1）、會送入 API 的公開尾款說明預填（1）、圖片 alt 去重識別字串（1）、audit 正規表示式未解碼換行跳脫而誤報的完整 tr 訊息（3）。沒有以移除掃描或抑制規則方式讓 audit 通過。
+- 刻意不翻譯：API 原值／商品／政策／使用者與模型產生內容、伺服器錯誤原文、測試固定值、匯入匯出的 CSV／Excel header，以及 Figura／SKU／UUID／TWD／MOCK／MFA／TOTP 等專有名詞。維持資料契約與原文，避免語系改變 API 請求或匯入格式。API 自帶譯文仍依既有機制呈現。
+- 保護範圍：src/assets/、package.json、package-lock.json 無變更；未連接 DB、未操作其他工作目錄、未新增套件。分為翻譯核心、顧客商店、員工後台三個本機 commit，皆附 Codex Co-Authored-By；依使用者指示不 push／PR／merge。
+- 未完成／限制：沒有已知未完成的介面翻譯項目；本輪未跑瀏覽器或真 API E2E／人工英日文逐頁目視驗收，不宣稱部署或實際收款／物流。build 仍有原本 simplebar 非 module 與大 bundle 警告。後續可在隔離本機 API 補英日文桌面／手機逐頁驗收。
+
+
+## 2026-12-08：顧客商店介面翻譯保存點
+
+- 完成 /shop 商品／預購、購物車／結帳、付款、收藏、會員、通知、客服、隱私與安全等頁面的原始介面文字與靜態屬性翻譯。具變數的句子使用單一具名訊息，夾有連結／強調的句子使用 TranslatedText 具名插槽。
+- 補正 AI fallback 於顯示點翻譯、完整收藏可及名稱、價格起價語序；API 商品／政策／使用者內容與錯誤回覆原文不翻譯，避免 tr(error) 意外把伺服器內容當訊息 key。
+- 字典追加完整句子後共 3526 則（相對任務起點新增 2591 則，m0939–m3529）；原有 key 不改號，三個語系與來源 key 集合／參數一致。
+- 驗證：npm.cmd run build（含 vue-tsc）通過；npm.cmd test 94/94；python scripts/i18n_audit.py exit 0（模板 0，script 15）。新增 AST 回歸檢查所有 Vue 模板，包含字典已存在但忘記 tr 的原始文字。
+- 下一步：保存員工後台與共用版型區域，核對受保護路徑及最終乾淨 status。不 push，不開 PR。
+
+
+## 2026-12-08：Web 介面英日翻譯核心（feat/v3-i18n-ui，本機續作）
+
+- 保留中斷執行留下的修改；只操作本 worktree，依本次指示不 push、不開 PR、不 merge。
+- 已核對 GitHub main 為 aeeeb9915402bf688ec4414c45cc51baf8ffea29，與 origin/main 一致；已透過連線 GitHub 工具讀取遠端 HANDOFF。CLI fetch 因共用 Git 中繼資料權限受阻，未同步或重置工作分支。
+- 第一個保存點：補齊 en／ja／zh-Hant／messageKeys、純文字翻譯橋接、具名插槽元件及 API fallback／UI helper 翻譯。來源常數留到顯示點翻譯；API 原內容、CSV 契約與表單資料保留。
+- 起始 audit（前次保存在忽略路徑的 before.json）：模板 1747 段／102 檔；script 901 段／120 檔。續作初始：模板 0、script 15；目前模板 0、script 15，audit exit 0。
+- 目前字典共 3518 則（新增 2583 則，m0939–m3521），四檔 ID 與具名參數完全一致。新增回歸測試涵蓋實際 vue-i18n 切換、插槽位置、安全文字參數及 CSV header 保留。
+- 驗證：npm.cmd run build（vue-tsc＋Vite）通過；npm.cmd test 93/93；額外 AST 檢查模板原始中文 0、缺少字典的 tr 字面值 0。Windows 以已安裝的 uv Python 3.15 完整路徑執行 scripts/i18n_audit.py；python 不在 PATH。
+- 尚未完成此保存點：顧客／員工元件修改仍在工作樹，接續按區域保存，最後重跑完整檢查並記錄結果。未執行瀏覽器／真 API E2E，不宣稱已部署。
+- 既有 build 警告：index.html 的 simplebar 非 module script、部分 bundle 大於 500 kB；未改 src/assets/、package.json、package-lock.json。
+
+
 
 
 ## 2026-12-02：商品列表搜尋競態修正（`feat/v3-integration`）

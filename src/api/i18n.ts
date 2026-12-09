@@ -4,7 +4,7 @@ export interface Translation { locale: 'en' | 'ja'; title: string | null; descri
 export interface TranslationWrite { requestId: string; expectedVersion: number; title?: string; description?: string; specNote?: string; name?: string }
 export const translations = async (kind: 'products' | 'masters', id: string) => (await api.get<unknown, {data: Translation[]}>(`/admin/${kind}/${encodeURIComponent(id)}/translations`)).data
 export const saveTranslation = async (kind: 'products' | 'masters', id: string, locale: 'en' | 'ja', body: TranslationWrite) => (await api.put<unknown, {data: {translation: Translation; replayed: boolean}}>(`/admin/${kind}/${encodeURIComponent(id)}/translations/${locale}`, body)).data
-export interface Rate { currency: ReferenceCurrency; twdPerUnit: string; effectiveAt: string; rateId: string }
+export interface Rate { currency: ReferenceCurrency; twdPerUnit: string; effectiveAt: string; rateId: string; source?: string; sourceUrl?: string | null }
 export interface PublicRates { base: 'TWD'; rates: Rate[]; notice: string; rounding: {USD: number; JPY: number} }
 export interface RateHistory { id: string; currency: ReferenceCurrency; twdPerUnit: string; previousTwdPerUnit: string | null; effectiveAt: string; note: string; createdBy: number; createdAt: string; scheduled: boolean }
 export interface AdminRates { current: Rate[]; history: {items: RateHistory[]; page: number; pageSize: number; total: number} }

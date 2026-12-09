@@ -31,12 +31,12 @@ const crumb = computed(() => {
   if (route.path === '/home') return ['工作首頁']
   if (route.path === '/admin/user/info') return ['我的帳號', '基本資料']
   const title = menuLabels[route.path] || String(route.meta.title || '')
-  const group = route.path.startsWith('/admin/promotions/') ? '行銷' : route.path.startsWith('/admin/members/') ? '會員管理' : GROUP_OF[route.path]
+  const group = route.path.startsWith('/admin/promotions/') ? tr('行銷') : route.path.startsWith('/admin/members/') ? tr('會員管理') : GROUP_OF[route.path]
   return [group, title].filter(Boolean)
 })
 const displayName = computed(() => {
   const i = userInfoStore.info
-  return [i?.firstName, i?.lastName].filter(Boolean).join('') || i?.username || '員工'
+  return [i?.firstName, i?.lastName].filter(Boolean).join('') || i?.username || tr('員工')
 })
 const initial = computed(() => displayName.value.slice(0, 1).toUpperCase())
 
@@ -65,7 +65,7 @@ const logout = () => {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
     </button>
     <nav class="fg-crumb" :aria-label='tr("目前位置")'>
-      <template v-for="(c, i) in crumb" :key="i"><span v-if="i" class="sep" aria-hidden="true">／</span><span :class="{ cur: i === crumb.length - 1 }">{{ tr(c) }}</span></template>
+      <template v-for="(c, i) in crumb" :key="i"><span v-if="i" class="sep" aria-hidden="true">{{ tr('／') }}</span><span :class="{ cur: i === crumb.length - 1 }">{{ tr(c) }}</span></template>
     </nav>
     <LanguageSwitcher />
     <div ref="menuRoot" class="fg-user">

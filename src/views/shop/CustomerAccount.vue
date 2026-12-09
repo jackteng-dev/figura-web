@@ -20,7 +20,7 @@ async function logout() { if(pending.value)return;pending.value=true;error.value
    <button v-if="!store.profile.emailVerified" type="button" class="link-btn" :disabled="resending" @click="resend">{{ tr("重寄驗證信") }}</button></dd></template>
   <template v-if="store.profile?.phone"><dt>{{ tr("手機") }}</dt><dd>{{ store.profile.phone }}</dd></template>
  </dl>
- <p v-if="resendMsg" class="shop-success" role="status">{{ tr(resendMsg) }}</p><p v-if="error" class="shop-error" role="alert">{{ tr(error) }}</p>
+ <p v-if="resendMsg" class="shop-success" role="status">{{ tr(resendMsg) }}</p><p v-if="error" class="shop-error" role="alert">{{ error }}</p>
  <nav class="account-nav" :aria-label='tr("會員選單")'>
   <section class="account-group"><h2>{{ tr("訂單與購物") }}</h2><ul>
    <li><router-link to="/shop/my-orders">{{ tr("我的訂單 →") }}</router-link></li>

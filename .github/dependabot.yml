@@ -1,0 +1,15 @@
+# Version-update PRs only. Every npm PR changes package-lock.json, which is a CD data-contract path:
+# the author runs the controlled contract switch on the server before merging any of them.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    groups:
+      npm-patch:
+        update-types: [patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2

@@ -52,13 +52,13 @@ async function verify(){
   <section class="shop-panel"><h1>{{ tr("顧客登入") }}</h1><p>{{ tr("登入後管理會員資料；購物車裡的商品會自動保留。") }}</p><p v-if="route.query.registered==='1'" class="shop-success" role="status">{{ tr("帳號已建立，請登入。驗證信已寄到你的 Email。") }}</p><p v-if="route.query.reset==='1'" class="shop-success" role="status">{{ tr("密碼已重設，請用新密碼登入。") }}</p>
     <form v-if="challenge" @submit.prevent="verify"><p>{{ tr("此帳號已啟用雙因素驗證，請輸入驗證 App 的 6 位數驗證碼，或一組備用碼。") }}</p>
       <label for="customer-mfa">{{ tr("驗證碼") }}</label><input id="customer-mfa" v-model="mfaCode" autocomplete="one-time-code" inputmode="text" maxlength="12" required autofocus>
-      <p v-if="error" class="shop-error" role="alert">{{ tr(error) }}</p><button class="shop-button" :disabled="pending">{{ pending?tr('驗證中…'):tr('驗證並登入') }}</button>
+      <p v-if="error" class="shop-error" role="alert">{{ error }}</p><button class="shop-button" :disabled="pending">{{ pending?tr('驗證中…'):tr('驗證並登入') }}</button>
       <button type="button" class="forgot-link" @click="challenge='';mfaCode='';error=''">{{ tr("返回") }}</button>
     </form>
     <form v-else @submit.prevent="submit"><label for="customer-username">{{ tr("手機或 Email") }}</label><input id="customer-username" v-model="identifier" autocomplete="username" required maxlength="254" :placeholder='tr("0912345678 或 name@example.com")'>
       <label for="customer-password">{{ tr("密碼") }}</label><PasswordField id="customer-password" v-model="password" autocomplete="current-password" required />
       <div class="login-row"><label class="shop-check"><input v-model="remember" type="checkbox">{{ tr("保持登入") }}</label><router-link to="/shop/forgot-password" class="forgot">{{ tr("忘記密碼？") }}</router-link></div>
-      <p v-if="error" class="shop-error" role="alert">{{ tr(error) }}</p><button class="shop-button" :disabled="pending">{{ pending?tr('登入中…'):tr('登入會員') }}</button>
+      <p v-if="error" class="shop-error" role="alert">{{ error }}</p><button class="shop-button" :disabled="pending">{{ pending?tr('登入中…'):tr('登入會員') }}</button>
     </form>
     <SocialLogin />
     <p style="margin-top:24px">{{ tr("還沒有帳號？") }}<router-link to="/shop/register">{{ tr("建立顧客帳號") }}</router-link></p>

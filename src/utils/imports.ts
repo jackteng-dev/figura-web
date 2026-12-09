@@ -1,7 +1,8 @@
+import { uiLocale, tr } from '../i18n/text.ts'
 export const IMPORT_MAX_BYTES = 2 * 1024 * 1024
 export function importFileError(file: { name: string; size: number }): string {
- if (!/\.(csv|xlsx)$/i.test(file.name)) return '僅支援 .csv 或 .xlsx 檔案。'
- if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > IMPORT_MAX_BYTES) return '檔案須為 1 byte 至 2 MB。'
+ if (!/\.(csv|xlsx)$/i.test(file.name)) return tr('僅支援 .csv 或 .xlsx 檔案。')
+ if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > IMPORT_MAX_BYTES) return tr('檔案須為 1 byte 至 2 MB。')
  return ''
 }
 
@@ -13,7 +14,7 @@ export function businessPeriod(from: string, to: string): { from: string; to: st
   return Number.isFinite(+wall) && wall.toISOString().slice(0, 16) === value ? +wall : NaN
  }
  const duration = parse(to) - parse(from)
- if (!Number.isFinite(duration) || duration <= 0 || duration > 366 * 86400000) throw new Error('期間需有效、遞增且不超過 366 天（起含迄不含，台北時間）。')
+ if (!Number.isFinite(duration) || duration <= 0 || duration > 366 * 86400000) throw new Error(tr('期間需有效、遞增且不超過 366 天（起含迄不含，台北時間）。'))
  return { from: from + ':00+08:00', to: to + ':00+08:00' }
 }
 
@@ -32,23 +33,24 @@ export function reportColumnLabel(key: string): string {
  for (const [source, label] of Object.entries(reportSources)) {
   if (key.startsWith(source) && /^[A-Z]/.test(key.slice(source.length))) {
    const metric = key.slice(source.length)
-   return label + '／' + (labels[metric[0]!.toLowerCase() + metric.slice(1)] || metric)
+   return tr('{source}／{metric}', { source: tr(label), metric: tr(labels[metric[0]!.toLowerCase() + metric.slice(1)] || metric) })
   }
  }
- return labels[key] || key
+ return tr(labels[key] || key)
 }
 export function reportValue(value: unknown, key = ''): string {
- if (value === null || value === undefined) return /Days$/.test(key) ? '資料不足' : '—'
+ if (value === null || value === undefined) return /Days$/.test(key) ? tr('資料不足') : '—'
  if (typeof value === 'number') {
   if (!Number.isFinite(value)) return '—'
-  return /Rate$|Ratio$/.test(key) ? (value * 100).toLocaleString('zh-TW', { maximumFractionDigits: 2 }) + '%' : value.toLocaleString('zh-TW', { maximumFractionDigits: 6 })
+  return /Rate$|Ratio$/.test(key) ? (value * 100).toLocaleString(uiLocale(), { maximumFractionDigits: 2 }) + '%' : value.toLocaleString(uiLocale(), { maximumFractionDigits: 6 })
  }
- if (typeof value === 'boolean') return value ? '是' : '否'
- return ({ ORDER_REFUND: '訂單退款', REVIEW_REFUND: '核對退款', RETURN_REFUND: '退貨退款' } as Record<string, string>)[String(value)] || String(value)
+ if (typeof value === 'boolean') return value ? tr('是') : tr('否')
+ const label = ({ ORDER_REFUND: '訂單退款', REVIEW_REFUND: '核對退款', RETURN_REFUND: '退貨退款' } as Record<string, string>)[String(value)]
+ return label ? tr(label) : String(value)
 }
 export const importTypes = { INVENTORY_ADJUST: '庫存調整', SKU_PRICE: 'SKU 價格', SUPPLIER_ITEM: '供應品項', PROMOTION_CODE: '優惠碼' } as const
 export function importStatus(value: string): string {
- return ({ UPLOADED: '已上傳', VALIDATED: '已驗證', QUEUED: '排程中', RUNNING: '執行中', COMPLETED: '已完成', COMPLETED_WITH_ERRORS: '完成但有錯誤', CANCELLED: '已取消', VALID: '驗證通過', INVALID: '驗證失敗', PENDING: '待執行', DONE: '已完成', FAILED: '執行失敗', SKIPPED: '已略過' } as Record<string, string>)[value] || value
+ return tr(({ UPLOADED: '已上傳', VALIDATED: '已驗證', QUEUED: '排程中', RUNNING: '執行中', COMPLETED: '已完成', COMPLETED_WITH_ERRORS: '完成但有錯誤', CANCELLED: '已取消', VALID: '驗證通過', INVALID: '驗證失敗', PENDING: '待執行', DONE: '已完成', FAILED: '執行失敗', SKIPPED: '已略過' } as Record<string, string>)[value] || value)
 }
 
 /** V39 grants are independently assignable: the shared /admin/business-reports page is anchored on the

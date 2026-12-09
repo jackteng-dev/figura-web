@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
 import { computed, onMounted, ref, watch } from 'vue'
@@ -22,8 +23,8 @@ async function read() {
   if (!pending.value) resetForm()
 }
 const { busy, ready, error, notice, pending, frozen, has, load, execute } = useFinanceAction(read, {
-  confirmation: '已確認。', keepsRequestId: modelKeepsRequestId,
-  unknownMessage: (_status, cause) => loyaltyFailure(cause) + ' 操作結果未確認，已保留原 requestId、檔案與內容；請重試原操作。重整後先核對模型版本。',
+  confirmation: "已確認。", keepsRequestId: modelKeepsRequestId,
+  unknownMessage: (_status, cause) => loyaltyFailure(cause) + tr(' 操作結果未確認，已保留原 requestId、檔案與內容；請重試原操作。重整後先核對模型版本。'),
 })
 const canPatch = computed(() => has('models.write') && has('models.write.patch'))
 const formVisible = computed(() => {
@@ -64,7 +65,7 @@ async function chooseFile(event: Event) {
   try {
     error.value = modelFileError(picked, new Uint8Array(await picked.slice(0, 4).arrayBuffer()))
     if (!error.value) file.value = picked
-  } catch { error.value = '無法讀取模型檔案。' } finally { busy.value = false }
+  } catch { error.value = tr('無法讀取模型檔案。') } finally { busy.value = false }
 }
 function retain(command: RetainedModelCommand) { restore(modelCommands.retain(command)); void execute() }
 function submit() {
@@ -89,8 +90,8 @@ function command(kind: 'activate' | 'retire' | 'delete', model: ProductModel) {
     : has('models.write') && has('models.write.delete') && ['DRAFT', 'RETIRED'].includes(model.status)
   if (!allowed) return
   const label = { activate: '啟用模型', retire: '退役模型', delete: '刪除模型' }[kind]
-  const detail = kind === 'activate' ? '將取代目前啟用模型；商品已上架且公開功能開啟時，顧客可下載此模型。' : kind === 'delete' ? '檔案將延後清理，版本墓碑與稽核仍保留。' : '退役後不再提供新的公開下載；既有快取最長仍可保留一天。'
-  if (!window.confirm(`確認${label}（版本 ${model.versionNo}）？${detail}`)) return
+  const detail = kind === 'activate' ? tr('將取代目前啟用模型；商品已上架且公開功能開啟時，顧客可下載此模型。') : kind === 'delete' ? tr('檔案將延後清理，版本墓碑與稽核仍保留。') : tr('退役後不再提供新的公開下載；既有快取最長仍可保留一天。')
+  if (!window.confirm(tr('確認{label}（版本 {versionNo}）？{detail}', { label: String((label) ?? ''), versionNo: String((model.versionNo) ?? ''), detail: String((detail) ?? '') }))) return
   retain({ kind, productId, modelId: model.id, actor: user.info?.id, label, body: { requestId: crypto.randomUUID(), expectedVersion: model.version } })
 }
 function retry() { if (!props.disabled) void execute() }
@@ -99,52 +100,52 @@ function cancelEdit() { if (!props.disabled && !frozen.value) resetForm() }
 
 <template>
   <section v-if="has('models.read')" class="product-models">
-    <h3>3D 模型</h3>
-    <p>只接受單一 .glb（≤15 MB）；上傳建立草稿。啟用後可於商品頁預覽。</p>
+    <h3>{{ tr('3D 模型') }}</h3>
+    <p>{{ tr('只接受單一 .glb（≤15 MB）；上傳建立草稿。啟用後可於商品頁預覽。') }}</p>
     <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
     <p v-if="notice" class="alert alert-success" role="status">{{ notice }}</p>
-    <p v-if="busy" role="status">處理中，請等待完成後再切換或新增商品。</p>
-    <button type="button" class="btn btn-outline-primary" :disabled="disabled || frozen" @click="load">重新載入模型</button>
+    <p v-if="busy" role="status">{{ tr('處理中，請等待完成後再切換或新增商品。') }}</p>
+    <button type="button" class="btn btn-outline-primary" :disabled="disabled || frozen" @click="load">{{ tr('重新載入模型') }}</button>
     <div v-if="pending" class="alert alert-warning">
-      <p>未確認操作：{{ pending.label }} · {{ pending.requestId }}</p>
-      <p>已保留原內容{{ file ? '與檔案「' + file.name + '」' : '' }}。切換商品再返回仍可重試；重整會清除記憶體，請先核對版本列表。</p>
-      <button type="button" class="btn btn-warning" :disabled="disabled || busy" @click="retry">重試原操作（相同 requestId 與內容）</button>
+      <p>{{ tr('未確認操作：{value} · {requestId}', { value: toDisplayString(tr(pending.label)), requestId: toDisplayString(pending.requestId) }) }}</p>
+      <p>{{ tr('已保留原內容{value}。切換商品再返回仍可重試；重整會清除記憶體，請先核對版本列表。', { value: toDisplayString(file ? tr('與檔案「{name}」', { name: file.name }) : '') }) }}</p>
+      <button type="button" class="btn btn-warning" :disabled="disabled || busy" @click="retry">{{ tr('重試原操作（相同 requestId 與內容）') }}</button>
     </div>
-    <p v-if="ready && !models.length">尚無模型版本。</p>
+    <p v-if="ready && !models.length">{{ tr('尚無模型版本。') }}</p>
     <article v-for="model in models" :key="model.id" class="model-version">
-      <h4>版本 {{ model.versionNo }} · {{ model.status }}</h4>
-      <p>{{ modelMb(model.sizeBytes) }} · 三角形 {{ model.triangleCount }} · 頂點 {{ model.vertexCount }} · 圖片 {{ model.imageCount }}</p>
-      <p>來源：{{ labels[model.sourceType] }} · AI：{{ model.aiGenerated ? '是' : '否' }} · 已核對公尺比例：{{ model.realScale ? '是' : '否' }} · AR：{{ model.arEnabled ? '開啟' : '關閉' }}</p>
-      <p>授權：{{ model.licenseName || '—' }} <a v-if="modelLicenseLink(model.licenseUrl)" :href="modelLicenseLink(model.licenseUrl)!" target="_blank" rel="noopener noreferrer nofollow">授權說明</a><span v-else>{{ model.licenseUrl }}</span></p>
-      <p v-if="model.attribution">署名：{{ model.attribution }}</p>
-      <p>公開權利確認者：{{ model.rightsConfirmedBy ?? '未確認' }} · {{ loyaltyTime(model.rightsConfirmedAt) }}</p>
-      <p>建立者：{{ model.createdBy }} · {{ loyaltyTime(model.createdAt) }} · 資料版本 {{ model.version }}</p>
-      <p class="note">備註：{{ model.note || '—' }}</p>
+      <h4>{{ tr('版本 {versionNo} · {status}', { versionNo: toDisplayString(model.versionNo), status: toDisplayString(model.status) }) }}</h4>
+      <p>{{ tr('{sizeBytes} · 三角形 {triangleCount} · 頂點 {vertexCount} · 圖片 {imageCount}', { sizeBytes: toDisplayString(modelMb(model.sizeBytes)), triangleCount: toDisplayString(model.triangleCount), vertexCount: toDisplayString(model.vertexCount), imageCount: toDisplayString(model.imageCount) }) }}</p>
+      <p>{{ tr('來源：{value} · AI：{value2} · 已核對公尺比例：{value3} · AR：{value4}', { value: toDisplayString(tr(labels[model.sourceType])), value2: toDisplayString(model.aiGenerated ? tr('是') : tr('否')), value3: toDisplayString(model.realScale ? tr('是') : tr('否')), value4: toDisplayString(model.arEnabled ? tr('開啟') : tr('關閉')) }) }}</p>
+      <p>{{ tr('授權：{value}', { value: toDisplayString(model.licenseName || '—') }) }} <a v-if="modelLicenseLink(model.licenseUrl)" :href="modelLicenseLink(model.licenseUrl)!" target="_blank" rel="noopener noreferrer nofollow">{{ tr('授權說明') }}</a><span v-else>{{ model.licenseUrl }}</span></p>
+      <p v-if="model.attribution">{{ tr('署名：{attribution}', { attribution: toDisplayString(model.attribution) }) }}</p>
+      <p>{{ tr('公開權利確認者：{value} · {rightsConfirmedAt}', { value: toDisplayString(model.rightsConfirmedBy ?? tr('未確認')), rightsConfirmedAt: toDisplayString(loyaltyTime(model.rightsConfirmedAt)) }) }}</p>
+      <p>{{ tr('建立者：{createdBy} · {createdAt} · 資料版本 {version}', { createdBy: toDisplayString(model.createdBy), createdAt: toDisplayString(loyaltyTime(model.createdAt)), version: toDisplayString(model.version) }) }}</p>
+      <p class="note">{{ tr('備註：{value}', { value: toDisplayString(model.note || '—') }) }}</p>
       <div class="model-actions">
-        <button v-if="canPatch && model.status === 'DRAFT'" type="button" class="btn btn-outline-primary" :disabled="disabled || frozen || !ready" @click="select(model)">編輯模型草稿</button>
-        <button v-if="has('models.activate') && ['DRAFT', 'RETIRED'].includes(model.status)" type="button" class="btn btn-success" :disabled="disabled || frozen || !ready || model.rightsConfirmedBy === null" @click="command('activate', model)">啟用</button>
-        <button v-if="has('models.activate') && has('models.activate.retire') && ['ACTIVE', 'DRAFT'].includes(model.status)" type="button" class="btn btn-outline-secondary" :disabled="disabled || frozen || !ready" @click="command('retire', model)">退役</button>
+        <button v-if="canPatch && model.status === 'DRAFT'" type="button" class="btn btn-outline-primary" :disabled="disabled || frozen || !ready" @click="select(model)">{{ tr('編輯模型草稿') }}</button>
+        <button v-if="has('models.activate') && ['DRAFT', 'RETIRED'].includes(model.status)" type="button" class="btn btn-success" :disabled="disabled || frozen || !ready || model.rightsConfirmedBy === null" @click="command('activate', model)">{{ tr('啟用') }}</button>
+        <button v-if="has('models.activate') && has('models.activate.retire') && ['ACTIVE', 'DRAFT'].includes(model.status)" type="button" class="btn btn-outline-secondary" :disabled="disabled || frozen || !ready" @click="command('retire', model)">{{ tr('退役') }}</button>
         <button v-if="has('models.write') && has('models.write.delete') && ['DRAFT', 'RETIRED'].includes(model.status)" type="button" class="btn btn-outline-danger" :disabled="disabled || frozen || !ready" @click="command('delete', model)">{{ tr("刪除") }}</button>
       </div>
     </article>
     <form v-if="formVisible" @submit.prevent="submit">
-      <h4>{{ editId ? '編輯模型草稿（版本 ' + (editing?.versionNo ?? '—') + '）' : '上傳新模型版本' }}</h4>
+      <h4>{{ editId ? tr('編輯模型草稿（版本 {version}）', { version: editing?.versionNo ?? '—' }) : tr('上傳新模型版本') }}</h4>
       <fieldset :disabled="disabled || frozen || !ready">
-        <label v-if="!editId">GLB 檔案<input :key="inputKey" type="file" accept=".glb" @change="chooseFile"></label>
-        <p v-if="file">已選：{{ file.name }} · {{ modelMb(file.size) }}</p>
-        <label>來源<select v-model="fields.sourceType"><option v-for="source in MODEL_SOURCES" :key="source" :value="source">{{ labels[source] }}</option></select></label>
-        <label>授權名稱（自製以外必填）<input v-model="fields.licenseName" maxlength="200" :required="fields.sourceType !== 'SELF_MADE'"></label>
-        <label>授權網址（HTTP／HTTPS，選填）<input v-model="fields.licenseUrl" type="url" maxlength="1000"></label>
-        <label>作者署名（廠商提供／取得授權必填）<textarea v-model="fields.attribution" maxlength="1000" :required="['OFFICIAL', 'LICENSED'].includes(fields.sourceType)" rows="2" /></label>
-        <label class="check"><input v-model="fields.aiGenerated" type="checkbox" :disabled="fields.sourceType === 'AI_GENERATED'"> 此模型包含 AI 生成內容</label>
-        <label>內部備註（選填）<textarea v-model="fields.note" maxlength="2000" rows="3" /></label>
+        <label v-if="!editId">{{ tr('GLB 檔案') }}<input :key="inputKey" type="file" accept=".glb" @change="chooseFile"></label>
+        <p v-if="file">{{ tr('已選：{name} · {size}', { name: toDisplayString(file.name), size: toDisplayString(modelMb(file.size)) }) }}</p>
+        <label>{{ tr('來源') }}<select v-model="fields.sourceType"><option v-for="source in MODEL_SOURCES" :key="source" :value="source">{{ tr(labels[source]) }}</option></select></label>
+        <label>{{ tr('授權名稱（自製以外必填）') }}<input v-model="fields.licenseName" maxlength="200" :required="fields.sourceType !== 'SELF_MADE'"></label>
+        <label>{{ tr('授權網址（HTTP／HTTPS，選填）') }}<input v-model="fields.licenseUrl" type="url" maxlength="1000"></label>
+        <label>{{ tr('作者署名（廠商提供／取得授權必填）') }}<textarea v-model="fields.attribution" maxlength="1000" :required="['OFFICIAL', 'LICENSED'].includes(fields.sourceType)" rows="2" /></label>
+        <label class="check"><input v-model="fields.aiGenerated" type="checkbox" :disabled="fields.sourceType === 'AI_GENERATED'"> {{ tr('此模型包含 AI 生成內容') }}</label>
+        <label>{{ tr('內部備註（選填）') }}<textarea v-model="fields.note" maxlength="2000" rows="3" /></label>
         <template v-if="editId">
-          <label class="check"><input v-model="fields.realScale" type="checkbox"> 已核對模型以公尺為單位，且與商品規格尺寸一致</label>
-          <label class="check"><input v-model="fields.arEnabled" type="checkbox" :disabled="!fields.realScale"> 啟用 AR（須先核對公尺比例）</label>
-          <label class="check"><input v-model="fields.rightsConfirmed" type="checkbox" :disabled="!has('models.activate')"> 我確認本店有權公開此模型</label>
-          <p v-if="!has('models.activate')">公開權利確認需要模型啟用權限；既有確認的草稿亦須由具此權限者儲存。</p>
+          <label class="check"><input v-model="fields.realScale" type="checkbox"> {{ tr('已核對模型以公尺為單位，且與商品規格尺寸一致') }}</label>
+          <label class="check"><input v-model="fields.arEnabled" type="checkbox" :disabled="!fields.realScale"> {{ tr('啟用 AR（須先核對公尺比例）') }}</label>
+          <label class="check"><input v-model="fields.rightsConfirmed" type="checkbox" :disabled="!has('models.activate')"> {{ tr('我確認本店有權公開此模型') }}</label>
+          <p v-if="!has('models.activate')">{{ tr('公開權利確認需要模型啟用權限；既有確認的草稿亦須由具此權限者儲存。') }}</p>
         </template>
-        <button type="submit" class="btn btn-primary" :disabled="(!editId && !file) || (!!editId && fields.rightsConfirmed && !has('models.activate'))">{{ editId ? '儲存模型草稿' : '上傳模型' }}</button>
+        <button type="submit" class="btn btn-primary" :disabled="(!editId && !file) || (!!editId && fields.rightsConfirmed && !has('models.activate'))">{{ editId ? tr('儲存模型草稿') : tr('上傳模型') }}</button>
         <button v-if="editId" type="button" class="btn btn-outline-secondary" @click="cancelEdit">{{ tr("取消編輯") }}</button>
       </fieldset>
     </form>

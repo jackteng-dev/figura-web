@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/text.ts'
 import { locale } from '@/i18n'
 import { computed, ref } from 'vue'
 import { publicProducts, type ProductImage, type PublicProduct } from '@/api/catalog'
@@ -46,7 +47,7 @@ async function fetchAll() {
     loadedAt = Date.now()
   } catch (e: any) {
     if (seq !== generation || language !== locale.value) return
-    error.value = e?.message || '商品暫時無法載入，請稍後重試。'
+    error.value = e?.message || tr('商品暫時無法載入，請稍後重試。')
   } finally {
     if (seq === generation) { loading.value = false; pending = null }
   }

@@ -1,3 +1,4 @@
+import { uiLocale, tr } from '../i18n/text.ts'
 import type { ReturnProgress } from '@/api/returns'
 import type { PromotionPricing } from './promotions'
 import { checkoutQuery } from '@/utils/promotions'
@@ -27,7 +28,7 @@ export const placeOrder=(body:PlaceOrder)=>customerRequest<{order:OrderView;repl
 export const getOrder=(id:string)=>customerRequest<OrderView>(`/orders/${encodeURIComponent(id)}`)
 export const getOrders=(page=1)=>customerRequest<Page<OrderView>>(`/orders?page=${page}&pageSize=10`)
 export const cancelOrder=(id:string,expectedVersion:number)=>customerRequest<OrderView>(`/orders/${encodeURIComponent(id)}/cancel`,'POST',{expectedVersion})
-export const orderStatus=(status:OrderView['status'])=>({PENDING_PAYMENT:'待付款',CANCELLED:'已取消',EXPIRED:'已逾時',PAID:'已付款',REFUNDED:'已退款（模擬）'})[status]
+export const orderStatus=(status:OrderView['status'])=>tr(({PENDING_PAYMENT:'待付款',CANCELLED:'已取消',EXPIRED:'已逾時',PAID:'已付款',REFUNDED:'已退款（模擬）'})[status])
 
-export const fulfillmentStatus=(status:FulfillmentProgress['status'])=>({UNFULFILLED:'尚未出貨',SHIPPED:'已模擬出貨',DELIVERED:'已模擬送達'})[status]
-export const orderTime=(value:string)=>new Intl.DateTimeFormat('zh-TW',{dateStyle:'short',timeStyle:'medium',timeZone:'Asia/Taipei'}).format(new Date(value+'+08:00'))
+export const fulfillmentStatus=(status:FulfillmentProgress['status'])=>tr(({UNFULFILLED:'尚未出貨',SHIPPED:'已模擬出貨',DELIVERED:'已模擬送達'})[status])
+export const orderTime=(value:string)=>new Intl.DateTimeFormat(uiLocale(),{dateStyle:'short',timeStyle:'medium',timeZone:'Asia/Taipei'}).format(new Date(value+'+08:00'))

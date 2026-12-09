@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
 // 私人倉庫（Commerce V2 Phase 5）：顧客暫存中的出貨單。逾期只標示，不自動出貨或收費（正式政策待核定）。
@@ -12,7 +13,7 @@ const has = (code: string) => user.permissions.some(p => p.code === code)
 const rows = ref<{ shipment: Shipment; customerId: string; overdue: boolean }[]>([]), total = ref(0), overdueOnly = ref(false)
 const loading = ref(false), sending = ref(false), error = ref(''), message = ref(''), note = ref(''), days = ref(14), target = ref<Shipment>()
 const pending = ref<{ id: string; action: 'release' | 'extend'; body: { requestId: string; expectedVersion: number; note: string; days?: number } }>()
-const failure = (e: any) => e.response?.data?.message || e.message || '暫時無法連線。'
+const failure = (e: any) => e.response?.data?.message || e.message || tr('暫時無法連線。')
 async function load() {
   if (pending.value) return
   loading.value = true; error.value = ''
@@ -27,12 +28,12 @@ async function act(action: 'release' | 'extend') {
   try {
     const p = pending.value!; const r = await warehouseCommand(p.id, p.action, p.body)
     pending.value = undefined; target.value = undefined; note.value = ''
-    message.value = r.replayed ? '操作已核對，沒有重複執行。' : p.action === 'extend' ? '已延長暫存期限。' : '已解除暫存，出貨單可依原流程出貨。'
+    message.value = r.replayed ? tr('操作已核對，沒有重複執行。') : p.action === 'extend' ? tr('已延長暫存期限。') : tr('已解除暫存，出貨單可依原流程出貨。')
     await load()
   } catch (e: any) {
     const st = e.response?.status
-    if (st && st >= 400 && st < 500) { pending.value = undefined; error.value = failure(e) + (st === 409 ? '；請重讀後再操作。' : '') }
-    else error.value = '結果尚未確認，請重試同一操作。'
+    if (st && st >= 400 && st < 500) { pending.value = undefined; error.value = failure(e) + (st === 409 ? tr('；請重讀後再操作。') : '') }
+    else error.value = tr('結果尚未確認，請重試同一操作。')
   } finally { sending.value = false }
 }
 function pick(s: Shipment) { target.value = s; note.value = '' }
@@ -41,28 +42,28 @@ onMounted(load)
 </script>
 <template>
  <section class="card"><div class="card-body">
-  <h1>私人倉庫</h1>
-  <p>顧客選擇暫存的出貨單：暫存期間不可出貨。逾期只標示，不會自動出貨、收費或取消；逾期處理請依正式政策（待核定）。</p>
+  <h1>{{ tr('私人倉庫') }}</h1>
+  <p>{{ tr('顧客選擇暫存的出貨單：暫存期間不可出貨。逾期只標示，不會自動出貨、收費或取消；逾期處理請依正式政策（待核定）。') }}</p>
   <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
-  <div class="actions"><label><input v-model="overdueOnly" type="checkbox" @change="load"> 只看逾期</label> <button :disabled="loading || !!pending" @click="load">重讀資料</button> <span>共 {{ total }} 張</span></div>
-  <div class="table-wrap"><table><thead><tr><th>出貨單</th><th>內容</th><th>暫存期限</th><th>操作</th></tr></thead><tbody>
+  <div class="actions"><label><input v-model="overdueOnly" type="checkbox" @change="load"> {{ tr('只看逾期') }}</label> <button :disabled="loading || !!pending" @click="load">{{ tr('重讀資料') }}</button> <span>{{ tr('共 {total} 張', { total: toDisplayString(total) }) }}</span></div>
+  <div class="table-wrap"><table><thead><tr><th>{{ tr('出貨單') }}</th><th>{{ tr('內容') }}</th><th>{{ tr('暫存期限') }}</th><th>{{ tr('操作') }}</th></tr></thead><tbody>
    <tr v-for="r in rows" :key="r.shipment.id" :class="{ overdue: r.overdue }">
-    <td>{{ shipmentStatus[r.shipment.status] }}<br><small>{{ r.shipment.id }}</small><br><small>顧客 {{ r.customerId.slice(0, 8) }}</small></td>
-    <td>{{ r.shipment.orders.length }} 張訂單・{{ money(r.shipment.goodsTwd) }}<br><small>{{ r.shipment.orders.map(o => o.title).join('、') }}</small></td>
-    <td>{{ taipeiTime(r.shipment.storageUntil || '') }}<strong v-if="r.overdue">（已逾期）</strong></td>
-    <td><button :disabled="!!pending" @click="pick(r.shipment)">處理</button></td>
+    <td>{{ tr(shipmentStatus[r.shipment.status]) }}<br><small>{{ r.shipment.id }}</small><br><small>{{ tr('顧客 {value}', { value: toDisplayString(r.customerId.slice(0, 8)) }) }}</small></td>
+    <td>{{ tr('{length} 張訂單・{goodsTwd}', { length: toDisplayString(r.shipment.orders.length), goodsTwd: toDisplayString(money(r.shipment.goodsTwd)) }) }}<br><small>{{ r.shipment.orders.map(o => o.title).join('、') }}</small></td>
+    <td>{{ taipeiTime(r.shipment.storageUntil || '') }}<strong v-if="r.overdue">{{ tr('（已逾期）') }}</strong></td>
+    <td><button :disabled="!!pending" @click="pick(r.shipment)">{{ tr('處理') }}</button></td>
    </tr>
   </tbody></table></div>
   <div v-if="target" class="panel">
-   <h2>處理暫存：{{ target.id.slice(0, 8) }}</h2>
-   <label for="wh-note">原因（寫入稽核）</label><textarea id="wh-note" v-model="note" maxlength="480" rows="2" />
-   <label for="wh-days">延長天數</label><input id="wh-days" v-model.number="days" type="number" min="1" max="180">
+   <h2>{{ tr('處理暫存：{value}', { value: toDisplayString(target.id.slice(0, 8)) }) }}</h2>
+   <label for="wh-note">{{ tr('原因（寫入稽核）') }}</label><textarea id="wh-note" v-model="note" maxlength="480" rows="2" />
+   <label for="wh-days">{{ tr('延長天數') }}</label><input id="wh-days" v-model.number="days" type="number" min="1" max="180">
    <div class="actions">
-    <button :disabled="sending || !note.trim() || !has('warehouse.extend')" @click="act('extend')">延長 {{ days }} 天</button>
-    <button :disabled="sending || !note.trim() || !has('warehouse.release')" @click="act('release')">解除暫存</button>
+    <button :disabled="sending || !note.trim() || !has('warehouse.extend')" @click="act('extend')">{{ tr('延長 {days} 天', { days: toDisplayString(days) }) }}</button>
+    <button :disabled="sending || !note.trim() || !has('warehouse.release')" @click="act('release')">{{ tr('解除暫存') }}</button>
     <button :disabled="sending" @click="cancel">{{ tr("取消") }}</button>
    </div>
-   <p v-if="!has('warehouse.extend')">你的帳號只有檢視權限。</p>
+   <p v-if="!has('warehouse.extend')">{{ tr('你的帳號只有檢視權限。') }}</p>
   </div>
  </div></section>
 </template>

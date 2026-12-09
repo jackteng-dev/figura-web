@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 export const MAX_MODEL_BYTES = 15 * 1024 * 1024
 export const MODEL_SOURCES = ['OFFICIAL', 'LICENSED', 'SELF_MADE', 'AI_GENERATED'] as const
 export type ModelSource = typeof MODEL_SOURCES[number]
@@ -12,9 +13,9 @@ export interface ModelPatch extends ModelPatchFields, ModelCommandBody {}
 
 /** Cheap client check only; the API validates the complete GLB structure. */
 export function modelFileError(file?: { name: string; size: number }, header?: Uint8Array): string {
-  if (!file || !/\.glb$/i.test(file.name)) return '請選擇 .glb 模型檔案。'
-  if (!Number.isSafeInteger(file.size) || file.size < 4 || file.size > MAX_MODEL_BYTES) return '模型檔案須為非空 GLB，且不可超過 15 MB。'
-  if (header && (header.length < 4 || [0x67, 0x6c, 0x54, 0x46].some((byte, i) => header[i] !== byte))) return '模型檔案表頭必須為 glTF。'
+  if (!file || !/\.glb$/i.test(file.name)) return tr('請選擇 .glb 模型檔案。')
+  if (!Number.isSafeInteger(file.size) || file.size < 4 || file.size > MAX_MODEL_BYTES) return tr('模型檔案須為非空 GLB，且不可超過 15 MB。')
+  if (header && (header.length < 4 || [0x67, 0x6c, 0x54, 0x46].some((byte, i) => header[i] !== byte))) return tr('模型檔案表頭必須為 glTF。')
   return ''
 }
 export const modelMb = (bytes: number): string => `${(Math.max(0, Number.isFinite(bytes) ? bytes : 0) / (1024 * 1024)).toFixed(1)} MB`
@@ -31,11 +32,11 @@ export function buildModelMeta(fields: ModelMeta): ModelMeta {
   return { sourceType: fields.sourceType, licenseName: text(fields.licenseName), licenseUrl: text(fields.licenseUrl), attribution: text(fields.attribution), aiGenerated: fields.sourceType === 'AI_GENERATED' || fields.aiGenerated, note: text(fields.note) }
 }
 export function modelMetaError(fields: ModelMeta): string {
-  if (!MODEL_SOURCES.includes(fields.sourceType)) return '請選擇模型來源。'
+  if (!MODEL_SOURCES.includes(fields.sourceType)) return tr('請選擇模型來源。')
   const m = buildModelMeta(fields)
-  if ((m.sourceType !== 'SELF_MADE' && !m.licenseName) || (['OFFICIAL', 'LICENSED'].includes(m.sourceType) && !m.attribution)) return '請填寫模型來源與授權'
-  if ((m.licenseName?.length || 0) > 200 || (m.licenseUrl?.length || 0) > 1000 || (m.attribution?.length || 0) > 1000 || (m.note?.length || 0) > 2000) return '模型欄位超過長度限制。'
-  return m.licenseUrl && !modelLicenseLink(m.licenseUrl) ? '授權網址不正確' : ''
+  if ((m.sourceType !== 'SELF_MADE' && !m.licenseName) || (['OFFICIAL', 'LICENSED'].includes(m.sourceType) && !m.attribution)) return tr('請填寫模型來源與授權')
+  if ((m.licenseName?.length || 0) > 200 || (m.licenseUrl?.length || 0) > 1000 || (m.attribution?.length || 0) > 1000 || (m.note?.length || 0) > 2000) return tr('模型欄位超過長度限制。')
+  return m.licenseUrl && !modelLicenseLink(m.licenseUrl) ? tr('授權網址不正確') : ''
 }
 /** Explicit allowlist: no View fields or client owner/actor can enter the patch. */
 export function buildModelPatch(fields: ModelPatchFields, requestId: string, expectedVersion: number): ModelPatch {
