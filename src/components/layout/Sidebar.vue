@@ -30,7 +30,7 @@ const GROUPS: { label: string; paths: string[] }[] = [
 ]
 const groups = computed(() => {
   const anchor = businessReportsAnchor(store.permissions.map(p => p.code || p.name))
-  const pages = store.permissions.map(p => ({ ...p, name: p.code === anchor ? '營運報表' : p.name, adminRouter: aiAdminPath(p.code || p.name, businessReportsPath(p.code || p.name, anchor, loyaltyAdminPath(p.code || p.name, p.adminRouter)), store.permissions.some(p => (p.code || p.name) === 'ai.status.read')) })).filter((p: Permission) => p.adminRouter)
+  const pages = store.permissions.map(p => ({ ...p, name: p.code === anchor ? tr('營運報表') : p.name, adminRouter: aiAdminPath(p.code || p.name, businessReportsPath(p.code || p.name, anchor, loyaltyAdminPath(p.code || p.name, p.adminRouter)), store.permissions.some(p => (p.code || p.name) === 'ai.status.read')) })).filter((p: Permission) => p.adminRouter)
   const used = new Set<string>()
   const result = GROUPS.map(g => {
     const items = g.paths.map(path => pages.find(p => p.adminRouter === path)).filter((p): p is Permission => !!p)
@@ -62,7 +62,7 @@ const active = (path: string) => route.path === path || route.path.startsWith(pa
       </div>
       <div v-for="g in groups" :key="g.label" class="fg-group">
         <span class="fg-group-label" aria-hidden="true">{{ tr(g.label) }}</span>
-        <router-link v-for="item in g.items" :key="item.id" :to="item.adminRouter" class="fg-link" :class="{ on: active(item.adminRouter) }" @click="emit('close')">{{ tr(menuLabels[item.adminRouter] || item.name) }}</router-link>
+        <router-link v-for="item in g.items" :key="item.id" :to="item.adminRouter" class="fg-link" :class="{ on: active(item.adminRouter) }" @click="emit('close')">{{ menuLabels[item.adminRouter] ? tr(menuLabels[item.adminRouter]) : item.name }}</router-link>
       </div>
     </div>
     <a href="/shop" class="fg-shop-link" target="_blank" rel="noopener">{{ tr("前往商店 ↗") }}</a>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
 import { locale, tr } from '@/i18n'
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -10,17 +11,17 @@ watch(() => route.params.slug, async slug => {
   try {
     if (typeof slug === 'string' && slug) current.value = await guide(slug)
     else list.value = await guides()
-  } catch (e: any) { if (e?.status === 404) notFound.value = true; else error.value = e?.message || '指南暫時無法載入' }
+  } catch (e: any) { if (e?.status === 404) notFound.value = true; else error.value = e?.message || tr('指南暫時無法載入') }
   finally { loading.value = false }
 }, { immediate: true })
 </script>
 <template>
   <section class="shop-panel guide">
     <p v-if="locale !== 'zh-Hant'" role="note">{{tr('本頁僅提供繁體中文版本，以中文為準')}}</p>
-    <nav class="crumbs" aria-label="麵包屑"><router-link to="/shop">首頁</router-link> › <router-link v-if="current || notFound" to="/shop/guides">購物指南</router-link><span v-else>購物指南</span><template v-if="current"> › {{ current.title }}</template></nav>
-    <p v-if="loading" role="status">載入中…</p>
+    <nav class="crumbs" :aria-label="tr('麵包屑')"><router-link to="/shop">{{ tr('首頁') }}</router-link> › <router-link v-if="current || notFound" to="/shop/guides">{{ tr('購物指南') }}</router-link><span v-else>{{ tr('購物指南') }}</span><template v-if="current"> › {{ current.title }}</template></nav>
+    <p v-if="loading" role="status">{{ tr('載入中…') }}</p>
     <p v-else-if="error" class="shop-error" role="alert">{{ error }}</p>
-    <template v-else-if="notFound"><h1>找不到這篇指南</h1><p><router-link to="/shop/guides">看看所有購物指南 →</router-link></p></template>
+    <template v-else-if="notFound"><h1>{{ tr('找不到這篇指南') }}</h1><p><router-link to="/shop/guides">{{ tr('看看所有購物指南 →') }}</router-link></p></template>
     <article v-else-if="current">
       <h1>{{ current.title }}</h1>
       <p class="lead">{{ current.description }}</p>
@@ -29,13 +30,13 @@ watch(() => route.params.slug, async slug => {
         <p v-for="(p, i) in s.paragraphs" :key="i">{{ p }}</p>
       </template>
       <template v-if="current.faqs.length">
-        <h2>常見問題</h2>
+        <h2>{{ tr('常見問題') }}</h2>
         <details v-for="f in current.faqs" :key="f.question" open><summary>{{ f.question }}</summary><p>{{ f.answer }}</p></details>
       </template>
-      <p class="muted">最後更新：{{ current.updated }}</p>
+      <p class="muted">{{ tr('最後更新：{updated}', { updated: toDisplayString(current.updated) }) }}</p>
     </article>
     <template v-else>
-      <h1>購物指南與知識</h1>
+      <h1>{{ tr('購物指南與知識') }}</h1>
       <ul class="guide-list"><li v-for="g in list" :key="g.slug"><router-link :to="'/shop/guides/' + g.slug">{{ g.title }}</router-link><span>{{ g.description }}</span></li></ul>
     </template>
   </section>

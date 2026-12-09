@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 import api from './api'
 import { customerRequest } from './customer'
 
@@ -52,7 +53,7 @@ const path = (id: string) => '/admin/promotions/' + encodeURIComponent(id)
 export async function catalogPromotions(): Promise<PublicPromotion[]> {
   const response = await fetch('/api/catalog/promotions', { credentials: 'same-origin' })
   const result = await response.json()
-  if (!response.ok || result.code !== 0) throw new Error(result.message || '活動讀取失敗')
+  if (!response.ok || result.code !== 0) throw new Error(result.message || tr('活動讀取失敗'))
   return result.data
 }
 export const customerPromotions = () => customerRequest<PublicPromotion[]>('/promotions')

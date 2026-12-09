@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/text.ts'
 import { computed, ref } from 'vue'
 import { getCart, setCartItem, setCartPreorder, type CartView } from '@/api/shopping'
 import { CustomerApiError, getCustomer } from '@/api/customer'
@@ -48,8 +49,8 @@ export function addGuest(productId: string, skuId: string, quantity: number, bat
   const key = guestKey({ skuId, batchId })
   const found = lines.find(l => guestKey(l) === key)
   const total = (found?.quantity || 0) + quantity, max = batchId ? MAX_PRE_QTY : MAX_QTY
-  if (!Number.isInteger(quantity) || quantity < 1 || total > max) throw new Error(`同一品項最多 ${max} 件，請核對購物車數量。`)
-  if (!found && lines.length >= MAX_LINES) throw new Error(`購物車最多 ${MAX_LINES} 種品項，請先結帳或移除部分品項。`)
+  if (!Number.isInteger(quantity) || quantity < 1 || total > max) throw new Error(tr('同一品項最多 {max} 件，請核對購物車數量。', { max: String((max) ?? '') }))
+  if (!found && lines.length >= MAX_LINES) throw new Error(tr('購物車最多 {MAX_LINES} 種品項，請先結帳或移除部分品項。', { MAX_LINES: String((MAX_LINES) ?? '') }))
   if (found) found.quantity = total; else lines.push({ skuId, productId, quantity, ...(batchId ? { batchId } : {}) })
   write(lines.map(l => ({ ...l })))
   return total
@@ -57,7 +58,7 @@ export function addGuest(productId: string, skuId: string, quantity: number, bat
 /** key 為 guestKey()；舊呼叫傳入 skuId 時視為現貨。 */
 export function setGuest(key: string, quantity: number) {
   const k = key.includes(':') ? key : 'S:' + key, max = k.startsWith('B:') ? MAX_PRE_QTY : MAX_QTY
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > max) throw new Error(`數量需為 1–${max} 件。`)
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > max) throw new Error(tr('數量需為 1–{max} 件。', { max: String((max) ?? '') }))
   write(guestLines.value.map(l => guestKey(l) === k ? { ...l, quantity } : l))
 }
 export function removeGuest(key: string) { const k = key.includes(':') ? key : 'S:' + key; write(guestLines.value.filter(l => guestKey(l) !== k)) }
@@ -164,7 +165,7 @@ async function doMerge(customerId: string): Promise<MergeResult> {
   }
   reloadGuest() // 寫入失敗過就保留記憶體內容，不用磁碟覆蓋
   for (const l of guestLines.value.filter(l => l.pending)) {
-    const it = issue(l, '上次合併被中斷，請核對購物車數量')
+    const it = issue(l, tr('上次合併被中斷，請核對購物車數量'))
     // 記在當時合併的那位會員名下（可能不是現在登入的會員）
     const owner = l.pendingFor || customerId
     if (owner === customerId) result.uncertain.push(it)
@@ -176,11 +177,11 @@ async function doMerge(customerId: string): Promise<MergeResult> {
     let retried = false
     for (;;) {
       // 合併期間若有其他分頁換了登入帳號，共享的 Cookie 會指向另一位會員：確認身分仍相同才寫入
-      try { if ((await getCustomer()).id !== customerId) { result.error = ACCOUNT_CHANGED; return finish() } }
-      catch (e) { result.error = e instanceof CustomerApiError && e.status === 401 ? LOGIN_LOST : READ_FAILED; return finish() }
+      try { if ((await getCustomer()).id !== customerId) { result.error = tr(ACCOUNT_CHANGED); return finish() } }
+      catch (e) { result.error = e instanceof CustomerApiError && e.status === 401 ? tr(LOGIN_LOST) : tr(READ_FAILED); return finish() }
       let cart: CartView
       try { cart = await getCart() }
-      catch (e) { result.error = e instanceof CustomerApiError && e.status === 401 ? LOGIN_LOST : READ_FAILED; return finish() }
+      catch (e) { result.error = e instanceof CustomerApiError && e.status === 401 ? tr(LOGIN_LOST) : tr(READ_FAILED); return finish() }
       const current = (line.batchId ? (cart.preorders || []).find(p => p.batchId === line.batchId)?.quantity : cart.items.find(i => i.skuId === line.skuId)?.quantity) || 0
       const target = Math.min(cap(line), current + line.quantity)
       if (target === current) { settleGuest(key, line.quantity); result.merged++; break }
@@ -190,24 +191,24 @@ async function doMerge(customerId: string): Promise<MergeResult> {
         settleGuest(key, line.quantity); result.merged++; break
       } catch (e) {
         if (!(e instanceof CustomerApiError) || e.status >= 500) {
-          const it = issue(line, '合併結果未確認，請核對購物車數量')
+          const it = issue(line, tr('合併結果未確認，請核對購物車數量'))
           result.uncertain.push(it); addReview(customerId, { ...it, kind: 'uncertain', at: Date.now() })
           settleGuest(key, line.quantity)
-          result.error = UNCERTAIN
+          result.error = tr(UNCERTAIN)
           return finish()
         }
         setPending(key, false)
-        if (e.status === 401) { result.error = LOGIN_LOST; return finish() }
+        if (e.status === 401) { result.error = tr(LOGIN_LOST); return finish() }
         if (e.status === 409) {
           // 409 時寫入未生效。無法確認原因（讀取失敗）或重試後仍衝突時，保留這款，下次再合併
-          if (retried) { result.error = BUSY; return finish() }
+          if (retried) { result.error = tr(BUSY); return finish() }
           const now = await getCart().catch(() => null)
-          if (!now) { result.error = READ_FAILED; return finish() }
+          if (!now) { result.error = tr(READ_FAILED); return finish() }
           if (now.version !== cart.version) { retried = true; continue }
           // 版本相同：是這款本身的問題（下架、庫存不足、款式數上限），列出原因並繼續其他款式
         }
         settleGuest(key, line.quantity)
-        const skipped = issue(line, e.message || '無法加入購物車')
+        const skipped = issue(line, e.message || tr('無法加入購物車'))
         result.skipped.push(skipped); addReview(customerId, { ...skipped, kind: 'skipped', at: Date.now() })
         break
       }

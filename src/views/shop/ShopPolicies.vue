@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { locale, tr } from '@/i18n'
+import TranslatedText from '@/components/TranslatedText.vue'
+import { toDisplayString } from 'vue'
+import { uiLocale,  locale, tr } from '@/i18n'
 // 政策與說明（Commerce V2 Phase 6）：只顯示已審核發布的內容；未發布顯示「條款審核中」，不顯示草稿或推測內容。
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -10,30 +12,30 @@ const list = ref<PublicPage[]>([]), current = ref<PublicPage>(), error = ref('')
 watch(() => route.params.slug, async slug => {
   loading.value = true; error.value = ''; notFound.value = false; current.value = undefined
   try { if (typeof slug === 'string' && slug) current.value = await sitePage(slug); else list.value = await sitePages() }
-  catch (e: any) { if (e?.status === 404) notFound.value = true; else error.value = e?.message || '頁面暫時無法載入' }
+  catch (e: any) { if (e?.status === 404) notFound.value = true; else error.value = e?.message || tr('頁面暫時無法載入') }
   finally { loading.value = false }
 }, { immediate: true })
-const date = (v: string | null) => v ? new Date(v).toLocaleDateString('zh-TW') : ''
+const date = (v: string | null) => v ? new Date(v).toLocaleDateString(uiLocale()) : ''
 </script>
 <template>
   <section class="shop-panel policy">
     <p v-if="locale !== 'zh-Hant'" role="note">{{tr('本頁僅提供繁體中文版本，以中文為準')}}</p>
-    <nav class="crumbs" aria-label="麵包屑"><router-link to="/shop">首頁</router-link> › <router-link v-if="current || notFound" to="/shop/pages">政策與說明</router-link><span v-else>政策與說明</span><template v-if="current"> › {{ current.title }}</template></nav>
-    <p v-if="loading" role="status">載入中…</p>
+    <nav class="crumbs" :aria-label="tr('麵包屑')"><router-link to="/shop">{{ tr('首頁') }}</router-link> › <router-link v-if="current || notFound" to="/shop/pages">{{ tr('政策與說明') }}</router-link><span v-else>{{ tr('政策與說明') }}</span><template v-if="current"> › {{ current.title }}</template></nav>
+    <p v-if="loading" role="status">{{ tr('載入中…') }}</p>
     <p v-else-if="error" class="shop-error" role="alert">{{ error }}</p>
-    <template v-else-if="notFound"><h1>找不到頁面</h1><p><router-link to="/shop/pages">看看所有政策與說明 →</router-link></p></template>
+    <template v-else-if="notFound"><h1>{{ tr('找不到頁面') }}</h1><p><router-link to="/shop/pages">{{ tr('看看所有政策與說明 →') }}</router-link></p></template>
     <article v-else-if="current">
       <h1>{{ current.title }}</h1>
       <template v-if="current.published">
         <div class="body">{{ current.body }}</div>
-        <p class="muted">最後更新：{{ date(current.publishedAt) }}（第 {{ current.revision }} 版）</p>
+        <p class="muted">{{ tr('最後更新：{publishedAt}（第 {revision} 版）', { publishedAt: toDisplayString(date(current.publishedAt)), revision: toDisplayString(current.revision) }) }}</p>
       </template>
-      <p v-else class="pending" role="status">條款審核中。正式內容經審核後會公布在這裡；在此之前請以訂單頁顯示的資訊為準，或到 <router-link to="/shop/support">客服中心</router-link> 詢問。</p>
+      <p v-else class="pending" role="status"><TranslatedText :source="'條款審核中。正式內容經審核後會公布在這裡；在此之前請以訂單頁顯示的資訊為準，或到 {support} 詢問。'"><template #support><router-link to="/shop/support">{{ tr('客服中心') }}</router-link></template></TranslatedText></p>
     </article>
     <template v-else>
-      <h1>政策與說明</h1>
-      <ul class="page-list"><li v-for="p in list" :key="p.slug"><router-link :to="'/shop/pages/' + p.slug">{{ p.title }}</router-link><span v-if="!p.published" class="tag">審核中</span></li></ul>
-      <p class="muted">購物流程、預購規則與材質知識請看 <router-link to="/shop/guides">購物指南</router-link>。</p>
+      <h1>{{ tr('政策與說明') }}</h1>
+      <ul class="page-list"><li v-for="p in list" :key="p.slug"><router-link :to="'/shop/pages/' + p.slug">{{ p.title }}</router-link><span v-if="!p.published" class="tag">{{ tr('審核中') }}</span></li></ul>
+      <p class="muted"><TranslatedText :source="'購物流程、預購規則與材質知識請看 {guide}。'"><template #guide><router-link to="/shop/guides">{{ tr('購物指南') }}</router-link></template></TranslatedText></p>
     </template>
     <PolicyAssistant />
   </section>

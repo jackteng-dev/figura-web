@@ -1,3 +1,5 @@
+import { setTranslator } from './text'
+export { tr, uiLocale } from './text'
 import { createI18n } from 'vue-i18n'
 import { watch } from 'vue'
 import { zhHant, en, ja, messageKeys } from './messages'
@@ -16,10 +18,10 @@ export function setLocale(value: Locale, persist = false) {
   if (persist) try { localStorage.setItem('figura.locale', value) } catch { /* disabled storage */ }
 }
 watch(locale, value => { document.documentElement.lang = value }, { immediate: true })
-export function tr(source: string, params: Record<string, string | number> = {}): string {
+setTranslator((source, params) => {
   const key = Object.prototype.hasOwnProperty.call(messageKeys, source) ? messageKeys[source] : undefined
   return key ? i18n.global.t(key, params) : source
-}
+}, () => locale.value === 'zh-Hant' ? 'zh-TW' : locale.value)
 export function localeUrl(path: string, requested: Locale = locale.value): string {
   if (requested === 'zh-Hant') return path
   const url = new URL(path, location.origin)

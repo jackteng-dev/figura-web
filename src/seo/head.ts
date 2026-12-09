@@ -1,6 +1,9 @@
 // Commerce V2 Phase 4：用戶端 head 管理。標題、描述、canonical、robots、OG 與 JSON-LD 都向 /api/seo/meta 取得，
 // 與 nginx SSI 給爬蟲的伺服器版本同一來源；SPA 換頁時更新，避免各頁各寫一份規則。
 import type { Router } from 'vue-router'
+import { watch } from 'vue'
+import { locale, tr } from '@/i18n'
+import { tabTitle } from './tabTitle.ts'
 
 interface SeoMeta { title: string; description: string; canonical: string; index: boolean; ogType: string; image: string | null; jsonLd: unknown[]; found: boolean; htmlLang?: string; alternates?: Record<string,string> }
 const BASE = 'https://figura.jackteng.dev'
@@ -34,23 +37,29 @@ export function applySeo(m: SeoMeta) {
   for (const ld of m.jsonLd) { const s = document.createElement('script'); s.type = 'application/ld+json'; s.textContent = JSON.stringify(ld); document.head.appendChild(s) }
 }
 /** 非商店頁（員工後台等）：不索引，不打 API。 */
-function privatePage(title: string) { applySeo({ title, description: 'Figura 員工管理後台。', canonical: '/', index: false, ogType: 'website', image: null, jsonLd: [], found: true }) }
+function privatePage(title: string) { applySeo({ title, description: tr('Figura 員工管理後台。'), canonical: '/', index: false, ogType: 'website', image: null, jsonLd: [], found: true }) }
 
 let seq = 0
 export function installSeo(router: Router) {
+  const privateTitle = () => {
+    const to = router.currentRoute.value
+    if (to.matched.some(r => r.meta.oidcCallback) || /^\/shop\/oidc\//i.test(to.path)) privatePage(tr('第三方帳號｜Figura'))
+    else if (!to.path.startsWith('/shop')) privatePage(typeof to.meta.title === 'string' ? tr(to.meta.title) + '｜Figura' : tr('Figura 管理後台'))
+  }
+  watch(locale, privateTitle)
   router.afterEach(async to => {
     const n = ++seq
     // One-use OIDC credentials must not be forwarded to SEO or written into head metadata.
     // Matched by route metadata, so trailing-slash / case variants accepted by the router are covered too.
     if (to.matched.some(r => r.meta.oidcCallback) || /^\/shop\/oidc\//i.test(to.path)) {
       setMeta('name', 'referrer', 'no-referrer')
-      privatePage('第三方帳號｜Figura'); return
+      privatePage(tr('第三方帳號｜Figura')); return
     }
-    if (!to.path.startsWith('/shop')) { privatePage(typeof to.meta.title === 'string' ? to.meta.title + '｜Figura' : 'Figura 管理後台'); return }
+    if (!to.path.startsWith('/shop')) { privateTitle(); return }
     try {
       const r = await fetch('/api/seo/meta?path=' + encodeURIComponent(to.fullPath), { credentials: 'omit' })
       const body = await r.json()
-      if (n === seq && r.ok && body.code === 0) applySeo(body.data)
+      if (n === seq && r.ok && body.code === 0) { applySeo(body.data); document.title = tabTitle(body.data) }
     } catch { /* 取不到就保留目前 head */ }
   })
 }

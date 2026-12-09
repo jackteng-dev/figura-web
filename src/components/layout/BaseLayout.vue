@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Sidebar from '@/components/layout/Sidebar.vue'
@@ -19,7 +20,7 @@ function openMenu() { if (desktop()) collapsed.value = false; else navOpen.value
 
 <template>
   <div class="fg-admin fg-shell">
-    <a class="fg-skip" href="#fg-main">跳到主要內容</a>
+    <a class="fg-skip" href="#fg-main">{{ tr('跳到主要內容') }}</a>
     <Sidebar :open="navOpen" :collapsed="collapsed" @close="navOpen = false" @collapse="collapsed = true" />
     <div v-if="navOpen" class="fg-scrim" aria-hidden="true" @click="navOpen = false"></div>
     <div class="fg-body">

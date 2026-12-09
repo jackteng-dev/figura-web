@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
+import { tr } from '@/i18n'
 import { onMounted, ref } from 'vue'
 import { favorites, removeFavorite, ALERT_LABELS, type Favorite } from '@/api/engagement'
 import { money, AVAILABILITY_LABELS } from '@/api/catalog'
@@ -8,39 +10,39 @@ const items = ref<Favorite[]>([]), total = ref(0), page = ref(1), loading = ref(
 async function load(p = page.value) {
   loading.value = true; error.value = ''
   try { const r = await favorites(p, PAGE); items.value = r.items; total.value = r.total; page.value = r.page }
-  catch (e) { error.value = e instanceof Error ? e.message : '收藏暫時無法載入' }
+  catch (e) { error.value = e instanceof Error ? e.message : tr('收藏暫時無法載入') }
   finally { loading.value = false }
 }
 async function remove(f: Favorite) {
   try { await removeFavorite(f.product.id); const last = items.value.length === 1 && page.value > 1; await load(last ? page.value - 1 : page.value) }
-  catch (e) { error.value = e instanceof Error ? e.message : '移除失敗，請稍後再試' }
+  catch (e) { error.value = e instanceof Error ? e.message : tr('移除失敗，請稍後再試') }
 }
 onMounted(() => load(1))
 </script>
 <template>
   <section class="shop-panel">
-    <h1>我的收藏</h1>
-    <p class="muted">共 {{ total }} 件。已下架的商品不會顯示；價格與可售狀態以商品頁下單時為準。</p>
-    <p v-if="loading && !items.length" role="status">正在載入收藏…</p>
-    <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load()">重新載入</button></div>
-    <div v-else-if="!items.length" class="shop-empty">還沒有收藏商品。<router-link to="/shop/products">去逛逛 →</router-link></div>
+    <h1>{{ tr('我的收藏') }}</h1>
+    <p class="muted">{{ tr('共 {total} 件。已下架的商品不會顯示；價格與可售狀態以商品頁下單時為準。', { total: toDisplayString(total) }) }}</p>
+    <p v-if="loading && !items.length" role="status">{{ tr('正在載入收藏…') }}</p>
+    <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load()">{{ tr('重新載入') }}</button></div>
+    <div v-else-if="!items.length" class="shop-empty">{{ tr('還沒有收藏商品。') }}<router-link to="/shop/products">{{ tr('去逛逛 →') }}</router-link></div>
     <ul v-else class="fav-list">
       <li v-for="f in items" :key="f.product.id">
         <router-link :to="'/shop/products/' + f.product.id" class="thumb" :aria-label="f.product.title"><ProductCover :image="f.product.image" :category="f.product.category" /></router-link>
         <div class="info">
           <router-link :to="'/shop/products/' + f.product.id" class="title">{{ f.product.title }}</router-link>
-          <span class="meta">{{ f.product.brand }}<template v-if="f.product.work">・{{ f.product.work }}</template></span>
+          <span class="meta">{{ f.product.brand }}<template v-if="f.product.work">{{ tr('・{work}', { work: toDisplayString(f.product.work) }) }}</template></span>
           <span><strong class="price">{{ f.product.minPriceTwd != null ? money(f.product.minPriceTwd) : '—' }}</strong>
-            <span v-if="f.product.availability" class="avail" :class="'a-' + f.product.availability">{{ AVAILABILITY_LABELS[f.product.availability] }}</span></span>
-          <span v-if="f.alerts.length" class="alerts">提醒：{{ f.alerts.map(a => ALERT_LABELS[a]).join('、') }}</span>
+            <span v-if="f.product.availability" class="avail" :class="'a-' + f.product.availability">{{ tr(AVAILABILITY_LABELS[f.product.availability]) }}</span></span>
+          <span v-if="f.alerts.length" class="alerts">{{ tr('提醒：{value}', { value: toDisplayString(f.alerts.map(a => ALERT_LABELS[a]).join('、')) }) }}</span>
         </div>
-        <button type="button" class="remove" :aria-label="'取消收藏 ' + f.product.title" @click="remove(f)">取消收藏</button>
+        <button type="button" class="remove" :aria-label="tr('取消收藏 {title}', { title: f.product.title })" @click="remove(f)">{{ tr('取消收藏') }}</button>
       </li>
     </ul>
-    <nav v-if="total > PAGE" class="pager" aria-label="收藏分頁">
-      <button type="button" :disabled="page <= 1 || loading" @click="load(page - 1)">上一頁</button>
+    <nav v-if="total > PAGE" class="pager" :aria-label="tr('收藏分頁')">
+      <button type="button" :disabled="page <= 1 || loading" @click="load(page - 1)">{{ tr('上一頁') }}</button>
       <span>{{ page }} / {{ Math.ceil(total / PAGE) }}</span>
-      <button type="button" :disabled="page * PAGE >= total || loading" @click="load(page + 1)">下一頁</button>
+      <button type="button" :disabled="page * PAGE >= total || loading" @click="load(page + 1)">{{ tr('下一頁') }}</button>
     </nav>
   </section>
 </template>

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 /*
  * 無相依套件的 QR Code 產生器（只支援 byte 模式，用於員工雙因素綁定的 otpauth:// 連結）。
  * 演算法移植自 Project Nayuki 的 QR Code generator library（MIT License）：
@@ -88,7 +89,7 @@ export function encodeQr(text: string, ecl: Ecc = 'M'): QrMatrix {
   const bytes = Array.from(new TextEncoder().encode(text))
   let version = 1
   for (; ; version++) {
-    if (version > 40) throw new Error('資料太長，無法產生 QR code')
+    if (version > 40) throw new Error(tr('資料太長，無法產生 QR code'))
     const ccBits = version <= 9 ? 8 : 16
     if (bytes.length < (1 << ccBits) && 4 + ccBits + bytes.length * 8 <= numDataCodewords(version, ecl) * 8) break
   }

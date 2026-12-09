@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import { computed, ref, watch } from 'vue'
 import { CustomerApiError } from '@/api/customer'
@@ -20,7 +21,7 @@ async function loadList(reset = true) {
   try {
     const items = await reviews.productReviews(props.productId, page.value)
     list.value = reset ? items : [...list.value, ...items]; more.value = items.length >= 20
-  } catch (e) { loadError.value = e instanceof Error ? e.message : '評價暫時無法載入' } finally { loading.value = false }
+  } catch (e) { loadError.value = e instanceof Error ? e.message : tr('評價暫時無法載入') } finally { loading.value = false }
 }
 async function loadOwn() {
   try { own.value = (await reviews.ownReviews()).find(r => r.productId === props.productId); signedIn.value = true }
@@ -34,10 +35,10 @@ function requestFor(key: string) {
   return pending.value.requestId
 }
 function failure(e: unknown) {
-  if (e instanceof CustomerApiError && e.status === 404) return '評價功能尚未開放。'
-  if (e instanceof CustomerApiError && e.status === 401) return '請先登入會員。'
+  if (e instanceof CustomerApiError && e.status === 404) return tr('評價功能尚未開放。')
+  if (e instanceof CustomerApiError && e.status === 401) return tr('請先登入會員。')
   if (e instanceof CustomerApiError && e.status < 500) return e.message
-  return '結果未確認：請稍後以相同內容再按一次，系統不會重複寫入。'
+  return tr('結果未確認：請稍後以相同內容再按一次，系統不會重複寫入。')
 }
 function definitive(e: unknown) { return e instanceof CustomerApiError && e.status < 500 }
 
@@ -54,7 +55,7 @@ async function submit() {
   busy.value = true; error.value = ''
   try {
     await reviews.writeReview(props.productId, { requestId: requestFor(key), ...body })
-    pending.value = undefined; formOpen.value = false; notice.value = '已送出，審核通過後才會公開。'; await loadOwn()
+    pending.value = undefined; formOpen.value = false; notice.value = tr('已送出，審核通過後才會公開。'); await loadOwn()
   } catch (e) {
     error.value = tr(failure(e))
     // 409: someone else changed the review; reload its version but keep the typed content for an explicit resubmit.
@@ -64,14 +65,14 @@ async function submit() {
 async function vote(r: reviews.PublicReview, helpful: boolean) {
   if (busy.value) return
   const key = `vote:${r.id}:${r.version}:${helpful}`; busy.value = true; error.value = ''
-  try { await reviews.voteReview(r.id, { requestId: requestFor(key), expectedVersion: r.version, helpful }); pending.value = undefined; notice.value = helpful ? '感謝你的回饋。' : '已取消。'; await loadList() }
+  try { await reviews.voteReview(r.id, { requestId: requestFor(key), expectedVersion: r.version, helpful }); pending.value = undefined; notice.value = helpful ? tr('感謝你的回饋。') : tr('已取消。'); await loadList() }
   catch (e) { error.value = tr(failure(e)); if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) await loadList() } } finally { busy.value = false }
 }
 async function report(r: reviews.PublicReview) {
   if (busy.value) return
-  const trimmed = note.value.trim(); if (trimmed.length > 500) { error.value = '說明最多 500 字。'; return }
+  const trimmed = note.value.trim(); if (trimmed.length > 500) { error.value = tr('說明最多 500 字。'); return }
   const key = `report:${r.id}:${r.version}:${reason.value}:${trimmed}`; busy.value = true; error.value = ''
-  try { await reviews.reportReview(r.id, { requestId: requestFor(key), expectedVersion: r.version, reason: reason.value, note: trimmed }); pending.value = undefined; reporting.value = ''; note.value = ''; notice.value = '已收到檢舉，我們會盡快處理。' }
+  try { await reviews.reportReview(r.id, { requestId: requestFor(key), expectedVersion: r.version, reason: reason.value, note: trimmed }); pending.value = undefined; reporting.value = ''; note.value = ''; notice.value = tr('已收到檢舉，我們會盡快處理。') }
   catch (e) {
     error.value = tr(failure(e))
     if (definitive(e)) { pending.value = undefined; if (e instanceof CustomerApiError && e.status === 409) { await loadList(); error.value += tr('（已重新讀取，請確認後再送出檢舉）') } }
@@ -84,13 +85,13 @@ async function report(r: reviews.PublicReview) {
   <h2 id="reviews-title">{{ tr("顧客評價") }}</h2>
   <div class="summary">
    <strong>{{ summary?.total && summary.average != null ? tr('{average} / 5（{count} 則評價）', {average: summary.average.toFixed(1), count: summary.total}) : tr('尚無評價') }}</strong>
-   <ul v-if="summary?.total" class="bars"><li v-for="row in rows" :key="row.stars"><span>{{ row.stars }} {{ tr("星") }}</span><span class="bar"><span :style="{ width: row.percent + '%' }" /></span><span>{{ row.count }}</span></li></ul>
+   <ul v-if="summary?.total" class="bars"><li v-for="row in rows" :key="row.stars"><span>{{ tr("{stars} 星", { stars: toDisplayString(row.stars) }) }}</span><span class="bar"><span :style="{ width: row.percent + '%' }" /></span><span>{{ row.count }}</span></li></ul>
   </div>
   <p v-if="aiConcept" class="muted">{{ tr("概念展示商品不開放評價。") }}</p>
   <template v-else>
    <p v-if="signedIn === false" class="muted"><router-link to="/shop/login">{{ tr("登入") }}</router-link>{{ tr("後，已收到商品的購買者可以撰寫評價。") }}</p>
    <div v-else-if="signedIn">
-    <p v-if="own" class="muted">{{ tr("你的評價：") }}{{ tr(reviewStatus(own.status)) }}<template v-if="own.status !== 'DELETED'">（{{ stars(own.rating) }}）</template>　<router-link to="/shop/reviews">{{ tr("管理我的評價 →") }}</router-link></p>
+    <p v-if="own" class="muted">{{ tr('你的評價：{status}', { status: reviewStatus(own.status) }) }}<template v-if="own.status !== 'DELETED'">{{ tr('（{rating}）', { rating: toDisplayString(stars(own.rating)) }) }}</template>　<router-link to="/shop/reviews">{{ tr("管理我的評價 →") }}</router-link></p>
     <button v-if="!formOpen && own?.status !== 'DELETED'" class="shop-button" type="button" @click="startEdit">{{ own ? tr('編輯我的評價') : tr('撰寫評價') }}</button>
     <form v-if="formOpen" class="review-form" @submit.prevent="submit">
      <fieldset :disabled="busy"><legend>{{ own ? tr('編輯評價（重新送審）') : tr('撰寫評價') }}</legend>
@@ -103,7 +104,7 @@ async function report(r: reviews.PublicReview) {
     </form>
    </div>
   </template>
-  <p v-if="notice" class="shop-success" role="status">{{ tr(notice) }}</p><p v-if="error" class="shop-error" role="alert">{{ tr(error) }}</p>
+  <p v-if="notice" class="shop-success" role="status">{{ tr(notice) }}</p><p v-if="error" class="shop-error" role="alert">{{ error }}</p>
   <p v-if="loadError" class="shop-error" role="alert">{{ tr(loadError) }} <button class="link-btn" @click="loadList()">{{ tr("重新載入") }}</button></p>
   <p v-else-if="!loading && !list.length" class="muted">{{ tr("尚無評價。") }}</p>
   <article v-for="r in list" :key="r.id" class="review">
@@ -113,7 +114,7 @@ async function report(r: reviews.PublicReview) {
    <div v-if="r.images.length" class="images"><img v-for="img in r.images" :key="img.position" :src="img.url" :width="img.width" :height="img.height" :alt="tr('顧客上傳的評價圖片')" loading="lazy"></div>
    <div v-if="r.replyBody" class="reply"><strong>{{ r.replyLabel || tr('商家回覆') }}</strong><p>{{ r.replyBody }}</p></div>
    <footer v-if="signedIn">
-    <button class="link-btn" :disabled="busy" @click="vote(r, true)">{{ tr("有幫助（") }}{{ r.helpfulCount }}）</button>
+    <button class="link-btn" :disabled="busy" @click="vote(r, true)">{{ tr('有幫助（{helpfulCount}）', { helpfulCount: toDisplayString(r.helpfulCount) }) }}</button>
     <button class="link-btn" :disabled="busy" @click="vote(r, false)">{{ tr("取消有幫助") }}</button>
     <button class="link-btn" :disabled="busy" @click="reporting = reporting === r.id ? '' : r.id">{{ tr("檢舉") }}</button>
     <form v-if="reporting === r.id" class="report" @submit.prevent="report(r)"><fieldset :disabled="busy"><legend>{{ tr("檢舉此評價") }}</legend>

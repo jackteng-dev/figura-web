@@ -30,7 +30,7 @@ async function submit() {
   <div class="phone-row"><span class="cc" aria-hidden="true">TW +886</span><input id="new-phone" v-model="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="0912 345 678" required maxlength="20"></div>
   <label for="new-email">Email</label><input id="new-email" v-model="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com">
   <label for="new-password">{{ tr("密碼") }}</label><PasswordField id="new-password" v-model="password" autocomplete="new-password" required minlength="12" /><p class="hint">{{ tr("至少 12 個字元。") }}</p>
-  <p v-if="error" class="shop-error" role="alert">{{ tr(error) }}</p><button class="shop-button" :disabled="pending">{{ pending?tr('建立中…'):tr('建立帳號') }}</button>
+  <p v-if="error" class="shop-error" role="alert">{{ error }}</p><button class="shop-button" :disabled="pending">{{ pending?tr('建立中…'):tr('建立帳號') }}</button>
  </form>
  <SocialLogin />
  <p style="margin-top:24px">{{ tr("已有帳號？") }}<router-link to="/shop/login">{{ tr("顧客登入") }}</router-link></p></section>

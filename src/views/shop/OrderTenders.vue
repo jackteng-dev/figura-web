@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
+import { tr } from '@/i18n'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { orderTenders, type OrderKind, type Tender } from '@/api/loyalty'
 import { accountLabel, loyaltyFailure } from '@/utils/loyalty'
@@ -15,4 +17,4 @@ async function load() {
 watch(() => [props.kind, props.orderId, props.version], load, { immediate: true })
 onBeforeUnmount(() => { generation++ })
 </script>
-<template><section aria-label="訂單點數與購物金折抵"><p v-if="busy" role="status">點數／購物金明細讀取中…</p><p v-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" :disabled="busy" @click="load">重新讀取折抵明細</button></p><ul><li v-for="t in rows" :key="t.account">{{ accountLabel(t.account) }}折抵 −{{ money(t.amountTwd) }}{{ t.reversed ? '（已歸還）' : '' }}</li></ul><p v-if="!busy && !error && !rows.length">此訂單未使用點數／購物金。</p></section></template>
+<template><section :aria-label="tr('訂單點數與購物金折抵')"><p v-if="busy" role="status">{{ tr('點數／購物金明細讀取中…') }}</p><p v-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" :disabled="busy" @click="load">{{ tr('重新讀取折抵明細') }}</button></p><ul><li v-for="t in rows" :key="t.account">{{ tr('{account}折抵 −{amountTwd}{value}', { account: toDisplayString(accountLabel(t.account)), amountTwd: toDisplayString(money(t.amountTwd)), value: toDisplayString(t.reversed ? tr('（已歸還）') : '') }) }}</li></ul><p v-if="!busy && !error && !rows.length">{{ tr('此訂單未使用點數／購物金。') }}</p></section></template>

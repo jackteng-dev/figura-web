@@ -65,6 +65,7 @@ const router = createRouter({ history: createWebHistory(), routes: [
     { path: ':pathMatch(.*)*', component: NotFound, meta: { public: true } }
   ] },
   { path: '/admin/login', name: 'login', component: LoginVue, meta: { title: '員工登入' } },
+  { path: '/app/oidc/:provider/callback', component: () => import('@/views/shop/AppLinkFallback.vue'), meta: { public: true, audience: 'customer' } },
   { path: '/not-found', component: NotFound },
   { path: '/', component: LayoutVue, name: 'Layout', redirect: '/home', children: [
     { path: '/home', component: MainVue, meta: { title: '工作首頁' } },

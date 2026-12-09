@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toDisplayString } from 'vue'
+import { tr } from '@/i18n'
 import { money } from '@/api/catalog'
 import type { PublicPromotion } from '@/api/promotions'
 import { promotionKinds, promotionTime } from '@/utils/promotions'
@@ -6,15 +8,15 @@ defineProps<{ promotion: PublicPromotion }>()
 </script>
 <template>
  <article class="promo-card">
-  <span class="badge">{{ promotionKinds[promotion.kind] }} · {{ { AUTO: '自動套用', CODE: '優惠碼', CLAIM: '會員領券' }[promotion.triggerMode] }}</span>
+  <span class="badge">{{ tr(promotionKinds[promotion.kind]) }} · {{ { AUTO: tr('自動套用'), CODE: tr('優惠碼'), CLAIM: tr('會員領券') }[promotion.triggerMode] }}</span>
   <h3>{{ promotion.name }}</h3><p>{{ promotion.description }}</p>
-  <p v-if="promotion.amountTwd">折抵 {{ money(promotion.amountTwd) }}</p><p v-if="promotion.percent">折抵 {{ promotion.percent }}%</p>
-  <p v-if="promotion.buy && promotion.get">買 {{ promotion.buy }} 件送 {{ promotion.get }} 件（依適用商品計算）</p>
-  <ul v-if="promotion.tiers?.length"><li v-for="tier in promotion.tiers" :key="tier.threshold">滿 {{ tier.threshold }}{{ promotion.kind === 'MULTI_BUY' ? ' 件' : ' 元' }}，折抵 {{ tier.value }}{{ promotion.kind === 'MULTI_BUY' ? '%' : ' 元' }}</li></ul>
-  <p>最低消費 {{ money(promotion.minSubtotalTwd) }}<template v-if="promotion.maxDiscountTwd"> · 最高折抵 {{ money(promotion.maxDiscountTwd) }}</template></p>
-  <p>{{ { ALL: '全商品類型', STOCK: '現貨', PREORDER: '預購' }[promotion.scope] || promotion.scope }} · {{ promotion.audience === 'NEW_MEMBER' ? '從未有已付款訂單的會員' : '所有會員' }} · {{ promotion.stackable ? '可疊加' : '不可疊加' }}</p>
-  <p>{{ promotionTime(promotion.startsAt) }} ～ {{ promotionTime(promotion.endsAt) }}（台北）</p>
-  <p v-if="promotion.soldOut">名額或預算已用完</p><p class="fine">適用商品與最終折抵以購物車結帳報價為準。</p>
+  <p v-if="promotion.amountTwd">{{ tr('折抵 {amountTwd}', { amountTwd: toDisplayString(money(promotion.amountTwd)) }) }}</p><p v-if="promotion.percent">{{ tr('折抵 {percent}%', { percent: toDisplayString(promotion.percent) }) }}</p>
+  <p v-if="promotion.buy && promotion.get">{{ tr('買 {buy} 件送 {get} 件（依適用商品計算）', { buy: toDisplayString(promotion.buy), get: toDisplayString(promotion.get) }) }}</p>
+  <ul v-if="promotion.tiers?.length"><li v-for="tier in promotion.tiers" :key="tier.threshold">{{ tr('滿 {threshold}{value}，折抵 {value2}{value3}', { threshold: toDisplayString(tier.threshold), value: toDisplayString(promotion.kind === 'MULTI_BUY' ? tr(' 件') : tr(' 元')), value2: toDisplayString(tier.value), value3: toDisplayString(promotion.kind === 'MULTI_BUY' ? '%' : tr(' 元')) }) }}</li></ul>
+  <p>{{ tr('最低消費 {minSubtotalTwd}', { minSubtotalTwd: toDisplayString(money(promotion.minSubtotalTwd)) }) }}<template v-if="promotion.maxDiscountTwd"> {{ tr('· 最高折抵 {maxDiscountTwd}', { maxDiscountTwd: toDisplayString(money(promotion.maxDiscountTwd)) }) }}</template></p>
+  <p>{{ { ALL: tr('全商品類型'), STOCK: tr('現貨'), PREORDER: tr('預購') }[promotion.scope] || promotion.scope }} · {{ promotion.audience === 'NEW_MEMBER' ? tr('從未有已付款訂單的會員') : tr('所有會員') }} · {{ promotion.stackable ? tr('可疊加') : tr('不可疊加') }}</p>
+  <p>{{ tr('{startsAt} ～ {endsAt}（台北）', { startsAt: toDisplayString(promotionTime(promotion.startsAt)), endsAt: toDisplayString(promotionTime(promotion.endsAt)) }) }}</p>
+  <p v-if="promotion.soldOut">{{ tr('名額或預算已用完') }}</p><p class="fine">{{ tr('適用商品與最終折抵以購物車結帳報價為準。') }}</p>
   <slot />
  </article>
 </template>

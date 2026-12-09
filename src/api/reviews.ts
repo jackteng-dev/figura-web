@@ -1,3 +1,4 @@
+import { tr } from '../i18n/text.ts'
 import { localeUrl } from '@/i18n'
 import type { LocalizedContent } from '@/utils/i18n'
 import api from './api'
@@ -28,7 +29,7 @@ export interface Command { requestId: string; expectedVersion: number }
 async function publicGet<T>(path: string): Promise<T> {
   const response = await fetch(localeUrl('/api/catalog' + path), { credentials: 'same-origin' })
   const result = await response.json().catch(() => ({}))
-  if (!response.ok || result.code !== 0) throw new Error(result.message || '資料暫時無法載入，請稍後重試。')
+  if (!response.ok || result.code !== 0) throw new Error(result.message || tr('資料暫時無法載入，請稍後重試。'))
   return result.data
 }
 const id = (value: string) => encodeURIComponent(value)
