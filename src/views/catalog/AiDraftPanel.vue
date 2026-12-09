@@ -16,7 +16,7 @@ const emit = defineEmits<{ apply: [field: AiDraftField]; busy: [value: boolean] 
 const productId = props.productId, user = useUserInfoStore()
 const notes = ref(''), draft = ref<Draft>(), previous = ref<Page<Draft>>(), page = ref(1), capability = ref<AiCapability>(), checked = ref<number[]>([])
 const { busy, ready, error, notice, pending, frozen, has, load, execute } = useFinanceAction(async () => {
-  if (has('ai.status.read')) { try { capability.value = aiCapabilities(await aiStatus()).productDraft } catch { /* AI status must not block the editor; the API still gates each call. */ } }
+  if (has('ai.status.read')) { try { capability.value = aiCapabilities(await aiStatus()).productDraft } catch { capability.value = undefined /* An unreadable status falls back to API gating, never to a stale "unavailable". */ } }
   if (props.productId && has('ai.product-drafts.read')) previous.value = await productDrafts(props.productId, page.value)
 }, { confirmation: "已確認。請逐項核對後套用，最後使用商品表單儲存。", keepsRequestId: aiKeepsRequestId, unknownMessage: aiUnknownMessage })
 function restore(command: AiDraftCommand) {

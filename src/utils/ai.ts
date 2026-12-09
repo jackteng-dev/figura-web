@@ -72,8 +72,12 @@ export const AI_FEATURES: readonly (readonly [AiFeature, string])[] = [
  * Mirrors the API gates (AiPublicService / AiAdminService): it only explains why a form is hidden.
  * The API still decides each call, so a stale status cannot enable anything.
  */
+/** Java `trim().isBlank()`: trim drops chars <= U+0020; isBlank uses Character.isWhitespace (NBSP/BOM are not blank). */
+export function javaBlank(value: string | null | undefined): boolean {
+  return /^[\t-\r\x1c-\x20\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]*$/.test((value ?? '').replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, ''))
+}
 export function aiCapabilities(status: AiCapabilityStatus): Record<AiFeature, AiCapability> {
-  const embed = !!status.embedModel?.trim(), chat = !!status.chatModel?.trim()
+  const embed = !javaBlank(status.embedModel), chat = !javaBlank(status.chatModel)
   const off = (reason: string): AiCapability => ({ available: false, reason, note: '' })
   const on = (model: boolean): AiCapability => ({ available: true, reason: '', note: model && status.circuitOpen ? '模型呼叫暫時暫停（斷路器開路），送出可能失敗；稍後可重試。' : '' })
   const master = (needsEmbed: boolean, needsChat: boolean, extra = true, extraReason = ''): AiCapability =>

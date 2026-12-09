@@ -17,8 +17,9 @@
   - 未確認的草稿重試（相同 requestId）不受影響。
   - 智慧搜尋、以圖搜圖的顧客頁未修改。
 - **翻譯**：新增 16 段中英日文字。
+- **Codex 審查**：P2（狀態讀取失敗後沿用舊的「未啟用」）已修正為回到由 API 把關；P3（空白判斷）改為與 Java `trim().isBlank()` 一致，NBSP／BOM 不算空白。
 - **驗證**：
-  - `npm.cmd run build` 通過；`npm.cmd test` 102/102（新增 7 項）；`scripts/i18n_audit.py` 模板 0、script 15（與基準相同）。
+  - `npm.cmd run build` 通過；`npm.cmd test` 103/103（新增 8 項）；`scripts/i18n_audit.py` 模板 0、script 15（與基準相同）。
   - 本機 API（BGE-M3、Chat 空白、以圖搜圖開）實際操作三語畫面：兩個表單都隱藏並顯示原因，沒有送出任何 POST，也沒有 JS 錯誤；智慧搜尋照常回到關鍵字搜尋。
 - **相依**：分支以 #41（`feat/v3-final-activation`）為基礎，因為三語字典在 #41。#41 合併後，PR 差異只剩本修正。不修改 `package-lock.json`、`src/assets/` 或打包 recipe，不需要 contract switch。
 

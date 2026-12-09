@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { AI_FEATURES, aiCapabilities, type AiCapabilityStatus } from '../src/utils/ai.ts'
+import { AI_FEATURES, aiCapabilities, javaBlank, type AiCapabilityStatus } from '../src/utils/ai.ts'
 import en from '../src/i18n/en.ts'
 import ja from '../src/i18n/ja.ts'
 
@@ -70,9 +70,16 @@ test('draft and ops forms are gated on the capability, keep pending retries, and
   const draft = readFileSync(new URL('../src/views/catalog/AiDraftPanel.vue', import.meta.url), 'utf8')
   assert.match(draft, /aiCapabilities\(await aiStatus\(\)\)\.productDraft/)
   assert.match(draft, /<form v-if="has\('ai\.product-drafts\.create'\) && capability\?\.available !== false"/)
-  assert.match(draft, /catch \{/) // a status read failure must not block the editor
+  assert.match(draft, /catch \{ capability\.value = undefined/) // a failed refresh falls back to API gating, never a stale result
   assert.match(draft, /<template v-if="pending">/) // unknown ACK retry stays outside the capability gate
   const ops = readFileSync(new URL('../src/views/ops/AiAdmin.vue', import.meta.url), 'utf8')
   assert.match(ops, /v-if="capabilities && !capabilities\.opsAsk\.available"/)
   assert.match(ops, /<template v-else>[^]*<form @submit\.prevent="ask">/)
+})
+
+test('blank model detection matches Java trim().isBlank(), not JavaScript trim()', () => {
+  for (const v of ['', ' ', '\t\n', '\u0000', '\u3000', '\u2003', null, undefined]) assert.equal(javaBlank(v), true, JSON.stringify(v))
+  for (const v of ['qwen', '\u00a0', '\ufeff', '\u2007', ' \u00a0 ']) assert.equal(javaBlank(v), false, JSON.stringify(v))
+  assert.equal(caps({ chatModel: '\u00a0' }).productDraft.available, true)
+  assert.equal(caps({ chatModel: '\u3000' }).opsAsk.available, false)
 })
