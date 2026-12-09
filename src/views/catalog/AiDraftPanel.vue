@@ -5,7 +5,7 @@ import { tr } from '@/i18n'
 import { onMounted, ref, watch } from 'vue'
 import { aiStatus, createProductDraft, productDrafts, type Draft } from '@/api/ai'
 import type { Page } from '@/api/catalog'
-import { aiTextValid, aiKeepsRequestId, aiUnknownMessage, type AiDraftField } from '@/utils/ai'
+import { aiCapabilities, aiTextValid, aiKeepsRequestId, aiUnknownMessage, type AiCapability, type AiDraftField } from '@/utils/ai'
 import type { AiDraftCommand } from '@/utils/ai'
 import { aiDraftCommands } from '@/stores/aiDraftCommands'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -14,9 +14,9 @@ import { useFinanceAction } from '@/views/ops/useFinanceAction'
 const props = defineProps<{ productId?: string; canApply: boolean; disabled: boolean }>()
 const emit = defineEmits<{ apply: [field: AiDraftField]; busy: [value: boolean] }>()
 const productId = props.productId, user = useUserInfoStore()
-const notes = ref(''), draft = ref<Draft>(), previous = ref<Page<Draft>>(), page = ref(1), off = ref(false), checked = ref<number[]>([])
+const notes = ref(''), draft = ref<Draft>(), previous = ref<Page<Draft>>(), page = ref(1), capability = ref<AiCapability>(), checked = ref<number[]>([])
 const { busy, ready, error, notice, pending, frozen, has, load, execute } = useFinanceAction(async () => {
-  if (has('ai.status.read')) { try { off.value = !(await aiStatus()).enabled } catch { /* AI status must not block the editor */ } }
+  if (has('ai.status.read')) { try { capability.value = aiCapabilities(await aiStatus()).productDraft } catch { /* AI status must not block the editor; the API still gates each call. */ } }
   if (props.productId && has('ai.product-drafts.read')) previous.value = await productDrafts(props.productId, page.value)
 }, { confirmation: "已確認。請逐項核對後套用，最後使用商品表單儲存。", keepsRequestId: aiKeepsRequestId, unknownMessage: aiUnknownMessage })
 function restore(command: AiDraftCommand) {
@@ -52,8 +52,9 @@ async function turn(next: number) { if (frozen.value || props.disabled) return; 
     <p v-if="!busy" role="alert">{{ tr('此商品的 AI 草稿結果尚未確認，已保留原操作編號與完整內容。切換商品後再返回仍可重試；重整頁面會清除記憶體，請先核對歷史草稿。') }}</p>
     <button type="button" :disabled="disabled || busy" @click="execute">{{ tr('重試原操作（相同 requestId 與內容）') }}</button>
   </template>
-  <p v-if="off">{{ tr('AI 功能目前關閉；商品表單可照常編輯。') }}</p>
-  <form v-if="has('ai.product-drafts.create') && !off" @submit.prevent="generate"><fieldset :disabled="disabled || frozen || !ready"><label for="ai-product-facts">{{ tr('已確認事實（1–4000 字，請勿填個人資料）') }}</label><textarea id="ai-product-facts" v-model="notes" rows="4" /><button type="submit" class="btn btn-outline-primary" :disabled="!aiTextValid(notes, 1, 4000)">{{ tr('產生草稿') }}</button></fieldset></form>
+  <p v-if="capability && !capability.available" role="status">{{ tr('AI 商品草稿尚未啟用：{reason}商品表單可照常編輯。', { reason: tr(capability.reason) }) }}</p>
+  <p v-else-if="capability?.note" role="status">{{ tr(capability.note) }}</p>
+  <form v-if="has('ai.product-drafts.create') && capability?.available !== false" @submit.prevent="generate"><fieldset :disabled="disabled || frozen || !ready"><label for="ai-product-facts">{{ tr('已確認事實（1–4000 字，請勿填個人資料）') }}</label><textarea id="ai-product-facts" v-model="notes" rows="4" /><button type="submit" class="btn btn-outline-primary" :disabled="!aiTextValid(notes, 1, 4000)">{{ tr('產生草稿') }}</button></fieldset></form>
   <template v-if="draft"><h4>{{ tr('AI 草稿，請逐項確認') }}</h4><p>{{ tr('{actorUsername}・{createdAt}・{model}', { actorUsername: toDisplayString(draft.actorUsername), createdAt: toDisplayString(loyaltyTime(draft.createdAt)), model: toDisplayString(draft.model) }) }}</p>
     <p v-if="!canApply">{{ tr('目前商品不可編輯或沒有儲存權限，僅可查看草稿。') }}</p>
     <dl><dt>{{ tr('名稱') }}</dt><dd>{{ draft.output.title }} <button type="button" :disabled="!canApply || disabled || frozen" @click="apply({ target: 'title', value: draft.output.title })">{{ tr('套用到表單（名稱）') }}</button></dd>

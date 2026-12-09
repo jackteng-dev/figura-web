@@ -61,3 +61,33 @@ export function createAiDraftCommandStore() {
 export function aiAdminPath(code: string, fallback: string, hasStatus: boolean): string {
   return code === 'ai.ops.ask' ? hasStatus ? '' : '/admin/ai' : fallback
 }
+export type AiFeature = 'semanticSearch' | 'imageSearch' | 'policyAssistant' | 'productDraft' | 'opsAsk'
+/** Untranslated source strings; templates pass reason/note through tr(). */
+export interface AiCapability { available: boolean; reason: string; note: string }
+export interface AiCapabilityStatus { enabled: boolean; supportEnabled: boolean; imageSearchEnabled: boolean; embedModel: string | null; chatModel: string | null; circuitOpen: boolean }
+export const AI_FEATURES: readonly (readonly [AiFeature, string])[] = [
+  ['semanticSearch', '智慧搜尋'], ['imageSearch', '以圖搜圖'], ['policyAssistant', '政策小幫手'], ['productDraft', '商品草稿'], ['opsAsk', '營運問答'],
+]
+/**
+ * Mirrors the API gates (AiPublicService / AiAdminService): it only explains why a form is hidden.
+ * The API still decides each call, so a stale status cannot enable anything.
+ */
+export function aiCapabilities(status: AiCapabilityStatus): Record<AiFeature, AiCapability> {
+  const embed = !!status.embedModel?.trim(), chat = !!status.chatModel?.trim()
+  const off = (reason: string): AiCapability => ({ available: false, reason, note: '' })
+  const on = (model: boolean): AiCapability => ({ available: true, reason: '', note: model && status.circuitOpen ? '模型呼叫暫時暫停（斷路器開路），送出可能失敗；稍後可重試。' : '' })
+  const master = (needsEmbed: boolean, needsChat: boolean, extra = true, extraReason = ''): AiCapability =>
+    !status.enabled ? off('AI 主開關關閉（shop.ai.enabled）。')
+      : !extra ? off(extraReason)
+        : needsEmbed && !embed ? off('未設定 Embedding 模型（shop.ai.embed-model）。')
+          : needsChat && !chat ? off('未設定 Chat 模型（shop.ai.chat-model），文字生成功能維持關閉。')
+            : on(true)
+  return {
+    // Keyword search keeps working; only the semantic part is unavailable.
+    semanticSearch: master(true, false),
+    imageSearch: status.imageSearchEnabled ? on(false) : off('以圖搜圖開關關閉（shop.ai.image-search-enabled）。'),
+    policyAssistant: master(true, true, status.supportEnabled, '政策小幫手開關關閉（shop.ai.support-enabled）。'),
+    productDraft: master(false, true),
+    opsAsk: master(false, true),
+  }
+}
