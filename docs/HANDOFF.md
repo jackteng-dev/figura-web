@@ -1,5 +1,16 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-15：真實來源 IP（`fix/gateway-real-client-ip`）
+
+- **依據**：伺服器端整理的實際代理路徑（tailscaled serve → 私人 Caddy → gateway → api）。
+- **修改**：`gateway('shop')` 只信任 172.16.0.0/12 對端的 `X-Real-IP`，並對 `/api/`、`/__seo/`、`/sitemap.xml` 一律以 `$remote_addr` 覆寫；XFF／Forwarded 照舊清空。camp 不變。
+- **受保護路徑**：`scripts/showcase-publish.py` 改變 recipe digest，**需要 contract switch**。部署順序與回退見 `docs/REAL_CLIENT_IP.md`。重點：Caddy 改完之後，才能設定 API 的 header。
+- **測試**：
+  - `scripts/test_gateway_client_ip.py` 16/16（使用鎖定的 nginx 映像）；
+  - 和 API `fix/client-ip-cidr` 的本機端到端 15/15；
+  - 從不可信任網路偽造標頭：無效。
+- **和契約的差異**：可信任對端送來清單時，nginx 取最右邊一筆，而不是整串忽略。因此上一層代理必須覆寫 `X-Real-IP`。
+
 ## 2026-12-08：V3 最終功能補齊（`feat/v3-final-activation`）
 
 - **整體交接**：figura-api `docs/commerce-v3/COMMERCE_V3_FINAL_ACTIVATION_HANDOFF.md`。

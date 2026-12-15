@@ -59,6 +59,11 @@ def gateway(project):
         value=value.replace(' location / {',' location = /index.html { ssi on; ssi_silent_errors on; add_header Cache-Control "no-cache"; }'
             ' location /__seo/ { internal; proxy_pass http://'+upstream+'seo/;'+seo+' proxy_set_header X-Seo-Uri $request_uri; proxy_read_timeout 5s; }'
             ' location = /sitemap.xml { proxy_pass http://'+upstream+'seo/sitemap.xml;'+seo+' proxy_read_timeout 30s; } location / {')
+        # Real client IP (docs/REAL_CLIENT_IP.md): only peers on the Docker networks (private Caddy, sandbox proxy) may set
+        # X-Real-IP; their value must be a single IP literal, X-Forwarded-For is never parsed. Every upstream request then
+        # carries X-Real-IP = $remote_addr, overwriting whatever the visitor sent.
+        value=value.replace(' listen 8080;',' listen 8080; set_real_ip_from 172.16.0.0/12; real_ip_header X-Real-IP; real_ip_recursive off;')
+        value=value.replace(' proxy_set_header Forwarded "";',' proxy_set_header Forwarded ""; proxy_set_header X-Real-IP $remote_addr;')
     return value
 
 
