@@ -3535,5 +3535,21 @@ export default {
   "m3536": "Sign in on the website",
   "m3537": "Figures & Collectibles",
   "m3538": "Terms under review",
-  "m3539": "Registered devices receive browser push notifications."
+  "m3539": "Registered devices receive browser push notifications.",
+  "m3540": "Model calls are temporarily paused (circuit breaker open); submitting may fail. Try again later.",
+  "m3541": "The AI master switch is off (shop.ai.enabled).",
+  "m3542": "No embedding model is configured (shop.ai.embed-model).",
+  "m3543": "No chat model is configured (shop.ai.chat-model), so text generation stays off.",
+  "m3544": "Image search is switched off (shop.ai.image-search-enabled).",
+  "m3545": "The policy assistant is switched off (shop.ai.support-enabled).",
+  "m3546": "Smart search",
+  "m3547": "Image search",
+  "m3548": "Product drafts",
+  "m3549": "AI product drafts are not enabled: {reason} You can still edit the product form as usual.",
+  "m3550": "Feature availability (from the API's current settings)",
+  "m3551": "Feature",
+  "m3552": "Available",
+  "m3553": "Not enabled",
+  "m3554": "Available with the API's current settings.",
+  "m3555": "Operations Q&A is not enabled: {reason}"
 }

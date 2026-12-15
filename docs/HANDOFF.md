@@ -1,5 +1,28 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-09：AI 功能可用狀態（`fix/ai-chat-availability`）
+
+- **問題**：正式機只啟用 BGE-M3 智慧搜尋與以圖搜圖，`shop.ai.chat-model` 空白，文字生成維持關閉。但後台仍顯示「產生草稿」與「營運問答」表單，送出後才回 503。
+- **修正**：`src/utils/ai.ts` 的 `aiCapabilities()` 依 `/admin/ai/status` 判斷五項功能是否可用，條件與 API 的 `AiPublicService`／`AiAdminService` 相同：
+  - 主開關；
+  - Embedding／Chat 模型是否空白（trim 後）；
+  - 政策小幫手與以圖搜圖各自的開關。
+- **後台畫面**：
+  - 「本機 AI → 狀態」新增功能可用狀態表。
+  - 營運問答與商品草稿在 Chat 未設定時隱藏表單，並顯示未啟用原因（含設定鍵名）。
+  - 商品表單照常可用。
+- **降級機制保留**：
+  - 斷路器開路時表單仍顯示，並加上暫停提示。
+  - 讀不到狀態或沒有 `ai.status.read` 權限時，照舊顯示表單，由 API 逐次把關。
+  - 未確認的草稿重試（相同 requestId）不受影響。
+  - 智慧搜尋、以圖搜圖的顧客頁未修改。
+- **翻譯**：新增 16 段中英日文字。
+- **Codex 審查**：P2（狀態讀取失敗後沿用舊的「未啟用」）已修正為回到由 API 把關；P3（空白判斷）改為與 Java `trim().isBlank()` 一致，NBSP／BOM 不算空白。
+- **驗證**：
+  - `npm.cmd run build` 通過；`npm.cmd test` 103/103（新增 8 項）；`scripts/i18n_audit.py` 模板 0、script 15（與基準相同）。
+  - 本機 API（BGE-M3、Chat 空白、以圖搜圖開）實際操作三語畫面：兩個表單都隱藏並顯示原因，沒有送出任何 POST，也沒有 JS 錯誤；智慧搜尋照常回到關鍵字搜尋。
+- **相依**：分支以 #41（`feat/v3-final-activation`）為基礎，因為三語字典在 #41。#41 合併後，PR 差異只剩本修正。不修改 `package-lock.json`、`src/assets/` 或打包 recipe，不需要 contract switch。
+
 ## 2026-12-08：V3 最終功能補齊（`feat/v3-final-activation`）
 
 - **整體交接**：figura-api `docs/commerce-v3/COMMERCE_V3_FINAL_ACTIVATION_HANDOFF.md`。
