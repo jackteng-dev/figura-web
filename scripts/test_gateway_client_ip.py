@@ -61,18 +61,23 @@ def scenarios():
         html.chmod(0o755)
         try:
             for name, (subnet, internal) in nets.items():
-                docker('network', 'create', *(['--internal'] if internal else []), '--subnet', subnet, f'{tag}-{name}'); created.append(f'{tag}-{name}')
+                created.append(f'{tag}-{name}')  # recorded before creation, so cleanup also covers a CLI timeout
+                docker('network', 'create', *(['--internal'] if internal else []), '--subnet', subnet, f'{tag}-{name}')
             hardened = ['--read-only', '--cap-drop', 'ALL', '--user', '101:101', '--tmpfs', '/tmp:size=16m']
-            containers.append(docker('run', '-d', '--name', f'{tag}-api', '--network', f'{tag}-back', '--network-alias', 'api', *hardened,
-                                     '-v', f'{tmp/"echo.conf"}:/etc/nginx/nginx.conf:ro', NGINX))
-            containers.append(docker('run', '-d', '--name', f'{tag}-gw', '--network', f'{tag}-trusted', '--ip', '172.30.250.10', *hardened,
-                                     '-v', f'{tmp/"gateway.conf"}:/etc/nginx/nginx.conf:ro', '-v', f'{html}:/usr/share/nginx/html:ro', NGINX))
+            containers += [f'{tag}-api', f'{tag}-gw']
+            docker('run', '-d', '--name', f'{tag}-api', '--network', f'{tag}-back', '--network-alias', 'api', *hardened,
+                                     '-v', f'{tmp/"echo.conf"}:/etc/nginx/nginx.conf:ro', NGINX)
+            # Attach every network before nginx starts: it resolves the static upstream "api" at startup.
+            docker('create', '--name', f'{tag}-gw', '--network', f'{tag}-trusted', '--ip', '172.30.250.10', *hardened,
+                   '-v', f'{tmp/"gateway.conf"}:/etc/nginx/nginx.conf:ro', '-v', f'{html}:/usr/share/nginx/html:ro', NGINX)
             docker('network', 'connect', '--ip', '192.168.251.10', f'{tag}-untrusted', f'{tag}-gw')
             docker('network', 'connect', f'{tag}-back', f'{tag}-gw')
+            docker('start', f'{tag}-gw')
 
             def call(net, ip, path, *headers):
                 target = '172.30.250.10' if net == 'trusted' else '192.168.251.10'
-                argv = ['run', '--rm', '--network', f'{tag}-{net}', '--ip', ip, '--entrypoint', 'curl', NGINX, '-s', '--retry', '20',
+                name = f'{tag}-c{len(containers)}'; containers.append(name)
+                argv = ['run', '--rm', '--name', name, '--network', f'{tag}-{net}', '--ip', ip, '--entrypoint', 'curl', NGINX, '-s', '--retry', '20',
                         '--retry-connrefused', '--retry-delay', '1', '--max-time', '10']
                 for h in headers: argv += ['-H', h]
                 return docker(*argv, f'http://{target}:8080{path}')
@@ -110,14 +115,17 @@ def scenarios():
             results.append({'case': 'duplicate X-Real-IP from trusted proxy yields one literal', 'ok': single, 'body': body})
             print(('PASS ' if single else 'FAIL ') + 'duplicate X-Real-IP -> ' + body)
             # Same check the publish step runs: config must pass nginx -t with no network.
-            t = subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--read-only', '--cap-drop', 'ALL', '--user', '101:101',
+            containers.append(f'{tag}-t')
+            t = subprocess.run(['docker', 'run', '--rm', '--name', f'{tag}-t', '--network', 'none', '--read-only', '--cap-drop', 'ALL', '--user', '101:101',
                                 '--tmpfs', '/tmp:size=16m', '--add-host', 'api:127.0.0.1', '-v', f'{tmp/"gateway.conf"}:/etc/nginx/nginx.conf:ro',
                                 '--entrypoint', 'nginx', NGINX, '-t'], capture_output=True, text=True, timeout=120)
             results.append({'case': 'nginx -t (network none)', 'ok': t.returncode == 0, 'body': t.stderr.strip()})
             print(('PASS ' if t.returncode == 0 else 'FAIL ') + 'nginx -t')
         finally:
-            for c in containers: docker('rm', '-f', c, check=False)
-            for n in reversed(created): docker('network', 'rm', n, check=False)
+            # Each removal independently: one failure or timeout must not leave the rest behind.
+            for argv in [('rm', '-f', c) for c in containers] + [('network', 'rm', n) for n in reversed(created)]:
+                try: docker(*argv, check=False)
+                except Exception as e: print('cleanup failed:', ' '.join(argv), e, file=sys.stderr)
     return results
 
 

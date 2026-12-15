@@ -89,8 +89,13 @@ contract switch 流程和 SEO gateway 變更（`docs/SEO_DEPLOYMENT.md`）相同
 5. **沙盒 proxy**（伺服器 Claude）：
    - `set_real_ip_from <sandbox-edge 子網>`、`real_ip_header CF-Connecting-IP`、`proxy_set_header X-Real-IP $remote_addr`；
    - 限流 key 改成 `$remote_addr`。
-   - 沙盒 proxy 目前只轉送 `Host` 與 `Accept-Encoding`，所以在這步之前沙盒 API 只會看到 proxy 的位址，不會被偽造。
+   - **沙盒 API 的 header 設定，只能在這一步之後才設定。** nginx 預設會轉送 proxy 沒有覆寫的所有請求標頭，所以在這步之前，訪客自帶的 `X-Real-IP` 會穿過沙盒 proxy 到達 gateway（gateway 信任沙盒 proxy 的 172.x）。沙盒 API 沒設定 header 時，API 會忽略這個值，不受影響。
+   - 沙盒每 15 分鐘跟隨正式映像，所以本 PR 部署後，沙盒也會使用新的 gateway；上面這個限制同樣適用。
 6. 驗收（契約第 4 節）全部通過後，才開 `shop.security.login-ip-limit.enabled=true`。
+
+### 信任範圍的殘餘風險
+
+`172.16.0.0/12` 信任的是「能連到 gateway:8080 的所有 Docker 容器」，不只是代理，也包含同一網路上的 api、資料庫等容器。外部訪客沒有路徑直接連到這些位址，所以只有在內部容器已被入侵時，才能偽造來源 IP。如果要再縮小範圍，可以在 compose 為 Caddy 與沙盒 proxy 的 edge 網路固定子網，再把 `set_real_ip_from` 改成那個子網（需要再做一次 recipe 變更）。
 
 ## 5. 驗證
 
