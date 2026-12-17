@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMaintenanceError } from '@/utils/maintenance'
 import { tr } from '@/i18n'
 import { computed,onMounted,ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -10,8 +11,8 @@ const editingAddress=computed(()=>addresses.value.find(a=>a.id===editing.value))
 function edit(a?:AddressView){if(busy.value||needsReload.value)return;editing.value=a?.id||crypto.randomUUID();success.value='';error.value=''}
 async function failure(e:unknown){error.value=e instanceof Error?e.message:tr('操作失敗');if(e instanceof CustomerApiError&&e.status===401)await router.replace('/shop/login')}
 async function load(){if(busy.value)return;busy.value=true;error.value='';try{addresses.value=await getAddresses();loaded.value=true;needsReload.value=false;editing.value=''}catch(e){await failure(e)}finally{busy.value=false}}
-async function save(form:AddressWrite){if(busy.value||needsReload.value)return;busy.value=true;error.value='';success.value='';try{await saveAddress(editing.value,form);addresses.value=await getAddresses();editing.value='';success.value=tr('地址已儲存。')}catch(e){needsReload.value=!(e instanceof CustomerApiError&&e.status===400);await failure(e);if(!(e instanceof CustomerApiError))error.value=tr('回應未確認，請重新核對地址後再操作。')}finally{busy.value=false}}
-async function remove(a:AddressView){if(busy.value||needsReload.value||!window.confirm(tr('確定刪除此收件地址？')))return;busy.value=true;error.value='';success.value='';try{await deleteAddress(a.id,a.version);addresses.value=await getAddresses();if(editing.value===a.id)editing.value='';success.value=tr('地址已刪除。')}catch(e){needsReload.value=!(e instanceof CustomerApiError&&e.status===400);await failure(e)}finally{busy.value=false}}
+async function save(form:AddressWrite){if(busy.value||needsReload.value)return;busy.value=true;error.value='';success.value='';try{await saveAddress(editing.value,form);addresses.value=await getAddresses();editing.value='';success.value=tr('地址已儲存。')}catch(e){if(isMaintenanceError(e)){error.value=tr('系統維護中，尚未儲存；輸入內容已保留，請稍後再儲存。');return}needsReload.value=!(e instanceof CustomerApiError&&e.status===400);await failure(e);if(!(e instanceof CustomerApiError))error.value=tr('回應未確認，請重新核對地址後再操作。')}finally{busy.value=false}}
+async function remove(a:AddressView){if(busy.value||needsReload.value||!window.confirm(tr('確定刪除此收件地址？')))return;busy.value=true;error.value='';success.value='';try{await deleteAddress(a.id,a.version);addresses.value=await getAddresses();if(editing.value===a.id)editing.value='';success.value=tr('地址已刪除。')}catch(e){if(isMaintenanceError(e)){error.value=tr('系統維護中，地址尚未刪除，請稍後再試。');return}needsReload.value=!(e instanceof CustomerApiError&&e.status===400);await failure(e)}finally{busy.value=false}}
 onMounted(load)
 </script>
 <template>

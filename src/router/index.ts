@@ -1,4 +1,5 @@
 import { locale, setLocale, storedLocale } from '@/i18n'
+import { isMaintenanceError } from '@/utils/maintenance'
 import { resolveLocale, navigationLang, isShopPath } from '@/utils/i18n'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -134,7 +135,11 @@ router.beforeEach(async (to, from) => {
     if (to.meta.public) return true
     const customer = useCustomerStore()
     try { customer.profile = await getCustomer(); return true }
-    catch { customer.clear(); rememberReturn(to.fullPath); return '/shop/login' }
+    catch (error) {
+      // Refused for maintenance (refresh blocked): keep the session and stay; the banner explains.
+      if (isMaintenanceError(error)) return true
+      customer.clear(); rememberReturn(to.fullPath); return '/shop/login'
+    }
   }
   const store = useUserInfoStore()
   if (to.path === '/admin/login') {
@@ -151,7 +156,8 @@ router.beforeEach(async (to, from) => {
     if (addDynamicRoutes(store.permissions)) return { path: to.fullPath, replace: true }
     if (to.meta.permission && !store.permissions.some(p => (p.code || p.name) === to.meta.permission)) return '/not-found'
     return true
-  } catch {
+  } catch (error) {
+    if (isMaintenanceError(error)) return true
     store.removeInfo(); return '/admin/login'
   }
 })

@@ -14,6 +14,7 @@ import ReferencePrice from '@/components/ReferencePrice.vue'
 // 送出後回應未確認：把原操作（同一 requestId＋內容）存在這個分頁（依顧客分開），之後只能用同一操作重試或到我的訂單核對。
 import { computed, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { MAINTENANCE_CODE } from '@/utils/maintenance'
 import ProductCover from './ProductCover.vue'
 import AddressForm from './AddressForm.vue'
 import { money, publicProduct } from '@/api/catalog'
@@ -231,6 +232,8 @@ async function saveAddressForm(form: AddressWrite) {
   } catch (e) {
     if (e instanceof CustomerApiError && e.status === 401) { addressBusy.value = false; await toLogin(); return }
     if (e instanceof CustomerApiError && e.status === 400) { addressError.value = message(e, tr('地址格式不正確')); return }
+    // Maintenance: definitely not written. Keep the form and its unsaved details; the customer saves again later.
+    if (e instanceof CustomerApiError && e.errorCode === MAINTENANCE_CODE) { addressError.value = tr('系統維護中，地址尚未儲存；表單內容已保留，請稍後再按儲存。'); return }
     // 409（別處改過）或結果未確認：不重送；成功重讀地址前鎖住地址與下單
     const why = e instanceof CustomerApiError ? message(e, tr('地址已變更')) : tr('儲存結果未確認')
     addressNeedsReload.value = true; addressBusy.value = false

@@ -2,6 +2,7 @@ import { tr } from '../../i18n/text.ts'
 import { computed, ref } from 'vue'
 import { getCart, setCartItem, setCartPreorder, type CartView } from '@/api/shopping'
 import { CustomerApiError, getCustomer } from '@/api/customer'
+import { MAINTENANCE_CODE } from '@/utils/maintenance'
 
 /*
  * 訪客購物車：未登入時先把款式放在這台瀏覽器（localStorage），結帳時才要求登入。
@@ -131,6 +132,7 @@ const READ_FAILED = '暫時無法讀取你的購物車，訪客購物車已保�
 const UNCERTAIN = '有款式的合併結果未確認，請核對下方購物車數量；其餘尚未合併的款式仍保留在這台裝置。'
 const ACCOUNT_CHANGED = '登入的帳號已變更，已停止合併；訪客購物車保留在這台裝置。'
 const BUSY = '購物車剛被其他地方更新，尚未合併的款式仍保留在這台裝置，稍後開啟購物車會再合併。'
+const MAINTENANCE = '系統維護中，尚未合併的款式仍保留在這台裝置，維護結束後開啟購物車會再合併。'
 
 function setPending(key: string, pending: boolean, customerId?: string) {
   write(guestLines.value.map(l => guestKey(l) === key ? (pending ? { ...l, pending: true, pendingFor: customerId } : { skuId: l.skuId, productId: l.productId, quantity: l.quantity, ...(l.batchId ? { batchId: l.batchId } : {}) }) : l))
@@ -190,6 +192,8 @@ async function doMerge(customerId: string): Promise<MergeResult> {
         serverCount.value = countOf(line.batchId ? await setCartPreorder(line.batchId, target, cart.version) : await setCartItem(line.skuId, target, cart.version))
         settleGuest(key, line.quantity); result.merged++; break
       } catch (e) {
+        // Maintenance refusal (from the API or locally while the banner shows): definitely not written. Keep the item and stop.
+        if (e instanceof CustomerApiError && e.errorCode === MAINTENANCE_CODE) { setPending(key, false); result.error = tr(MAINTENANCE); return finish() }
         if (!(e instanceof CustomerApiError) || e.status >= 500) {
           const it = issue(line, tr('合併結果未確認，請核對購物車數量'))
           result.uncertain.push(it); addReview(customerId, { ...it, kind: 'uncertain', at: Date.now() })

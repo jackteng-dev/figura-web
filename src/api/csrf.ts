@@ -1,4 +1,5 @@
 import { tr } from '../i18n/text.ts'
+import { isMaintenance, noteMaintenance, noteWriteSucceeded } from '@/utils/maintenance'
 let token: Promise<string> | undefined
 export function clearCsrfToken() { token = undefined }
 export function getCsrfToken(): Promise<string> {
@@ -9,7 +10,8 @@ export function getCsrfToken(): Promise<string> {
   }).catch(error => { token = undefined; throw error })
   return token
 }
-export async function refreshSession(): Promise<boolean> {
+/** true: refreshed; 'maintenance': refused by read-only mode (session kept); false: session is gone. */
+export async function refreshSession(): Promise<boolean | 'maintenance'> {
   const send = async () => fetch('/api/auth/refresh', {
     method: 'POST', credentials: 'same-origin', headers: { 'X-XSRF-TOKEN': await getCsrfToken() }
   })
@@ -18,5 +20,8 @@ export async function refreshSession(): Promise<boolean> {
   if (response.status === 403 && result.errorCode === 'CSRF_INVALID') {
     clearCsrfToken(); response = await send(); result = await response.json()
   }
-  return response.ok && result.code === 0
+  if (isMaintenance(response.status, result)) { noteMaintenance(result, response.headers.get('Retry-After')); return 'maintenance' }
+  const ok = response.ok && result.code === 0
+  if (ok) noteWriteSucceeded('POST')
+  return ok
 }
