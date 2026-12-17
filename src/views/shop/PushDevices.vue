@@ -5,6 +5,7 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { CustomerApiError, getCustomer } from '@/api/customer'
 import { useCustomerStore } from '@/stores/customer'
 import { pushConfig, pushDevices, registerPushDevice, removePushDevice, type PushDevice, type PushRegistration } from '@/api/notify'
+import { forgetPushDevice, rememberPushDevice } from '@/utils/pushDevice'
 import { maskDevice } from '@/utils/notify'
 
 const devices = ref<PushDevice[]>([]), enabled = ref(false), realDelivery = ref(false), configLoaded = ref(false), publicKey = ref(''), ready = ref(false), busy = ref(false), error = ref(''), notice = ref('')
@@ -58,6 +59,7 @@ async function execute() {
     if (!owner || (await getCustomer()).id !== owner) throw new CustomerApiError(401, tr('登入會員已變更，請重新載入核對裝置。'))
     const result = await registerPushDevice(pending.value)
     if (!result?.id) throw new Error(tr('無法確認登錄結果'))
+    rememberPushDevice(owner, result.id)
     pending.value = undefined; notice.value = realDelivery.value ? tr('裝置已登錄。通知會以瀏覽器推播送到此裝置。') : tr('裝置已登錄。派送目前只有模擬，不會實際送出。')
     try { await read() } catch { ready.value = false; error.value = tr('登錄已確認，裝置讀取失敗。請重新載入核對。') }
   } catch (e) {
@@ -74,7 +76,7 @@ async function execute() {
 async function remove(device: PushDevice) {
   if (busy.value || pending.value || !window.confirm(tr('確認移除此推播裝置？'))) return
   busy.value = true; error.value = ''; notice.value = ''
-  try { await removePushDevice(device.id); notice.value = tr('裝置移除已確認。'); try { await read() } catch { ready.value = false; error.value = tr('移除已確認，請重新載入核對裝置。') } }
+  try { await removePushDevice(device.id); forgetPushDevice(owner, device.id); notice.value = tr('裝置移除已確認。'); try { await read() } catch { ready.value = false; error.value = tr('移除已確認，請重新載入核對裝置。') } }
   catch { ready.value = false; error.value = tr('移除結果未確認，請先重新載入核對裝置。') }
   finally { busy.value = false }
 }

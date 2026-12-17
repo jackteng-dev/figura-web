@@ -43,4 +43,5 @@ export const resetPassword = (token: string, password: string) => customerReques
 export const resendVerification = () => customerRequest<void>('/email/verification','POST')
 /** 登入：`username` 為後端沿用的欄位名稱，內容是手機或 Email。 */
 export const loginCustomer = (data: {username:string;password:string;deviceId:string;rememberMe:boolean}) => customerRequest<CustomerView>('/auth/login','POST',data)
-export const logoutCustomer = () => customerRequest<void>('/auth/logout','POST')
+/** Logout; also disables this browser's own push device record so it stops receiving this member's notifications. */
+export const logoutCustomer = (pushDeviceId?: string | null) => customerRequest<void>('/auth/logout','POST',pushDeviceId?{pushDeviceIds:[pushDeviceId]}:undefined)
