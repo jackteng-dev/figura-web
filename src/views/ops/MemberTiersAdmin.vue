@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMaintenanceError } from '@/utils/maintenance'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -35,6 +36,7 @@ async function save() {
   form.value = undefined; notice.value = tr('會員等級已儲存。')
   try { await read() } catch { error.value = tr('儲存已確認，但清單讀取失敗，請重新載入。') }
  } catch (e) {
+  if (isMaintenanceError(e)) { error.value = tr('系統維護中，尚未儲存；輸入內容已保留，請稍後再儲存。'); return }
   const status = loyaltyStatus(e)
   error.value = loyaltyFailure(e)
   if (status === 409) { form.value = undefined; ready.value = false; error.value += tr(' 請重新載入後，明確開啟新版等級再編輯。') }

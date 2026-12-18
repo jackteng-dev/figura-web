@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMaintenanceError } from '@/utils/maintenance'
 import { tr } from '@/i18n'
 import { computed, onMounted, ref, watch } from 'vue'
 import { invoiceProfile, saveInvoiceProfile, type InvoiceProfileWrite, type InvoiceType, type CarrierType } from '@/api/finance'
@@ -32,6 +33,8 @@ async function save() {
   const result = await saveInvoiceProfile(command)
   version.value = result.version; notice.value = tr('模擬發票設定已儲存。')
  } catch (e) {
+  // Maintenance: definitely not written; keep the form and its unsaved fields.
+  if (isMaintenanceError(e)) { error.value = tr('系統維護中，尚未儲存；輸入內容已保留，請稍後再儲存。'); return }
   ready.value = false
   error.value = loyaltyFailure(e)
   if (loyaltyStatus(e) === 409) {

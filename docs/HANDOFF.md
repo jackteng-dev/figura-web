@@ -1,5 +1,15 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-17：維護唯讀模式提示（第 B 項，`feat/maintenance-banner`）
+
+- **內容**：API 回 503 `MAINTENANCE_READ_ONLY`（figura-api#44）時，顯示全站「系統維護中，請稍後」橫幅（最多 60 秒或較短的 Retry-After；成功寫入立即清除），不顯示一般錯誤提示。
+- **停用送出**：橫幅顯示期間，寫入在前端直接拒絕、不送出（`MaintenanceError`／`CustomerApiError` 503），讀取不受影響。
+- **不登出**：refresh 被維護拒絕時回 `'maintenance'`，請求與路由守衛都保留登入狀態。
+- **不丟資料**：維護拒絕＝確定未寫入。以下流程保留使用者輸入：訪客購物車合併、結帳地址、購物車排隊中的數量、收件地址、發票設定、會員等級、生日、綁定帳號的選擇。其他流程沿用「凍結原 requestId 重試」。
+- **檔案**：`src/utils/maintenance.ts`、`src/components/MaintenanceBanner.vue`、`api.ts`／`customer.ts`／`csrf.ts`／`ai.ts`、`router/index.ts`、上述各頁面；i18n m3556–m3563。
+- **測試**：`tests/maintenance.test.ts`；`npm test` 109/109、build 通過、i18n audit 0／15。Codex 五輪，所有 P1／P2 已修，最後一輪只剩 1 個 P3，也已修。guestCart 無法在現有 node 測試環境載入（`@/` 別名），以 Codex 實測驗證。
+- **注意**：密碼欄在綁定帳號操作後一律清除（安全設計），維護時需重新輸入。
+
 ## 2026-12-15：真實來源 IP（`fix/gateway-real-client-ip`）
 
 - **依據**：伺服器端整理的實際代理路徑（tailscaled serve → 私人 Caddy → gateway → api）。

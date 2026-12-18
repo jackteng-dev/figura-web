@@ -3551,5 +3551,13 @@ export default {
   "m3552": "Available",
   "m3553": "Not enabled",
   "m3554": "Available with the API's current settings.",
-  "m3555": "Operations Q&A is not enabled: {reason}"
+  "m3555": "Operations Q&A is not enabled: {reason}",
+  "m3556": "Maintenance in progress, please wait",
+  "m3557": "Changes are paused for now; browsing still works. Please submit again shortly.",
+  "m3558": "Maintenance in progress. Items not yet merged stay on this device and will be merged when you open the cart after maintenance.",
+  "m3559": "Maintenance in progress: your quantity changes have not been sent yet and will be sent again shortly.",
+  "m3560": "Maintenance in progress: the address has not been saved. Your entries are kept; please press Save again shortly.",
+  "m3561": "Maintenance in progress: nothing was saved. Your entries are kept; please save again shortly.",
+  "m3562": "Maintenance in progress: the address was not deleted. Please try again shortly.",
+  "m3563": "Maintenance in progress: your linked accounts were not changed. Please re-enter your password and try again shortly."
 }

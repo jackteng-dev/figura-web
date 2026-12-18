@@ -3,23 +3,32 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
 import { clearCsrfToken, getCsrfToken, refreshSession } from '@/api/csrf'
+import { MaintenanceError, isMaintenance, noteMaintenance, noteWriteSucceeded, writeBlocked } from '@/utils/maintenance'
 
 const instance = axios.create({ baseURL: '/api', withCredentials: true })
-let refreshing: Promise<boolean> | undefined
+let refreshing: Promise<boolean | 'maintenance'> | undefined
 instance.interceptors.request.use(async config => {
+  if (writeBlocked(config.method)) throw new MaintenanceError()
   if (!['get', 'head', 'options'].includes((config.method || 'get').toLowerCase()))
     config.headers.set('X-XSRF-TOKEN', await getCsrfToken())
   return config
 })
 instance.interceptors.response.use(response => {
   if (response.data.code === 0) {
+    noteWriteSucceeded(response.config.method)
     if (['/admin/login', '/admin/logout'].includes(response.config.url || '')) clearCsrfToken()
     return response.data
   }
   if (!/^\/admin\/ai(?:\/|$)/.test(response.config.url || '')) ElMessage.error(response.data.message || tr('操作失敗'))
   return Promise.reject(response.data)
 }, async error => {
+  if (error instanceof MaintenanceError) return Promise.reject(error)
   const config = error.config
+  // Maintenance read-only: banner instead of a failure toast; never treated as a lost session.
+  if (isMaintenance(error.response?.status, error.response?.data)) {
+    noteMaintenance(error.response?.data, error.response?.headers?.['retry-after'])
+    return Promise.reject(error)
+  }
   if (config && error.response?.status === 403 && error.response?.data?.errorCode === 'CSRF_INVALID' && !config._csrfRetry) {
     config._csrfRetry = true; clearCsrfToken(); return instance(config)
   }
@@ -28,7 +37,10 @@ instance.interceptors.response.use(response => {
     config._retry = true
     try {
       refreshing ??= refreshSession().finally(() => { refreshing = undefined })
-      if (await refreshing) return instance(config)
+      const refreshed = await refreshing
+      if (refreshed === true) return instance(config)
+      // Refresh refused for maintenance: keep the session; the banner explains why.
+      if (refreshed === 'maintenance') return Promise.reject(new MaintenanceError())
     } catch { /* 服務故障交由下方顯示。 */ }
   }
   if (error.response?.status === 403 && error.response?.data?.errorCode === 'MFA_BACKUP_ACK_REQUIRED') {

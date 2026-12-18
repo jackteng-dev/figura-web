@@ -6,6 +6,7 @@ import TranslationNotice from '@/components/TranslationNotice.vue'
 import { computed,onBeforeUnmount,onMounted,reactive,ref,watch } from 'vue'
 import { onBeforeRouteLeave,useRouter } from 'vue-router'
 import { CustomerApiError, getCustomer } from '@/api/customer'
+import { MAINTENANCE_CODE, MAX_DISPLAY_SECONDS } from '@/utils/maintenance'
 import { useCustomerStore } from '@/stores/customer'
 import { reviewItems, clearReview, loadReview, reloadGuest, guestLines, setGuest, removeGuest, mergeGuestCart, lastMerge, rememberReturn, serverCount, countOf, guestKey, MAX_QTY, MAX_PRE_QTY } from './guestCart'
 import { getCart,setCartItem,removeCartItem,setCartPreorder,removeCartPreorder,issueText,preorderIssueText,type CartView } from '@/api/shopping'
@@ -43,13 +44,21 @@ function typed(skuId:string){const q=quantities.value[skuId];if(!validFor(skuId,
 async function change(skuId:string,remove=false,q?:number){
  if(busy.value||!cart.value||needsReload.value)return
  let done!:()=>void;inflight=new Promise(r=>done=r)
- busy.value=true;saving.value=!remove;error.value='';success.value='';let rejected=false;if(remove)pending.delete(skuId)
+ busy.value=true;saving.value=!remove;error.value='';success.value='';let rejected=false;const queued=pending.get(skuId);if(remove)pending.delete(skuId)
  try{const pre=skuId.startsWith('B:'),batch=skuId.slice(2)
   cart.value=pre?(remove?await removeCartPreorder(batch,cart.value.version):await setCartPreorder(batch,q!,cart.value.version)):(remove?await removeCartItem(skuId,cart.value.version):await setCartItem(skuId,q!,cart.value.version));serverCount.value=countOf(cart.value)
   // 送出中又按過、或正在輸入的款式保留畫面上的數字
   quantities.value=Object.fromEntries(Object.entries(serverQuantities(cart.value)).map(([k,v])=>[k,editing.value===k?(quantities.value[k]??v):pending.get(k)??v] as const));if(remove)success.value=tr('品項已移除。')}
  catch(e){
   const status=e instanceof CustomerApiError?e.status:0
+  // Maintenance: definitely not written. Keep this and every queued change (and the leave warning), retry after the window.
+  if(e instanceof CustomerApiError&&e.errorCode===MAINTENANCE_CODE){
+   if(!remove&&q!==undefined&&!pending.has(skuId))pending.set(skuId,q)
+   if(remove&&queued!==undefined&&!pending.has(skuId))pending.set(skuId,queued)   // removal refused: keep its unsaved quantity too
+   error.value=tr('系統維護中，數量變更尚未送出，稍後會自動再送出。')
+   clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;flush()},MAX_DISPLAY_SECONDS*1000)
+   return
+  }
   if(status===400&&!remove){pending.delete(skuId);quantities.value[skuId]=serverQty(skuId)??1}
   else{pending.clear();clearTimeout(timer);timer=undefined;rejected=status===409;needsReload.value=status!==400}
   await failure(e);if(!(e instanceof CustomerApiError))error.value=tr('回應未確認，請重新核對購物車後再操作。')

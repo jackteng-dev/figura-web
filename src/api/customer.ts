@@ -1,5 +1,6 @@
 import { tr } from '../i18n/text.ts'
 import { clearCsrfToken, getCsrfToken } from '@/api/csrf'
+import { MAINTENANCE_CODE, isMaintenance, noteMaintenance, noteWriteSucceeded, writeBlocked } from '@/utils/maintenance'
 // email／phone／emailVerified 為 V19 新增；舊帳號（只有帳號名稱）可能為 null／false
 /** 本人資料：會員 ID、Email、手機與驗證狀態（沒有帳號名稱或暱稱）。 */
 export interface CustomerView { id: string; createdAt: string; email: string | null; phone: string | null; emailVerified: boolean }
@@ -11,8 +12,8 @@ export function normalizePhone(raw: string): string | null {
   if (/^9\d{8}$/.test(d)) d = '0' + d
   return /^09\d{8}$/.test(d) ? d : null
 }
-export class CustomerApiError extends Error { constructor(public status: number, message: string) { super(message) } }
-let refreshing: Promise<boolean> | undefined
+export class CustomerApiError extends Error { constructor(public status: number, message: string, public errorCode?: string) { super(message) } }
+let refreshing: Promise<boolean | 'maintenance'> | undefined
 async function send(path: string, method: string, body?: unknown, csrfRetry = true): Promise<Response> {
   const headers: Record<string, string> = {}
   const multipart = body instanceof FormData
@@ -26,13 +27,26 @@ async function send(path: string, method: string, body?: unknown, csrfRetry = tr
   return response
 }
 export async function customerRequest<T>(path: string, method = 'GET', body?: unknown, options: { retry?: boolean } = {}): Promise<T> {
+  if (writeBlocked(method)) throw new CustomerApiError(503, tr('系統維護中，請稍後'), MAINTENANCE_CODE)
   let response = await send(path,method,body,options.retry !== false)
   if (options.retry !== false && response.status === 401 && !path.startsWith('/auth/')) {
-    refreshing ??= send('/auth/refresh','POST').then(r => r.ok).finally(() => { refreshing = undefined })
-    if (await refreshing) response = await send(path,method,body)
+    refreshing ??= send('/auth/refresh','POST').then(async r => {
+      if (r.status === 503) { const b = await r.clone().json().catch(() => ({})); if (isMaintenance(r.status, b)) { noteMaintenance(b, r.headers.get('Retry-After')); return 'maintenance' as const } }
+      if (r.ok) noteWriteSucceeded('POST')
+      return r.ok
+    }).finally(() => { refreshing = undefined })
+    const refreshed = await refreshing
+    // Refused for maintenance: keep the session and report maintenance, not "please log in".
+    if (refreshed === 'maintenance') throw new CustomerApiError(503, tr('系統維護中，請稍後'), MAINTENANCE_CODE)
+    if (refreshed) response = await send(path,method,body)
   }
   const result = await response.json()
+  if (isMaintenance(response.status, result)) {
+    noteMaintenance(result, response.headers.get('Retry-After'))
+    throw new CustomerApiError(503, tr('系統維護中，請稍後'), result.errorCode)
+  }
   if (!response.ok || result.code !== 0) throw new CustomerApiError(response.status,result.message || tr('操作失敗，請稍後再試'))
+  noteWriteSucceeded(method)
   return result.data as T
 }
 export const getCustomer = () => customerRequest<CustomerView>('/me')
