@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMaintenanceError } from '@/utils/maintenance'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import { onMounted, ref } from 'vue'
@@ -40,7 +41,10 @@ async function mutate(action: 'birthday' | 'generate' | 'referral') {
   else if (action === 'referral') { summary.value = await applyReferral(code); referral.value = '' }
   else summary.value.referralCode = (await myReferral()).code
   notice.value = action === 'birthday' ? tr('生日已儲存。') : action === 'referral' ? tr('推薦碼已登記，獎勵於首次付款成功後發放。') : tr('推薦碼已取得。')
- } catch (e) { ready.value = false; error.value = loyaltyFailure(e) + tr(' 請重新載入核對狀態後再操作。') } finally { busy.value = false }
+ } catch (e) {
+  if (isMaintenanceError(e)) { error.value = tr('系統維護中，尚未儲存；輸入內容已保留，請稍後再儲存。'); return }
+  ready.value = false; error.value = loyaltyFailure(e) + tr(' 請重新載入核對狀態後再操作。')
+ } finally { busy.value = false }
 }
 async function copyCode() {
  if (!summary.value?.referralCode) return

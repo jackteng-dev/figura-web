@@ -79,7 +79,18 @@ contract switch 流程和 SEO gateway 變更（`docs/SEO_DEPLOYMENT.md`）相同
    - 部署後 API 會收到 `X-Real-IP`，但 API 尚未設定要讀它，所以沒有任何影響。
 3. **私人 Caddy :8183**（伺服器 Claude）：
    - `trusted_proxies` 只列 Caddy 各網路的 docker bridge 閘道位址；
+   - **同時設定 `trusted_proxies_strict`**。tailscaled serve 會把訪客 IP「附加」到訪客自帶的 `X-Forwarded-For` 後面，而 Caddy 預設取最左邊一筆，那筆可以由訪客偽造。strict 改成由右往左，取第一個不在信任清單裡的位址，也就是 tailscaled 附加的真實 tailnet IP；
    - shop 區塊加 `header_up X-Real-IP {client_ip}`。
+   - 範例（global options 的 `servers` 區塊；閘道位址以 `docker network inspect` 的實際值為準）：
+     ```caddyfile
+     {
+         servers {
+             trusted_proxies static 172.x.0.1/32 172.y.0.1/32
+             trusted_proxies_strict
+         }
+     }
+     ```
+   - 驗收要包含「訪客自帶 `X-Forwarded-For: 1.2.3.4` 時，送到 gateway 的 `X-Real-IP` 仍是真實 tailnet IP」。
    - 在這一步完成之前，訪客自帶的 `X-Real-IP` 會經 Caddy 送到 gateway，而 gateway 信任 Caddy。所以**第 4 步一定要在第 3 步之後**。
 4. **正式 app.properties**（伺服器 Claude，本人確認）：
    ```

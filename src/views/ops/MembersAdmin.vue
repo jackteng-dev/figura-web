@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMaintenanceError } from '@/utils/maintenance'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -72,7 +73,10 @@ async function saveBirthday() {
   const result = await correctBirthday(id.value, birthday.value)
   if (detail.value) detail.value.summary = result
   notice.value = tr('會員生日已更正。')
- } catch (e) { birthdayUncertain.value = true; error.value = loyaltyFailure(e) + tr(' 請重新載入核對生日後再操作。') } finally { busy.value = false }
+ } catch (e) {
+  if (isMaintenanceError(e)) { error.value = tr('系統維護中，尚未儲存；輸入內容已保留，請稍後再儲存。'); return }
+  birthdayUncertain.value = true; error.value = loyaltyFailure(e) + tr(' 請重新載入核對生日後再操作。')
+ } finally { busy.value = false }
 }
 const mayLeave = () => !busy.value && (!pending.value || window.confirm(tr('調整結果尚未確認，離開會失去原 requestId。請先重試原操作或核對明細。確定離開？')))
 onBeforeRouteLeave(mayLeave); onBeforeRouteUpdate(mayLeave)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isMaintenanceError } from '@/utils/maintenance'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
 import { onMounted, ref } from 'vue'
@@ -29,6 +30,8 @@ async function action(kind: 'LINK' | 'UNLINK', provider: string) {
     notice.value = tr('綁定解除已確認。')
     try { await read() } catch { ready.value = false; error.value = tr('解除已確認，但列表讀取失敗。請重新載入核對。') }
   } catch (e) {
+    // Maintenance: nothing changed. Keep the selection; the password is still cleared on purpose (never kept after use).
+    if (isMaintenanceError(e)) { error.value = tr('系統維護中，綁定狀態未變更；請稍後重新輸入密碼再操作。'); return }
     // Keep the server's 409, including the last-login-method guard. Never silently repeat an unlink.
     error.value = (e instanceof Error ? e.message : tr('操作未能完成')) + tr(' 請重新載入核對綁定狀態後再操作。')
     ready.value = false
