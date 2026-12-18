@@ -3,6 +3,9 @@ import { tr } from '@/i18n'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { logoutCustomer, resendVerification, getCustomer } from '@/api/customer'
+import { forgetPushDevice, pushDeviceFor } from '@/utils/pushDevice'
+/** Best effort: the browser stops holding a push subscription for the member who logged out. */
+async function dropBrowserSubscription(){try{const reg=await navigator.serviceWorker?.getRegistration('/push/');await (await reg?.pushManager.getSubscription())?.unsubscribe()}catch{/* best effort */}}
 import { serverCount } from './guestCart'
 import { useCustomerStore } from '@/stores/customer'
 import LinkedAccounts from './LinkedAccounts.vue'
@@ -11,7 +14,7 @@ const resendMsg=ref(''),resending=ref(false)
 async function resend(){if(resending.value)return;resending.value=true;resendMsg.value='';error.value='';try{await resendVerification();resendMsg.value=tr('驗證信已重新寄出，請到信箱開啟連結。')}catch(e){error.value=e instanceof Error?e.message:tr('重寄失敗')}finally{resending.value=false}}
 // 重新讀取，取得最新的驗證狀態（例如剛在別的分頁完成驗證）
 getCustomer().then(p=>{store.profile=p}).catch(()=>{})
-async function logout() { if(pending.value)return;pending.value=true;error.value='';try{await logoutCustomer();store.clear();serverCount.value=null;await router.replace('/shop/login')}catch(e){error.value=e instanceof Error?e.message:tr('登出失敗')}finally{pending.value=false} }
+async function logout() { if(pending.value)return;pending.value=true;error.value='';const me=store.profile?.id;try{await logoutCustomer(pushDeviceFor(me));forgetPushDevice(me);await dropBrowserSubscription();store.clear();serverCount.value=null;await router.replace('/shop/login')}catch(e){error.value=e instanceof Error?e.message:tr('登出失敗')}finally{pending.value=false} }
 </script>
 <template>
  <section class="shop-panel"><h1>{{ tr("我的會員資料") }}</h1>

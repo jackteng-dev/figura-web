@@ -1,5 +1,11 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-17：登出時停用本機推播裝置（第 E 項，`feat/push-logout-device`）
+
+- **內容**：瀏覽器推播登錄成功後，以 `figura.pushDevice.<會員 ID>` 在 localStorage 記住伺服器回傳的裝置 ID（只存 ID，不存訂閱端點或金鑰）；登出時以 `POST /api/customer/auth/logout {"pushDeviceIds":[id]}` 一併停用，並嘗試解除瀏覽器的推播訂閱；移除裝置時同步忘記。
+- **API**：需要 figura-api 第 E 項 PR（推播隱私）。舊版 API 會忽略這個 body，不影響登出。
+- **測試**：`tests/push-device.test.ts` 3 項；`npm test` 106/106、build 通過。
+
 ## 2026-12-17：維護唯讀模式提示（第 B 項，`feat/maintenance-banner`）
 
 - **內容**：API 回 503 `MAINTENANCE_READ_ONLY`（figura-api#44）時，顯示全站「系統維護中，請稍後」橫幅（最多 60 秒或較短的 Retry-After；成功寫入立即清除），不顯示一般錯誤提示。
