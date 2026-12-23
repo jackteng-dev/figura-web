@@ -5,6 +5,7 @@ import router from '@/router'
 import { clearCsrfToken, getCsrfToken, refreshSession } from '@/api/csrf'
 import { MaintenanceError, isMaintenance, noteMaintenance, noteWriteSucceeded, writeBlocked } from '@/utils/maintenance'
 
+const staffSessionPaths = ['/admin/login', '/admin/logout', '/admin/demo/manager', '/admin/demo/staff']
 const instance = axios.create({ baseURL: '/api', withCredentials: true })
 let refreshing: Promise<boolean | 'maintenance'> | undefined
 instance.interceptors.request.use(async config => {
@@ -16,7 +17,7 @@ instance.interceptors.request.use(async config => {
 instance.interceptors.response.use(response => {
   if (response.data.code === 0) {
     noteWriteSucceeded(response.config.method)
-    if (['/admin/login', '/admin/logout'].includes(response.config.url || '')) clearCsrfToken()
+    if (staffSessionPaths.includes(response.config.url || '')) clearCsrfToken()
     return response.data
   }
   if (!/^\/admin\/ai(?:\/|$)/.test(response.config.url || '')) ElMessage.error(response.data.message || tr('操作失敗'))
@@ -32,7 +33,7 @@ instance.interceptors.response.use(response => {
   if (config && error.response?.status === 403 && error.response?.data?.errorCode === 'CSRF_INVALID' && !config._csrfRetry) {
     config._csrfRetry = true; clearCsrfToken(); return instance(config)
   }
-  const sessionEndpoint = ['/admin/login', '/admin/logout', '/auth/refresh'].includes(config?.url)
+  const sessionEndpoint = [...staffSessionPaths, '/auth/refresh'].includes(config?.url)
   if (config && error.response?.status === 401 && !sessionEndpoint && !config._retry) {
     config._retry = true
     try {

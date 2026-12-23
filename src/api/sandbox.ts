@@ -10,3 +10,7 @@ export async function sandboxConfig(): Promise<SandboxConfig> {
 /** MFA 展示臨時帳號：帳號、密碼只在這次回應出現一次（只放在頁面記憶體）。 */
 export interface MfaDemoAccount { username: string; password: string; expiresAt: string; ttlMinutes: number }
 export const createMfaDemoAccount = async () => (await request.post<any, { data: MfaDemoAccount }>('/sandbox/mfa-demo/accounts')).data
+export const loginDemoStaff = (role: 'manager' | 'staff', deviceId: string) =>
+  request.post('/admin/demo/' + role, new URLSearchParams({ demo: '1' }), {
+    headers: { 'X-Demo-Device': deviceId, 'Content-Type': 'application/x-www-form-urlencoded' }
+  })

@@ -12,13 +12,31 @@ import type { LoginData } from '@/types/user'
 import PasswordField from '@/components/PasswordField.vue'
 import { qrSvg } from '@/utils/qrcode'
 import RecoveryCodesPanel from '@/components/RecoveryCodesPanel.vue'
-import { sandboxConfig, createMfaDemoAccount, type MfaDemoAccount } from '@/api/sandbox'
-import { NO_SANDBOX, hasSandboxEntries, type SandboxConfig } from '@/utils/sandbox'
+import DemoLogin from '@/components/DemoLogin.vue'
+import { loginDemoStaff, sandboxConfig, createMfaDemoAccount, type MfaDemoAccount } from '@/api/sandbox'
+import { NO_SANDBOX, showQuickLogin, type SandboxConfig } from '@/utils/sandbox'
 const router = useRouter()
 // 公開沙盒入口：只有 API 回報沙盒模式時才顯示（正式環境設定端點 404 → 不顯示）。沒有任何「略過 MFA」的選項。
-const sandbox = ref<SandboxConfig>(NO_SANDBOX), quickHelp = ref(false), demoAccount = ref<MfaDemoAccount>(), demoFlow = ref(false)
+const sandbox = ref<SandboxConfig>(NO_SANDBOX), demoAccount = ref<MfaDemoAccount>(), demoFlow = ref(false)
 onMounted(async () => { sandbox.value = await sandboxConfig() })
+const quickLogin = computed(() => showQuickLogin(sandbox.value, document.getElementById('sbx-note')?.dataset.demoLogin))
 const pending = ref(false)
+async function quickStaff(role: 'manager' | 'staff') {
+  if (pending.value || !quickLogin.value || step.value !== 'password') return
+  pending.value = true
+  try {
+    const id = localStorage.getItem('deviceId') || crypto.randomUUID()
+    localStorage.setItem('deviceId', id)
+    const r = await loginDemoStaff(role, id)
+    if (r.data?.accountKind !== 'SANDBOX_SHARED') {
+      ElMessage.error(tr('登入流程異常，請重新登入'))
+      return
+    }
+    registerData.value.password = ''
+    await router.push('/home')
+  } catch { /* API 已顯示錯誤 */ }
+  finally { pending.value = false }
+}
 const registerData = ref<LoginData>({ username: '', password: '', rememberMe: false, deviceId: '' })
 type Step = 'password' | 'verify' | 'enroll' | 'codes' | 'demo'
 const step = ref<Step>('password'), challenge = ref(''), setupToken = ref(''), code = ref(''), secret = ref(''), otpauth = ref(''), backup = ref<{ codes: string[]; username: string; generatedAt: string; required: boolean; batchId: string }>()
@@ -157,6 +175,8 @@ function restart() { demoAccount.value = undefined; step.value = 'password'; cha
       </div>
       <form v-else class="login-card" @submit.prevent="login">
         <h1>{{ tr('員工登入') }}</h1>
+        <DemoLogin v-if="quickLogin" staff :pending="pending" @staff-login="quickStaff" />
+        <strong v-if="quickLogin">{{ tr('使用自己的帳號') }}</strong>
         <div>
           <label class="form-label" for="login-username">{{ tr('使用者') }}</label>
           <input id="login-username" type="text" class="form-control" :placeholder="tr('請輸入用戶名')" autocomplete="username"
@@ -174,17 +194,12 @@ function restart() { demoAccount.value = undefined; step.value = 'password'; cha
           <label class="check"><input id="customCheckc1" type="checkbox" v-model="registerData.rememberMe"> {{ tr('保持登入') }}</label>
           <span class="muted">{{ tr('忘記密碼請洽店長重設') }}</span>
         </div>
-        <button type="submit" class="btn btn-primary submit" :disabled="pending">Login</button>
-        <section v-if="hasSandboxEntries(sandbox)" class="sandbox" :aria-label="tr('公開沙盒展示')">
+        <button type="submit" class="btn btn-primary submit" :disabled="pending">{{ tr("登入") }}</button>
+        <section v-if="sandbox.mfaDemo" class="sandbox" :aria-label="tr('公開沙盒展示')">
           <h2>{{ tr('公開沙盒展示') }}</h2>
-          <template v-if="sandbox.quickDemo">
-            <button type="button" class="btn btn-outline-primary" :aria-expanded="quickHelp" aria-controls="quick-help" @click="quickHelp = !quickHelp">{{ tr('快速體驗後台') }}</button>
-            <p v-if="quickHelp" id="quick-help" class="muted">{{ tr('共用展示帳號與密碼請見本站的沙盒說明框。共用帳號免雙因素，可直接瀏覽與操作展示資料，但已停用所有安全設定變更。') }}</p>
-          </template>
-          <template v-if="sandbox.mfaDemo">
+
             <button type="button" class="btn btn-outline-primary" :disabled="pending" @click="startDemo">{{ tr('體驗 MFA 安全設計') }}</button>
             <p class="muted">{{ tr('建立一個{value}的臨時帳號，完整體驗綁定、驗證碼與備援碼流程。', { value: toDisplayString(sandbox.mfaDemoTtlMinutes ? tr(' {mfaDemoTtlMinutes} 分鐘', { mfaDemoTtlMinutes: String(sandbox.mfaDemoTtlMinutes) }) : '') }) }}</p>
-          </template>
         </section>
       </form>
     </section>
@@ -231,5 +246,7 @@ function restart() { demoAccount.value = undefined; step.value = 'password'; cha
   .brand-side { padding: 28px 24px; gap: 20px; flex-basis: 100%; }
   .big { font-size: 28px; }
   .back { display: none; }
+  .login-card { padding: 20px; gap: 12px; }
+  .form-side { padding: 20px 12px; }
 }
 </style>

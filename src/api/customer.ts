@@ -16,6 +16,7 @@ export class CustomerApiError extends Error { constructor(public status: number,
 let refreshing: Promise<boolean | 'maintenance'> | undefined
 async function send(path: string, method: string, body?: unknown, csrfRetry = true): Promise<Response> {
   const headers: Record<string, string> = {}
+  if (path === '/auth/demo') headers['X-Demo-Device'] = (body as {deviceId: string}).deviceId
   const multipart = body instanceof FormData
   if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
   if (!['GET','HEAD','OPTIONS'].includes(method)) headers['X-XSRF-TOKEN'] = await getCsrfToken()
@@ -49,6 +50,7 @@ export async function customerRequest<T>(path: string, method = 'GET', body?: un
   noteWriteSucceeded(method)
   return result.data as T
 }
+export const loginDemoCustomer = (deviceId: string) => customerRequest<CustomerView>('/auth/demo', 'POST', {deviceId})
 export const getCustomer = () => customerRequest<CustomerView>('/me')
 export const registerCustomer = (data: {email:string;phone:string;password:string}) => customerRequest<CustomerView>('/auth/register','POST',data)
 export const verifyEmail = (token: string) => customerRequest<CustomerView>('/auth/email/verify','POST',{token})

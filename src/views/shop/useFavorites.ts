@@ -48,3 +48,4 @@ export function useFavorites() {
   }
   return { ids, guest, pending, toggle, has: (id: string) => ids.value.has(id) }
 }
+export const hasGuestFavorites = () => readGuest().length > 0

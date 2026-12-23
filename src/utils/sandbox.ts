@@ -36,3 +36,6 @@ export function remaining(expiresAt: string | undefined | null, now: number): st
   const pad = (n: number) => String(n).padStart(2, '0')
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
 }
+
+export const showQuickLogin = (config: SandboxConfig, marker?: string) =>
+  config.quickDemo === true && marker === 'v1'

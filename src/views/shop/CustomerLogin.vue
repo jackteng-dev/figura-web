@@ -1,25 +1,40 @@
 <script setup lang="ts">
 import { tr } from '@/i18n'
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import DemoLogin from '@/components/DemoLogin.vue'
+import { sandboxConfig } from '@/api/sandbox'
+import { showQuickLogin } from '@/utils/sandbox'
+import { hasGuestFavorites } from './useFavorites'
 import { useRouter, useRoute } from 'vue-router'
-import { loginCustomer, CustomerApiError, type CustomerView } from '@/api/customer'
+import { loginDemoCustomer, loginCustomer, CustomerApiError, type CustomerView } from '@/api/customer'
 import { isMfaChallenge, loginMfa } from '@/api/accountSecurity'
 import { normalizeMfaCode } from '@/utils/accountSecurity'
 import PasswordField from '@/components/PasswordField.vue'
 import { useCustomerStore } from '@/stores/customer'
-import { takeReturn } from './guestCart'
+import { takeReturn, reloadGuest, guestLines } from './guestCart'
 import { reconcileGuestData } from './postLogin'
 import { takeLoginIdentifier } from './oidcFlow'
 import SocialLogin from './SocialLogin.vue'
 const router=useRouter(),route=useRoute(),store=useCustomerStore()
 const challenge=ref(''),mfaCode=ref('')
 const identifier=ref(takeLoginIdentifier()||(typeof route.query.login==='string'?route.query.login:'')),password=ref(''),remember=ref(false),pending=ref(false),error=ref('')
-async function submit() {
+const quickLogin = ref(false)
+onMounted(async () => {
+  const marker = document.getElementById('sbx-note')?.dataset.demoLogin
+  if (marker) quickLogin.value = showQuickLogin(await sandboxConfig(), marker)
+})
+async function submit(demo = false) {
   if(pending.value)return
+  if (demo) {
+    if (!quickLogin.value) return
+    reloadGuest()
+    if ((guestLines.value.length || hasGuestFavorites()) &&
+        !window.confirm(tr('購物車與收藏會併入共用測試帳號，其他人也能看到。要繼續嗎？'))) return
+  }
   pending.value=true;error.value=''
   try {
     const deviceId=localStorage.getItem('customerDeviceId') || crypto.randomUUID();localStorage.setItem('customerDeviceId',deviceId)
-    const result:unknown=await loginCustomer({username:identifier.value.trim(),password:password.value,deviceId,rememberMe:remember.value})
+    const result:unknown=demo ? await loginDemoCustomer(deviceId) : await loginCustomer({username:identifier.value.trim(),password:password.value,deviceId,rememberMe:remember.value})
     password.value=''
     // P11: MFA-enabled accounts get a one-time challenge instead of a session.
     if(isMfaChallenge(result)){challenge.value=result.challenge;return}
@@ -55,13 +70,16 @@ async function verify(){
       <p v-if="error" class="shop-error" role="alert">{{ error }}</p><button class="shop-button" :disabled="pending">{{ pending?tr('驗證中…'):tr('驗證並登入') }}</button>
       <button type="button" class="forgot-link" @click="challenge='';mfaCode='';error=''">{{ tr("返回") }}</button>
     </form>
-    <form v-else @submit.prevent="submit"><label for="customer-username">{{ tr("手機或 Email") }}</label><input id="customer-username" v-model="identifier" autocomplete="username" required maxlength="254" :placeholder='tr("0912345678 或 name@example.com")'>
+    <form v-else @submit.prevent="submit()">
+      <DemoLogin v-if="quickLogin" :pending="pending" @customer="submit(true)" />
+      <strong v-if="quickLogin">{{ tr('使用自己的帳號') }} · <router-link to="/shop/register">{{ tr('建立顧客帳號') }}</router-link></strong>
+      <label for="customer-username">{{ tr("手機或 Email") }}</label><input id="customer-username" v-model="identifier" autocomplete="username" required maxlength="254" :placeholder='tr("0912345678 或 name@example.com")'>
       <label for="customer-password">{{ tr("密碼") }}</label><PasswordField id="customer-password" v-model="password" autocomplete="current-password" required />
       <div class="login-row"><label class="shop-check"><input v-model="remember" type="checkbox">{{ tr("保持登入") }}</label><router-link to="/shop/forgot-password" class="forgot">{{ tr("忘記密碼？") }}</router-link></div>
       <p v-if="error" class="shop-error" role="alert">{{ error }}</p><button class="shop-button" :disabled="pending">{{ pending?tr('登入中…'):tr('登入會員') }}</button>
     </form>
     <SocialLogin />
-    <p style="margin-top:24px">{{ tr("還沒有帳號？") }}<router-link to="/shop/register">{{ tr("建立顧客帳號") }}</router-link></p>
+    <p v-if="!quickLogin" style="margin-top:24px">{{ tr("還沒有帳號？") }}<router-link to="/shop/register">{{ tr("建立顧客帳號") }}</router-link></p>
   </section>
 </template>
 <style scoped>

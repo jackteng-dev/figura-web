@@ -3559,5 +3559,12 @@ export default {
   "m3560": "Maintenance in progress: the address has not been saved. Your entries are kept; please press Save again shortly.",
   "m3561": "Maintenance in progress: nothing was saved. Your entries are kept; please save again shortly.",
   "m3562": "Maintenance in progress: the address was not deleted. Please try again shortly.",
-  "m3563": "Maintenance in progress: your linked accounts were not changed. Please re-enter your password and try again shortly."
+  "m3563": "Maintenance in progress: your linked accounts were not changed. Please re-enter your password and try again shortly.",
+  "m3564": "Quick demo",
+  "m3565": "Sign in as manager",
+  "m3566": "Sign in as staff",
+  "m3567": "Try the guest account",
+  "m3568": "Shared demo accounts reset daily. Please use fictional details only.",
+  "m3569": "Use your own account",
+  "m3570": "Your cart and favorites will be visible to others on this shared account. Continue?"
 }

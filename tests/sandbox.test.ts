@@ -1,7 +1,16 @@
 // node --test（Node 22.6+ 內建 TypeScript type stripping，不需要額外套件）
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeConfig, hasSandboxEntries, accountKind, securityView, remaining, NO_SANDBOX } from '../src/utils/sandbox.ts'
+import { normalizeConfig, hasSandboxEntries, accountKind, securityView, remaining, NO_SANDBOX, showQuickLogin } from '../src/utils/sandbox.ts'
+
+test('快速登入需同時具備展示站標記和後端開關', () => {
+  const enabled = normalizeConfig({data:{quickDemo:true}})
+  assert.equal(showQuickLogin(enabled, 'v1'), true)
+  assert.equal(showQuickLogin(enabled), false)
+  assert.equal(showQuickLogin(enabled, 'v2'), false)
+  assert.equal(showQuickLogin(NO_SANDBOX, 'v1'), false)
+  assert.equal(showQuickLogin(normalizeConfig({data:{quickDemo:'true',mfaDemo:true}}), 'v1'), false)
+})
 
 test('正式模式（404／錯誤／空回應）不顯示任何沙盒入口', () => {
   for (const raw of [undefined, null, {}, { data: null }, { data: 'x' }]) assert.equal(hasSandboxEntries(normalizeConfig(raw)), false)
