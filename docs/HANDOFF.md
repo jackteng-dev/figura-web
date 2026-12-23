@@ -1,5 +1,9 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-23 共用開發流程
+
+本次僅調整 AGENTS.md 與本交接。短分支先執行 showcase-verify.yml，審查與同版 verify 通過後才能快轉主線。沿用資料契約與部署保護。提交前核對變更範圍與 git diff --check，未在此工作目錄另跑本機建置。測試結果以同版 GitHub Actions 紀錄為準，後續核對發布狀態。
+
 ## 2026-12-17：登出時停用本機推播裝置（第 E 項，`feat/push-logout-device`）
 
 - **內容**：瀏覽器推播登錄成功後，以 `figura.pushDevice.<會員 ID>` 在 localStorage 記住伺服器回傳的裝置 ID（只存 ID，不存訂閱端點或金鑰）；登出時以 `POST /api/customer/auth/logout {"pushDeviceIds":[id]}` 一併停用，並嘗試解除瀏覽器的推播訂閱；移除裝置時同步忘記。
