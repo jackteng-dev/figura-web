@@ -151,29 +151,37 @@ onBeforeUnmount(() => { disposed = true; clearInterval(clock) })
         {{ reading ? tr('標記中…') : readPending ? tr('重試原標記操作') : tr('全部標為已讀') }}
       </button>
     </div>
-    <p v-if="readMsg" class="status" role="status">{{ readMsg }}</p>
-    <p v-if="loading" :class="items.length ? 'visually-hidden' : 'status'" role="status">{{ tr('正在載入通知…') }}</p>
-    <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="text-action" @click="load(requestedPage)">{{ tr('重新載入') }}</button></div>
-    <div v-else-if="!items.length" class="nothing">
-      <i class="bi bi-bell" aria-hidden="true"></i>
-      <strong>{{ onlyUnread ? tr('沒有未讀通知。') : tr('目前沒有通知') }}</strong>
-      <p v-if="!onlyUnread && group === 'ALL'">{{ tr('訂單進度和你訂閱的商品提醒會顯示在這裡。') }}</p>
-      <router-link v-if="!compact && group === 'ALL' && !onlyUnread" to="/shop/products">{{ tr('瀏覽商品') }} →</router-link>
+    <div v-if="compact && loading" class="preview-loading" role="status">
+      <div class="placeholders" aria-hidden="true">
+        <div v-for="row in size" :key="row"><span></span></div>
+      </div>
+      <span class="loading-label">{{ tr('正在載入通知…') }}</span>
     </div>
-    <template v-for="[day, notices] in periods" :key="day">
-      <h2 v-if="day" class="day">{{ tr(day) }}</h2>
-      <ul class="notice-list" :aria-busy="loading">
-        <li v-for="n in notices" :key="n.id" :class="{ unread: !n.readAt }">
-          <button type="button" class="entry" :disabled="busy || (!!n.readAt && !noticeTarget(n))" @click="open(n)">
-            <span class="cat">{{ tr(noticeLabel(n.kind, n.category)) }}</span>
-            <span class="t">{{ n.title }}<span v-if="!n.readAt" class="visually-hidden">{{ tr('（未讀）') }}</span></span>
-            <time :datetime="n.createdAt" :title="new Date(n.createdAt).toLocaleString(uiLocale())">{{ when(n.createdAt) }}</time>
-            <span class="message">{{ noticeMessage(n.kind, n.message) }}</span>
-            <i v-if="noticeTarget(n)" class="bi bi-chevron-right" aria-hidden="true"></i>
-          </button>
-        </li>
-      </ul>
-    </template>
+    <div v-else class="feed-content">
+      <p v-if="readMsg" class="status" role="status">{{ readMsg }}</p>
+      <p v-if="loading" :class="items.length ? 'visually-hidden' : 'status'" role="status">{{ tr('正在載入通知…') }}</p>
+      <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="text-action" @click="load(requestedPage)">{{ tr('重新載入') }}</button></div>
+      <div v-else-if="!items.length" class="nothing">
+        <i class="bi bi-bell" aria-hidden="true"></i>
+        <strong>{{ onlyUnread ? tr('沒有未讀通知。') : tr('目前沒有通知') }}</strong>
+        <p v-if="!onlyUnread && group === 'ALL'">{{ tr('訂單進度和你訂閱的商品提醒會顯示在這裡。') }}</p>
+        <router-link v-if="!compact && group === 'ALL' && !onlyUnread" to="/shop/products">{{ tr('瀏覽商品') }} →</router-link>
+      </div>
+      <template v-for="[day, notices] in periods" :key="day">
+        <h2 v-if="day" class="day">{{ tr(day) }}</h2>
+        <ul class="notice-list" :aria-busy="loading">
+          <li v-for="n in notices" :key="n.id" :class="{ unread: !n.readAt }">
+            <button type="button" class="entry" :disabled="busy || (!!n.readAt && !noticeTarget(n))" @click="open(n)">
+              <span class="cat">{{ tr(noticeLabel(n.kind, n.category)) }}</span>
+              <span class="t">{{ n.title }}<span v-if="!n.readAt" class="visually-hidden">{{ tr('（未讀）') }}</span></span>
+              <time :datetime="n.createdAt" :title="new Date(n.createdAt).toLocaleString(uiLocale())">{{ when(n.createdAt) }}</time>
+              <span class="message">{{ noticeMessage(n.kind, n.message) }}</span>
+              <i v-if="noticeTarget(n)" class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+          </li>
+        </ul>
+      </template>
+    </div>
     <nav v-if="!compact && total > size" class="pager" :aria-label="tr('通知分頁')">
       <button type="button" :disabled="page <= 1 || busy" @click="change(group,page-1)">{{ tr('上一頁') }}</button>
       <span>{{ page }} / {{ Math.ceil(total / size) }}</span>
@@ -224,8 +232,29 @@ onBeforeUnmount(() => { disposed = true; clearInterval(clock) })
 .pager { justify-content:center; margin: 20px auto; }
 .pager button { background: white; padding: 6px 14px; }
 .pager button:disabled { color: var(--subtle); }
-.compact { margin: 0; font-size: 14px; }
-.compact .inbox-heading { padding: 8px 16px; min-height: 60px; margin: 0; border-bottom: 1px solid var(--line); }
+.compact { margin: 0; font-size: 14px; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.compact .feed-content { overflow-y: auto; overscroll-behavior: contain; }
+.compact .feed-content:has(.nothing, .shop-error) { display: grid; align-content: safe center; }
+.preview-loading { position: relative; display: grid; place-items: center; isolation: isolate; overflow: hidden; }
+.placeholders { position: absolute; inset: 0; z-index: -1; background: #f9fafe; }
+.placeholders div { padding: 20px 28px; border-bottom: 1px solid var(--line); }
+.placeholders span, .placeholders div::before, .placeholders div::after {
+  content: ""; display: block; height: 12px; background: #e5e9f2; border-radius: 6px;
+}
+.placeholders div::before { width: 20%; height: 18px; }
+.placeholders span { margin: 12px 0; width: 48%; }
+.placeholders div::after { width: 88%; }
+.loading-label {
+  display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 24px;
+  background: white; color: var(--navy); font-weight: 600; box-shadow: 0 3px 18px #1b1f3b20;
+}
+.loading-label::before {
+  content: ""; width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--navy); animation: notice-spin .85s linear infinite;
+}
+@keyframes notice-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-label::before { animation: none; } }
+.compact .inbox-heading { padding: 8px 16px; min-height: 61px; margin: 0; border-bottom: 1px solid var(--line); }
 .compact h2 { font-size: 18px; }
 .compact .notice-list, .compact .nothing { border: none; border-radius: 0; }
 .compact .nothing, .compact .status { padding: 20px; }

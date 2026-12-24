@@ -777,8 +777,24 @@ try {
   })
   await step('16 交易通知中心、未設定推播不可用、未設定 OAuth 不顯示按鈕（UI＋API）', page, async () => {
     await goto(page, '/shop/account?lang=zh-Hant')
-    await page.locator('.bell-trigger').click()
-    await page.locator('#notice-preview .entry').first().waitFor()
+    const preview = page.locator('#notice-preview')
+    const inboxUrl = url => url.pathname === '/api/customer/notifications'
+    let releaseInbox, loadingHeight
+    const gate = new Promise(resolve => { releaseInbox = resolve })
+    const holdInbox = async route => { await gate; await route.fallback() }
+    await page.route(inboxUrl, holdInbox)
+    try {
+      await page.locator('.bell-trigger').click()
+      await preview.locator('.preview-loading').waitFor()
+      assert.equal(await preview.locator('.entry, .nothing').count(), 0)
+      loadingHeight = await preview.evaluate(el => el.offsetHeight)
+    } finally {
+      releaseInbox()
+      await page.unroute(inboxUrl, holdInbox)
+    }
+    await preview.locator('.entry').first().waitFor()
+    assert.equal(await preview.locator('.preview-loading').count(), 0)
+    assert.equal(await preview.evaluate(el => el.offsetHeight), loadingHeight)
     await page.getByRole('link', { name: /查看全部通知/ }).click()
     await page.getByRole('button', { name: '訂單物流', exact: true }).click()
     const notices = await get(page, '/customer/notifications?page=1&pageSize=50')

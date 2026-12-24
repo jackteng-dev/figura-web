@@ -60,6 +60,11 @@ onBeforeUnmount(() => {
 .bell-trigger { display: grid; place-items: center; position: relative; width: 44px; height: 44px; padding: 0; color: var(--navy); font-size: 20px; background: white; border: none; border-radius: 50%; }
 .bell-trigger:hover, .bell-trigger[aria-expanded=true] { background: var(--bg); }
 .badge-count { position: absolute; right: -3px; top: 0; color: white; background: #be123c; font-size: 11px; font-weight: 700; padding: 1px 5px; min-width: 18px; border-radius: 12px; }
-.preview { position: absolute; top: 100%; right: 12px; width: min(392px, 100% - 24px); max-height: min(620px, 62dvh); overflow: auto; overscroll-behavior: contain; background: white; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px #151d3c30; z-index: 2; }
-.more { position: sticky; bottom: 0; background: white; display: block; text-align: center; font-weight: 600; font-size: 14px; padding: 14px; border-top: 1px solid var(--line); }
+.preview {
+  position: absolute; top: 100%; right: 12px; z-index: 2;
+  width: min(392px, 100% - 24px); height: min(620px, 62dvh);
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden;
+  background: white; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px #151d3c30;
+}
+.more { background: white; display: block; text-align: center; font-weight: 600; font-size: 14px; padding: 14px; border-top: 1px solid var(--line); }
 </style>

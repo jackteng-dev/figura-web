@@ -1,5 +1,11 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-24 鈴鐺預覽載入遮罩
+
+NotificationBell 固定預覽高度並依視窗縮放。NotificationFeed 在預覽清單區顯示四列骨架和載入狀態，標題及下方連結固定，只讓內容捲動。支援減少動態效果。未改 API、資料、套件鎖檔或舊素材。
+
+npm test 119 項與 npm run build 通過，保留既有 simplebar 與分包大小警告。Windows Chrome 本機編譯檔加合成通知，桌面與 375px 模擬驗證慢速載入、關閉、失敗重試、空清單、減少動態效果及視窗高度穩定。scripts/e2e/v3_business_e2e.mjs 增加延遲回應檢查並通過語法檢查，未跑整套交易、未測真機。待獨立審查、同版驗證與自動部署後複測。
+
 ## 2026-12-24 通知中心與鈴鐺預覽
 
 ShopLayout 與 NotificationBell 預覽最近四則通知。NotificationFeed 共用分組、未讀篩選、標記、載入與導向，通知中心寬度 960px，依今天、昨天、更早分組。通知設定獨立至 /shop/notifications/settings。前端保留未確認全讀命令的原始截止時間及操作編號，整批標記僅在全部分類第一頁或鈴鐺預覽提供。搭配 figura-api 40709ff 的群組分頁與公用會員安全隔離。未改鎖檔或舊素材。
