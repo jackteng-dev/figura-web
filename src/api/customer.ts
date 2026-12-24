@@ -29,7 +29,7 @@ async function send(path: string, method: string, body?: unknown, csrfRetry = tr
   return response
 }
 export async function customerRequest<T>(path: string, method = 'GET', body?: unknown, options: { retry?: boolean } = {}): Promise<T> {
-  const background = ['/me', '/notifications/unread-count', '/cart'].includes(path) || path.startsWith('/auth/')
+  const background = /^\/(?:me|notifications\/unread-count|cart)(?:\?|$)|^\/auth\//.test(path)
   const done = method === 'GET' && !background ? navigation.read() : undefined
   try { return await request<T>(path, method, body, options) }
   finally { done?.() }

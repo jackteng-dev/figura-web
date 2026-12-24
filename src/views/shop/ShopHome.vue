@@ -82,7 +82,10 @@ onMounted(() => load())
         </div>
       </div>
 
-      <div class="side-cards">
+      <div v-if="loading && !products.length" class="side-cards">
+        <LoadingSkeleton v-for="n in 2" :key="n" :rows="1" />
+      </div>
+      <div v-else class="side-cards">
         <router-link v-if="closingFirst" class="side-card yellow" :to="batchLink(closingFirst)">
           <span class="side-label">{{ tr('截單倒數') }}</span>
           <span class="side-title">{{ closingFirst.productTitle }}<br>{{ tr('剩 {deadlineAt} 天', { deadlineAt: toDisplayString(daysLeft(closingFirst.deadlineAt)) }) }}</span>
@@ -119,7 +122,8 @@ onMounted(() => load())
     <div class="two-col">
       <section class="shop-card block closing" aria-labelledby="home-closing">
         <div class="shop-section-head"><h2 id="home-closing">{{ tr('預購截單倒數') }}</h2><router-link to="/shop/preorders">{{ tr('全部批次 →') }}</router-link></div>
-        <div v-if="openBatches.length" class="closing-list">
+        <LoadingSkeleton v-if="loading && !openBatches.length" />
+        <div v-else-if="openBatches.length" class="closing-list">
           <router-link v-for="b in openBatches.slice(0, 5)" :key="b.id" :to="batchLink(b)" class="closing-item">
             <div class="thumb"><ProductCover :image="productById.get(b.productId)?.image" /></div>
             <div class="closing-copy">
@@ -134,7 +138,8 @@ onMounted(() => load())
       <HomeSections />
       <section class="shop-card block" aria-labelledby="home-works">
         <div class="shop-section-head"><h2 id="home-works">{{ tr('依作品逛') }}</h2><router-link to="/shop/products">{{ tr('所有商品 →') }}</router-link></div>
-        <ul v-if="works.length" class="work-list">
+        <LoadingSkeleton v-if="loading && !works.length" />
+        <ul v-else-if="works.length" class="work-list">
           <li v-for="w in works.slice(0, 8)" :key="w.name"><router-link :to="{ path: '/shop/products', query: { work: w.name } }"><span>{{ w.name }}</span><span class="count">{{ w.count }}</span></router-link></li>
         </ul>
         <p v-else class="shop-empty">{{ tr('尚未有作品分類。') }}</p>
@@ -158,6 +163,7 @@ onMounted(() => load())
 .hero-art :deep(.cover) { background: #353b6b; }
 .hero-empty .hero-copy { max-width: 640px; }
 .side-cards { flex: 1 1 240px; display: flex; flex-direction: column; gap: 16px; }
+.side-cards > .fg-skeleton { flex: 1; min-height: 130px; }
 .side-card { flex: 1; min-height: 150px; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; color: #15161a !important; font-size: 14px; }
 .side-card.yellow { background: #ffd23f; }
 .side-card.outline { background: #fff; border: 2px solid #1d4ed8; }

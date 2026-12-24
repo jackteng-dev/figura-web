@@ -6,7 +6,7 @@ test('首次載入等待同批讀取，不含稍後的背景更新', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const page = createPageLoad()
   const target = {}
-  page.start(target)
+  page.start(target, true)
   assert.equal(page.visible.value, true)
   assert.equal(page.read(), undefined)
   page.resolved(target, false)
@@ -48,7 +48,7 @@ test('舊頁取消或延遲回應都不能關閉新頁遮罩', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const page = createPageLoad()
   const first = {}, second = {}
-  page.start(first)
+  page.start(first, true)
   page.resolved(first, false)
   const stale = page.read()!
   page.start(second)
@@ -59,5 +59,14 @@ test('舊頁取消或延遲回應都不能關閉新頁遮罩', t => {
   stale()
   assert.equal(page.visible.value, true)
   latest()
+  assert.equal(page.visible.value, false)
+})
+
+test('首次導覽沒有進入頁面也能解除遮罩', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const page = createPageLoad()
+  page.start({}, true)
+  assert.equal(page.visible.value, true)
+  t.mock.timers.tick(10001)
   assert.equal(page.visible.value, false)
 })

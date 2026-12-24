@@ -29,8 +29,10 @@ instance.interceptors.response.use(response => {
   }
   if (!/^\/admin\/ai(?:\/|$)/.test(response.config.url || '')) ElMessage.error(response.data.message || tr('操作失敗'))
   return Promise.reject(response.data)
-}, async error => {
-  pageReads.get(error?.config)?.()
+}, error => handleFailure(error).finally(pageReads.get(error?.config)))
+
+// Include any existing refresh/retry chain in the original read's lifetime.
+async function handleFailure(error: any) {
   if (error instanceof MaintenanceError) return Promise.reject(error)
   const config = error.config
   // Maintenance read-only: banner instead of a failure toast; never treated as a lost session.
@@ -68,5 +70,5 @@ instance.interceptors.response.use(response => {
     if (router.currentRoute.value.path !== '/admin/login') await router.push('/admin/login')
   }
   return Promise.reject(error)
-})
+}
 export default instance

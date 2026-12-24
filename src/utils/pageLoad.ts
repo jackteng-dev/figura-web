@@ -3,7 +3,7 @@ import { ref } from 'vue'
 // Only collect reads started by the new view during its first render.
 // A stale response must never dismiss (or prolong) another navigation.
 export function createPageLoad(delay = 140, limit = 10000) {
-  const visible = ref(true)
+  const visible = ref(false)
   type Timer = ReturnType<typeof setTimeout>
   type Visit = {
     target: object
@@ -22,8 +22,8 @@ export function createPageLoad(delay = 140, limit = 10000) {
     visible.value = false
   }
 
-  function start(target: object) {
-    const showing = visible.value
+  function start(target: object, immediate = false) {
+    const showing = immediate || visible.value
     if (current) finish(current)
     const visit: Visit = { target, accepting: false, pending: 0 }
     current = visit

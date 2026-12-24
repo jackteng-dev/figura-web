@@ -133,10 +133,12 @@ export function addDynamicRoutes(permissions: Permission[]) {
   }))
   signature = nextSignature; return true
 }
+// Cover boot even if the very first navigation fails before beforeEach.
+navigation.start(router, true)
 router.afterEach((to, _from, failure) => navigation.resolved(to, !!failure))
 router.onError((_error, to) => navigation.resolved(to, true))
 router.beforeEach(async (to, from) => {
-  if (!from.matched.length || to.path !== from.path) navigation.start(to)
+  if (!from.matched.length || to.path !== from.path) navigation.start(to, !from.matched.length)
   const query = navigationLang(to.path, to.query, from.path, from.query, locale.value)
   if (query !== to.query) return { path: to.path, query: query as typeof to.query, hash: to.hash, replace: true }
   if (isShopPath(to.path)) {
