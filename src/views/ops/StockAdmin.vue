@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -130,7 +131,7 @@ onMounted(load)
   <label>{{ tr('搜尋已載入的商品與款式') }}<input v-model="nameQuery" type="search" :disabled="frozen"></label>
   <p>{{ tr('已載入 {count} 個款式', { count: skuNames.size }) }}</p>
   <button v-if="moreNames && has('catalog.read.list')" type="button" :disabled="frozen || readingNames" @click="moreProducts">
-   {{ readingNames ? tr('載入中…') : tr('載入更多商品') }}
+   <LoadingSkeleton v-if="readingNames" inline /><template v-else>{{ tr('載入更多商品') }}</template>
   </button>
   <p v-if="nameError" role="alert">{{ nameError }}</p>
   <p v-if="nameQuery.trim() && !matches.length && !readingNames">{{ tr('已載入的商品沒有符合結果。') }}</p>

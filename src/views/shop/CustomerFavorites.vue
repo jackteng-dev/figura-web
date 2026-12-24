@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import { onMounted, ref } from 'vue'
@@ -23,7 +24,7 @@ onMounted(() => load(1))
   <section class="shop-panel">
     <h1>{{ tr('我的收藏') }}</h1>
     <p class="muted">{{ tr('共 {total} 件。已下架的商品不會顯示；價格與可售狀態以商品頁下單時為準。', { total: toDisplayString(total) }) }}</p>
-    <p v-if="loading && !items.length" role="status">{{ tr('正在載入收藏…') }}</p>
+    <LoadingSkeleton v-if="loading && !items.length" />
     <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load()">{{ tr('重新載入') }}</button></div>
     <div v-else-if="!items.length" class="shop-empty">{{ tr('還沒有收藏商品。') }}<router-link to="/shop/products">{{ tr('去逛逛 →') }}</router-link></div>
     <ul v-else class="fav-list">

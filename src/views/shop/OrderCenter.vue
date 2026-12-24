@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
 // 統一訂單中心：現貨與預購在同一個列表。篩選、排序與分頁由伺服器在兩種訂單合併後計算（全域正確）。
@@ -73,7 +74,7 @@ onMounted(() => { void catalog.load(); void load() })
   </nav>
 
   <p v-if="error" role="alert" class="shop-error">{{ error }} <button class="link" @click="load">{{ tr('重試') }}</button></p>
-  <p v-if="busy && !data" role="status">{{ tr('正在讀取訂單…') }}</p>
+  <LoadingSkeleton v-if="busy && !data" />
   <div v-if="data && !data.items.length" class="empty" data-testid="order-center-empty">
    <p>{{ stage === 'ALL' && kind === 'ALL' ? tr('目前沒有訂單。') : tr('這個篩選條件沒有訂單。') }}</p>
    <router-link class="shop-button primary" to="/shop/products">{{ tr('去逛逛') }}</router-link>

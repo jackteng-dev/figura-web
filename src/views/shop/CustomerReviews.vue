@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { tr } from '@/i18n'
 import { onMounted, ref } from 'vue'
 import { CustomerApiError } from '@/api/customer'
@@ -68,7 +69,7 @@ async function toggle(enabled: boolean) {
  <section class="shop-panel">
   <h1>{{ tr('我的評價與瀏覽紀錄') }}</h1>
   <p v-if="notice" class="shop-success" role="status">{{ notice }}</p><p v-if="error" class="shop-error" role="alert">{{ error }}</p>
-  <p v-if="loading">{{ tr('載入中…') }}</p>
+  <LoadingSkeleton v-if="loading" />
   <h2>{{ tr('我的評價') }}</h2>
   <p v-if="!loading && !mine.length" class="muted">{{ tr('還沒有評價。到已收到的商品頁面就能撰寫。') }}</p>
   <article v-for="r in mine" :key="r.id" class="item">

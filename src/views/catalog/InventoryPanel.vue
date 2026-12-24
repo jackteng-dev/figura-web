@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import TranslatedText from '@/components/TranslatedText.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
@@ -42,7 +43,7 @@ watch(skuId, () => { balance.value = undefined; history.value = undefined; error
     <label for="inventory-sku">{{ tr('庫存款式') }}</label><select id="inventory-sku" v-model="skuId" class="form-select" :disabled="busy || !!pending"><option v-for="sku in skus" :key="sku.id" :value="sku.id">{{ sku.label }} · {{ sku.code }}</option></select>
     <div v-if="error" class="alert alert-danger mt-3" role="alert">{{ error }} <button class="btn btn-outline-dark btn-sm" :disabled="busy" @click="reload()">{{ tr('重新核對庫存') }}</button></div>
     <p v-if="notice" class="alert alert-success mt-3" role="status">{{ notice }}</p>
-    <p v-if="balance" class="inventory-balance"><TranslatedText :source="'目前庫存 {quantity} 件 · 訂單保留 {reserved} 件 · 可售 {available} 件'" :params="{ reserved: balance.reserved, available: balance.available }"><template #quantity><strong data-testid="inventory-quantity">{{ balance.quantity }}</strong></template></TranslatedText> <small>{{ tr('庫存版本 {version}', { version: toDisplayString(balance.version) }) }}</small></p><p v-else role="status">{{ tr('正在載入庫存…') }}</p>
+    <p v-if="balance" class="inventory-balance"><TranslatedText :source="'目前庫存 {quantity} 件 · 訂單保留 {reserved} 件 · 可售 {available} 件'" :params="{ reserved: balance.reserved, available: balance.available }"><template #quantity><strong data-testid="inventory-quantity">{{ balance.quantity }}</strong></template></TranslatedText> <small>{{ tr('庫存版本 {version}', { version: toDisplayString(balance.version) }) }}</small></p><LoadingSkeleton v-else-if="!error" :rows="1" />
     <p v-if="pending" class="text-warning">{{ tr('前次結果尚未確認，重試會沿用同一操作編號，避免重複增減庫存。請保留此頁。') }}</p>
     <form v-if="canAdjust && balance" @submit.prevent="submit"><fieldset :disabled="busy || !!pending"><label for="inventory-delta">{{ tr('調整數量（正數入庫，負數扣減）') }}</label><input id="inventory-delta" v-model.number="delta" class="form-control" type="number" min="-1000000" max="1000000" step="1" required><label for="inventory-reason">{{ tr('異動原因') }}</label><select id="inventory-reason" v-model="reason" class="form-select"><option value="RESTOCK">{{ tr('入庫') }}</option><option value="CORRECTION">{{ tr('盤點修正') }}</option><option value="DAMAGE">{{ tr('損耗') }}</option></select><label for="inventory-note">{{ tr('調整說明') }}</label><textarea id="inventory-note" v-model="note" class="form-control" rows="2" maxlength="500" required /></fieldset><button class="btn btn-primary mt-3" type="submit" :disabled="busy">{{ pending ? tr('重試此調整') : tr('確認調整庫存') }}</button></form>
     <p v-else>{{ archived ? tr('商品已封存，僅能查看庫存與紀錄。') : tr('目前帳號沒有庫存調整權限。') }}</p>

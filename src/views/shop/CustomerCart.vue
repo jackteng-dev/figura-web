@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import ReferencePrice from '@/components/ReferencePrice.vue'
@@ -158,7 +159,7 @@ function goLogin(path:'/shop/login'|'/shop/register'){rememberReturn('/shop/chec
    </div>
    <button type="button" class="shop-button ghost" @click="clearReview">{{ tr("我已了解") }}</button>
   </div>
-  <p v-if="mode==='loading'&&!error" role="status">{{ tr("正在載入…") }}</p>
+  <LoadingSkeleton v-if="mode==='loading'&&!error" />
   <button v-if="mode==='loading'&&error" class="shop-button" @click="start">{{ tr("重新載入") }}</button>
 
   <!-- 訪客購物車 -->
@@ -189,7 +190,7 @@ function goLogin(path:'/shop/login'|'/shop/register'){rememberReturn('/shop/chec
   <div v-if="mode==='member'" class="cart-layout">
    <div class="cart-lines">
     <div class="cart-toolbar"><span>{{ tr("價格與商品狀態由伺服器重新核對，購物車不保留庫存。") }}</span><button class="shop-button ghost" :disabled="busy" @click="load">{{ tr("重新核對購物車") }}</button></div>
-    <p v-if="busy&&!cart" role="status">{{ tr("正在載入…") }}</p>
+    <LoadingSkeleton v-if="busy&&!cart" />
     <template v-if="cart">
      <p v-if="!hasLines" data-testid="cart-empty" class="shop-empty">{{ tr("購物車目前是空的。") }}<router-link to="/shop/products">{{ tr("逛逛所有商品 →") }}</router-link></p>
      <article v-for="item in cart.items" :key="item.skuId" class="cart-line" :class="{ issue: item.issue }" :data-testid="'cart-'+item.skuId">

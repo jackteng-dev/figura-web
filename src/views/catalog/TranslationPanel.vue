@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { translations, saveTranslation, type Translation } from '@/api/i18n'
@@ -77,7 +78,7 @@ async function save() {
  <section v-if="canRead" class="translation-panel">
   <h3>{{tr('人工譯文')}}</h3><p>{{tr('繁體中文為權威內容；留空欄位會退回繁體中文。')}}</p>
   <div class="tabs" role="tablist" :aria-label="tr('譯文語言')"><button v-for="code in (['en','ja'] as const)" :key="code" role="tab" :aria-selected="lang === code" @click="lang = code">{{code === 'en' ? 'English' : tr('日本語')}}</button></div>
-  <p v-if="error" role="alert">{{error}}</p><p v-if="message" role="status">{{message}}</p><p v-if="loading" role="status">{{tr('載入中…')}}</p>
+  <p v-if="error" role="alert">{{error}}</p><p v-if="message" role="status">{{message}}</p><LoadingSkeleton v-if="loading" :rows="1" />
   <button type="button" :disabled="loading || sending" @click="load">{{tr('重新載入')}}</button>
   <form @submit.prevent="save">
    <fieldset :disabled="!canWrite || !ready || !!pending || sending">

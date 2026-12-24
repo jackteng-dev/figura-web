@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import { locale } from '@/i18n'
@@ -140,7 +141,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
     <router-link to="/shop">{{ tr("首頁") }}</router-link> {{ tr('／') }} <router-link to="/shop/products">{{ tr("所有商品") }}</router-link>
     <template v-if="product"> {{ tr('／') }} <router-link :to="{ path: '/shop/products', query: { category: product.category } }">{{ product.category }}</router-link></template>
   </nav>
-  <p v-if="loading" role="status">{{ tr("正在載入商品…") }}</p>
+  <LoadingSkeleton v-if="loading" />
   <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load">{{ tr("重新載入") }}</button> <router-link to="/shop/products">{{ tr("← 返回商品列表") }}</router-link></div>
   <template v-else-if="product">
     <article class="product-detail">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import TranslatedText from '@/components/TranslatedText.vue'
 import { toDisplayString } from 'vue'
 import { locale, tr } from '@/i18n'
@@ -378,7 +379,7 @@ onMounted(() => { catalog.load(); void load() })
    </template>
    <template v-else><p>{{ tr("訂單已建立（編號 {value}），請前往付款。", { value: toDisplayString(placedId.slice(0, 8)) }) }}</p><button class="shop-button primary" @click="goPay()">{{ tr("前往付款") }}</button></template>
   </div>
-  <p v-if="loading" role="status">{{ tr("正在讀取結帳資料…") }}</p>
+  <LoadingSkeleton v-if="loading" />
   <div v-if="!loading && kind === 'cart' && guestUnmerged && !unknown" class="merge-warn top" role="alert" data-testid="checkout-guest-unmerged"><TranslatedText :source="'登入前加入的商品還沒有合併進購物車。請先{cart}完成合併與核對，再結帳。'"><template #cart><router-link to="/shop/cart">{{ tr("回購物車") }}</router-link></template></TranslatedText></div>
 
   <!-- 未確認、但商品資料讀不到時仍能重試或核對 -->
@@ -461,7 +462,8 @@ onMounted(() => { catalog.load(); void load() })
       </fieldset>
       <p class="fine" data-testid="shipment-plan">{{ tr("共 {length} 個包裹，運費 {value}。出貨與配送進度為測試物流，不會實際寄送。", { length: toDisplayString(quote.shipments.length), value: toDisplayString(money(quote.shippingTwd)) }) }}</p>
      </template>
-     <p v-else class="fine">{{ unknown ? tr("將以原操作的配送方式重試。") : tr("正在讀取配送方式…") }}</p>
+     <p v-else-if="unknown" class="fine">{{ tr("將以原操作的配送方式重試。") }}</p>
+     <LoadingSkeleton v-else :rows="1" />
     </section>
     <section v-if="kind === 'cart' || quote" class="card" aria-labelledby="co-coupons">
      <h2 id="co-coupons">{{ tr("優惠碼與會員券") }}</h2>

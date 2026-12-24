@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -115,7 +116,7 @@ onMounted(load)
     <h1>{{ tr('預購批次管理') }}</h1>
     <p>{{ tr('一批次對應一款 SKU，配額與現貨庫存分開。開放後固定價格、配額與到貨區間；截單後不可重新開放。顧客可下單保留獨立配額，預購付款僅提供模擬，不會實際收款。') }}</p>
     <p v-if="!has('preorders.create') && !has('preorders.update')">{{ tr('目前為唯讀，不能新增或編輯批次。') }}</p>
-    <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p><p v-if="loading" role="status">{{ tr('載入中…') }}</p>
+    <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p><LoadingSkeleton v-if="loading" />
     <div class="actions"><button :disabled="loading || sending" @click="load">{{ tr('重讀資料') }}</button><button v-if="has('preorders.create')" :disabled="!ready || locked" @click="begin()">{{ tr('新增預購批次') }}</button></div>
     <p v-if="pending">{{ tr('待核對操作：{requestId}', { requestId: toDisplayString(pending.body.requestId) }) }}</p><button v-if="pending" :disabled="sending" @click="send">{{ tr("重試同一操作") }}</button>
     <form v-if="editing" @submit.prevent="save">

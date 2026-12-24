@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { tr } from '@/i18n'
 import { ref, watch } from 'vue'
 import { staffIdentities } from '@/api/notifyAdmin'
@@ -16,4 +17,4 @@ const { busy, ready, error, has, load } = useFinanceAction(async () => {
 })
 watch(() => props.customerId, () => { rows.value = []; void load() }, { immediate: true })
 </script>
-<template><section v-if="has('identities.read')"><h2>{{ tr('第三方帳號綁定（唯讀）') }}</h2><p v-if="error" class="error" role="alert">{{ error }}</p><button type="button" :disabled="busy" @click="load">{{ tr('重新載入綁定資訊') }}</button><p v-if="busy" role="status">{{ tr('載入中…') }}</p><ul v-if="ready"><li v-for="identity in rows" :key="identity.provider">{{ providerLabel(identity.provider) }} · {{ loyaltyTime(identity.linked_at) }}</li></ul><p v-if="ready && !rows.length">{{ tr('尚未綁定第三方帳號。') }}</p></section></template>
+<template><section v-if="has('identities.read')"><h2>{{ tr('第三方帳號綁定（唯讀）') }}</h2><p v-if="error" class="error" role="alert">{{ error }}</p><button type="button" :disabled="busy" @click="load">{{ tr('重新載入綁定資訊') }}</button><LoadingSkeleton v-if="busy" :rows="1" /><ul v-if="ready"><li v-for="identity in rows" :key="identity.provider">{{ providerLabel(identity.provider) }} · {{ loyaltyTime(identity.linked_at) }}</li></ul><p v-if="ready && !rows.length">{{ tr('尚未綁定第三方帳號。') }}</p></section></template>

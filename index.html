@@ -16,6 +16,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <link rel="stylesheet" href="/src/brand/loading.css">
 
   <!-- [Favicon] icon -->
   <link rel="icon" href="/src/assets/images/favicon.svg" type="image/x-icon"> <!-- [Google Font] Family -->
@@ -26,7 +27,19 @@
 
 <body>
   <!-- 爬蟲可讀的頁面內容（與畫面相同）；Vue 掛載時整塊取代 -->
-  <div id="app"><!--# include virtual="/__seo/body" stub="seo_empty" --></div>
+  <div id="app">
+    <!--# include virtual="/__seo/body" stub="seo_empty" -->
+    <div class="fg-skeleton fg-page-loading" aria-hidden="true">
+      <span class="fg-placeholder"><span></span></span>
+      <span class="fg-placeholder"><span></span></span>
+      <span class="fg-placeholder"><span></span></span>
+      <span class="fg-placeholder"><span></span></span>
+      <span class="fg-placeholder"><span></span></span>
+      <span class="fg-placeholder"><span></span></span>
+      <span class="fg-placeholder"><span></span></span>
+      <span class="fg-placeholder"><span></span></span>
+    </div>
+  </div>
   <script src="/src/assets/js/plugins/simplebar.min.js"></script>
   <!-- <script src="/src/assets/js/pcoded.js"></script> -->
   <!-- <script src="/src/assets/js/fonts/custom-font.js"></script> -->

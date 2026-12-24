@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { tr } from '@/i18n'
 import { computed, onMounted, ref } from 'vue'
 import { CustomerApiError } from '@/api/customer'
@@ -35,7 +36,7 @@ onMounted(() => { void loadPref() })
     <h1 id="pref-title">{{ tr('通知設定') }}</h1>
     <p class="muted">{{ tr('現貨與預購訂單的站內通知固定開啟。促銷預設關閉，可自行選擇。推播派送目前只有模擬，不會實際送出。') }}</p>
     <p v-if="prefErr" class="shop-error" role="alert">{{ prefErr }}</p>
-    <button v-if="!pref" type="button" class="link" :disabled="prefLoading" @click="loadPref(true)">{{ prefLoading ? tr('載入中…') : tr('重新載入通知設定（保留編輯）') }}</button>
+    <button v-if="!pref" type="button" class="link" :disabled="prefLoading" @click="loadPref(true)"><LoadingSkeleton v-if="prefLoading" inline /><template v-else>{{ tr('重新載入通知設定（保留編輯）') }}</template></button>
     <form v-if="draft.length" @submit.prevent="savePref">
       <div class="grid-scroll"><table><caption class="visually-hidden">{{ tr('通知類別與通道偏好') }}</caption><thead><tr><th scope="col">{{ tr('類別') }}</th><th v-for="c in NOTIFY_CHANNELS" :key="c" scope="col">{{ tr(CHANNEL_LABELS[c]) }}</th></tr></thead><tbody><tr v-for="row in gridRows" :key="row.category"><th scope="row">{{ tr(CATEGORY_LABELS[row.category]) }}</th><td v-for="cell in row.cells" :key="cell.channel"><input v-model="cell.enabled" type="checkbox" :aria-label="tr(CATEGORY_LABELS[row.category]) + ' ' + tr(CHANNEL_LABELS[cell.channel])" :disabled="prefSaving || prefLoading || preferenceLocked(cell.category, cell.channel)"><span v-if="preferenceLocked(cell.category, cell.channel)" class="visually-hidden">{{ tr('固定開啟') }}</span></td></tr></tbody></table></div>
       <p v-if="emailSelected && pref && !pref.emailVerified" class="warn">{{ tr('你的 Email 尚未驗證，驗證後才會寄出。') }}<router-link to="/shop/account">{{ tr('前往會員資料 →') }}</router-link></p>

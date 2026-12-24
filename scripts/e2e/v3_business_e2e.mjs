@@ -786,6 +786,8 @@ try {
     try {
       await page.locator('.bell-trigger').click()
       await preview.locator('.preview-loading').waitFor()
+      assert.equal((await preview.locator('.preview-loading').innerText()).trim(), '')
+      assert.equal(await preview.locator('.preview-loading .fg-placeholder').count(), 4)
       assert.equal(await preview.locator('.entry, .nothing').count(), 0)
       loadingHeight = await preview.evaluate(el => el.offsetHeight)
     } finally {

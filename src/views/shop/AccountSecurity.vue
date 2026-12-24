@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 // Commerce V3 P11 §11.1/§11.3/§11.4: customer MFA, sessions and security events.
 // Secrets and backup codes live only in this component's memory; nothing is written to storage.
@@ -71,7 +72,7 @@ const revokeOthers = () => run(async () => {
     <p v-if="uncertain" class="shop-error" role="status">{{ tr('上一筆操作結果未確認。再按一次會以「原本送出的內容」重試，不會套用你之後的修改。') }}</p>
 
     <h2>{{ tr('雙因素驗證') }}</h2>
-    <p v-if="!status">{{ tr('讀取中…') }}</p>
+    <template v-if="!status"><LoadingSkeleton v-if="!error" /></template>
     <p v-else-if="!status.available" class="muted">{{ tr('雙因素驗證目前未開放。') }}</p>
     <template v-else>
       <p>{{ status.enabled ? tr('已啟用：登入時除了密碼，還需要驗證 App 產生的 6 位數驗證碼。') : tr('未啟用。啟用後，登入時除了密碼還需要驗證碼，帳號更安全。') }}</p>

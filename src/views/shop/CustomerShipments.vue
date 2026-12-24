@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
 // 我的出貨（Commerce V2 Phase 5）：合併寄送與私人倉庫暫存。只搬移包裹，不改訂單金額與付款。
@@ -55,7 +56,7 @@ onMounted(load)
     <p class="muted">{{ tr('可以把尚未寄出的包裹暫存在私人倉庫（{storageDays} 天，測試設定），或把同地址、同配送方式的包裹合併一起寄。合併只改變寄送方式，不會改訂單金額或付款。配送為模擬演練。', { storageDays: toDisplayString(storageDays) }) }}</p>
     <p v-if="error" class="shop-error" role="alert">{{ error }} <button v-if="pending" type="button" class="shop-button" :disabled="busy" @click="retry">{{ tr('重試') }}</button></p>
     <p v-if="message" class="shop-success" role="status">{{ message }}</p>
-    <p v-if="loading && !items.length" role="status">{{ tr('載入中…') }}</p>
+    <LoadingSkeleton v-if="loading && !items.length" />
     <div v-else-if="!items.length" class="shop-empty">{{ tr('目前沒有出貨單。結帳後的包裹會出現在這裡。') }}</div>
     <template v-else>
       <div class="merge-bar"><span>{{ tr('已選 {length} 張', { length: toDisplayString(picked.length) }) }}</span><button type="button" class="shop-button" :disabled="!canMerge || !!pending" @click="run('merge')">{{ tr('合併寄送') }}</button></div>

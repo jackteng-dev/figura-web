@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import TranslatedText from '@/components/TranslatedText.vue'
 import { toDisplayString } from 'vue'
 // Commerce V3 P11 §11.5: marketing consent, personal-data export and account deletion requests.
@@ -61,7 +62,7 @@ const cancel = (d: Deletion) => command('cancel:' + d.id, { id: d.id }, async (i
 <template>
   <section class="shop-panel">
     <h1>{{ tr('隱私與個人資料') }}</h1>
-    <p v-if="!loaded">{{ tr('讀取中…') }}</p>
+    <template v-if="!loaded"><LoadingSkeleton v-if="!error" /></template>
     <p v-else-if="!available" class="muted">{{ tr('此功能目前未開放。如需匯出或刪除個人資料，請聯絡客服。') }}</p>
     <template v-else>
       <p v-if="error" class="shop-error" role="alert">{{ error }}</p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
 // 客服中心（Commerce V2 Phase 6）：本人的客服單。未知回應以同一 requestId 重送，不會重複建立。
@@ -92,7 +93,7 @@ const time = (v: string) => new Date(v).toLocaleString(uiLocale(), { month: 'num
 
     <template v-else>
       <h2>{{ tr('我的客服單') }}</h2>
-      <p v-if="loading && !tickets.length" role="status">{{ tr('載入中…') }}</p>
+      <LoadingSkeleton v-if="loading && !tickets.length" />
       <p v-else-if="!tickets.length" class="muted">{{ tr('還沒有客服單。') }}</p>
       <ul v-else class="tickets">
         <li v-for="t in tickets" :key="t.id"><router-link :to="{ query: { id: t.id } }">{{ t.subject }}</router-link><span>{{ tr('{value}・{value2}・{updatedAt}', { value: toDisplayString(tr(CATEGORY_LABELS[t.category])), value2: toDisplayString(tr(TICKET_STATUS[t.status])), updatedAt: toDisplayString(time(t.updatedAt)) }) }}</span></li>

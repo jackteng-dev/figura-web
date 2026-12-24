@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -58,7 +59,7 @@ onMounted(load)
  <section class="shipments card"><div class="card-body">
   <h1>{{ tr('出貨單') }}</h1>
   <p>{{ tr('一張出貨單＝一個包裹。結帳選「一起寄」的訂單在同一張出貨單，必須全部可出貨（已付款、預購已到貨並付清尾款、無待核對）才整張出貨；「分開寄」每張訂單各一張。物流為測試 adapter，不會實際寄送。') }}</p>
-  <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p><p v-if="loading" role="status">{{ tr('載入中…') }}</p>
+  <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p><LoadingSkeleton v-if="loading" />
   <div class="actions"><button :disabled="loading || sending || !!pending" @click="load">{{ tr('重讀資料') }}</button></div>
   <div class="table-wrap"><table><thead><tr><th>{{ tr('出貨單') }}</th><th>{{ tr('配送') }}</th><th>{{ tr('狀態') }}</th><th>{{ tr('操作') }}</th></tr></thead><tbody>
    <tr v-for="s in rows" :key="s.id"><td>{{ tr('{length} 張訂單 · {value}', { length: toDisplayString(s.orders.length), value: toDisplayString(s.strategy === 'COMBINED' ? tr('一起寄') : tr('分開寄')) }) }}<br><small>{{ s.id }}</small></td>

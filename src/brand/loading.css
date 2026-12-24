@@ -1,0 +1,58 @@
+.fg-skeleton {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #f9fafe;
+  border-radius: 12px;
+}
+.fg-placeholder {
+  display: block;
+  padding: 20px clamp(16px, 5%, 28px);
+}
+.fg-placeholder + .fg-placeholder { border-top: 1px solid #e0e5ef; }
+.fg-placeholder span, .fg-placeholder::before, .fg-placeholder::after {
+  content: "";
+  display: block;
+  height: 12px;
+  background: #e5e9f2;
+  border-radius: 6px;
+}
+.fg-placeholder::before { width: 20%; height: 18px; }
+.fg-placeholder span { margin: 12px 0; width: 48%; }
+.fg-placeholder::after { width: 88%; }
+.fg-skeleton.is-inline { display: inline-block; width: 4em; height: .8em; background: currentColor; opacity: .18; }
+.fg-skeleton.is-inline .fg-placeholder { display: none; }
+.fg-skeleton.is-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); gap: 16px; background: transparent; }
+.fg-skeleton.is-cards .fg-placeholder { padding: 12px; background: white; border: 0; border-radius: 12px; }
+.fg-skeleton.is-cards .fg-placeholder::before { width: 100%; height: auto; aspect-ratio: 1; }
+
+/* Same skeleton before Vue mounts and during navigation. Keep SSI content
+   accessible without JS and restore it if the bundle fails to start. */
+#app:not([data-v-app]) .fg-page-loading { display: none; }
+@media (scripting: enabled) {
+  #app:not([data-v-app]) .fg-page-loading {
+    display: block;
+    animation: fg-boot-end 0s 12s forwards;
+  }
+}
+@keyframes fg-boot-end { to { visibility: hidden; } }
+.fg-skeleton.fg-page-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1900;
+  background: #f2f4f8;
+  border-radius: 0;
+  box-sizing: border-box;
+  padding: clamp(16px, 4vw, 48px) max(12px, (100vw - 1140px) / 2);
+}
+.fg-page-loading .fg-placeholder {
+  margin: 0 auto 12px;
+  border: none;
+  border-radius: 14px;
+  background: white;
+}
+.fg-page-loading .fg-placeholder::before { width: clamp(68px, 20%, 164px); }
+.fg-page-loading .fg-placeholder span { max-width: 360px; }
+.fg-page-loading .fg-placeholder::after { max-width: 760px; }
+.fg-page-loading .fg-placeholder:nth-child(even)::after { width: 70%; }

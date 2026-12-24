@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -44,7 +45,7 @@ onMounted(load)
  <section class="methods card"><div class="card-body">
   <h1>{{ tr('配送方式與運費') }}</h1>
   <p>{{ tr('運費以「每個包裹」計算：包裹商品金額達免運門檻即免運。結帳時伺服器依目前規則重新計算；既有訂單的運費不會因修改而改變。目前預設值為測試用，正式費率請上線前確認。') }}</p>
-  <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p><p v-if="loading" role="status">{{ tr('載入中…') }}</p>
+  <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p><LoadingSkeleton v-if="loading" />
   <article v-for="m in rows" :key="m.code"><h2>{{ m.name }}</h2><p>{{ tr('{m} · {value} · 版本 {version}', { m: toDisplayString(feeRule(m)), value: toDisplayString(m.enabled ? tr('開放中') : tr('暫停使用')), version: toDisplayString(m.version) }) }}</p>
    <button v-if="canEdit()" :disabled="loading || sending || !!pending" @click="begin(m)">{{ tr('修改 {name}', { name: toDisplayString(m.name) }) }}</button></article>
   <form v-if="editing" @submit.prevent="save" data-testid="method-form">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import TranslatedText from '@/components/TranslatedText.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale,  locale, tr } from '@/i18n'
@@ -21,7 +22,7 @@ const date = (v: string | null) => v ? new Date(v).toLocaleDateString(uiLocale()
   <section class="shop-panel policy">
     <p v-if="locale !== 'zh-Hant'" role="note">{{tr('本頁僅提供繁體中文版本，以中文為準')}}</p>
     <nav class="crumbs" :aria-label="tr('麵包屑')"><router-link to="/shop">{{ tr('首頁') }}</router-link> › <router-link v-if="current || notFound" to="/shop/pages">{{ tr('政策與說明') }}</router-link><span v-else>{{ tr('政策與說明') }}</span><template v-if="current"> › {{ current.title }}</template></nav>
-    <p v-if="loading" role="status">{{ tr('載入中…') }}</p>
+    <LoadingSkeleton v-if="loading" />
     <p v-else-if="error" class="shop-error" role="alert">{{ error }}</p>
     <template v-else-if="notFound"><h1>{{ tr('找不到頁面') }}</h1><p><router-link to="/shop/pages">{{ tr('看看所有政策與說明 →') }}</router-link></p></template>
     <article v-else-if="current">

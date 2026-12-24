@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 // 客服單（Commerce V2 Phase 6）：回覆顧客、內部備註（顧客看不到）、指派與狀態。
@@ -45,7 +46,7 @@ onMounted(load)
   <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
   <div class="actions"><select v-model="filter" :aria-label="tr('狀態篩選')" @change="load"><option value="WAITING_STAFF">{{ tr('等待客服回覆') }}</option><option value="WAITING_CUSTOMER">{{ tr('客服已回覆') }}</option><option value="RESOLVED">{{ tr('已解決') }}</option><option value="CLOSED">{{ tr('已結案') }}</option><option value="">{{ tr('全部') }}</option></select><button :disabled="loading" @click="load">{{ tr('重新整理') }}</button></div>
   <div class="layout">
-   <p v-if="loading" role="status">{{ tr('載入中…') }}</p>
+   <LoadingSkeleton v-if="loading" />
    <p v-else-if="!rows.length && !error" role="status">
     {{ filter === 'WAITING_STAFF' ? tr('目前沒有等待回覆的客服單。') : tr('目前沒有符合條件的客服單。') }}
     <button v-if="filter" type="button" @click="filter = ''; load()">{{ tr('查看全部') }}</button>

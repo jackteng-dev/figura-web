@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
 import { computed, onMounted, ref } from 'vue'
@@ -77,7 +78,7 @@ const quick = computed(() => [
     <div class="row2">
       <section v-if="can('orders.read.list')" class="panel wide" aria-labelledby="dash-ship">
         <div class="panel-head"><h2 id="dash-ship">{{ tr('待出貨訂單') }}</h2><router-link to="/admin/orders">{{ tr('訂單管理 →') }}</router-link></div>
-        <p v-if="loading && !toShip.length" class="muted">{{ tr('載入中…') }}</p>
+        <LoadingSkeleton v-if="loading && !toShip.length" />
         <p v-else-if="!toShip.length" class="muted">{{ tr('目前沒有待出貨的訂單。') }}</p>
         <div v-else class="table-box">
           <table>

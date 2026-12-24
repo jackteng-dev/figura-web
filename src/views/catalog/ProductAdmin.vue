@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { useDetailNavigation } from '@/utils/useDetailNavigation'
 const { detailHeading, listHeading, showDetail, returnToList } = useDetailNavigation()
 import { toDisplayString } from 'vue'
@@ -61,7 +62,7 @@ onMounted(() => action(async () => {await options();await load()}))
   <div class="catalog-admin"><div class="catalog-heading"><div><h1>{{ tr("商品管理") }}</h1><p>{{ tr("建立草稿與款式，再由具上架權限的店長發布。金額為新台幣整數元。") }}</p></div><button v-if="has('catalog.write.create')" class="btn btn-primary" :disabled="busy||imageLocked||aiBusy||modelBusy" @click="create">{{ tr("新增商品") }}</button></div>
     <div v-if="error" class="alert alert-danger" role="alert">{{ error }} <button class="btn btn-outline-dark btn-sm" :disabled="busy||imageLocked||aiBusy||modelBusy" @click="reload">{{ tr("重新載入商品") }}</button><p class="mb-0 mt-2">{{ tr("重新載入會以伺服器資料取代目前表單。") }}</p></div>
     <p v-if="notice" class="alert alert-success" role="status">{{ notice }}</p>
-    <div class="catalog-workspace"><section class="card"><div class="card-body"><h2 ref="listHeading" tabindex="-1">{{ tr("商品列表") }}</h2><p v-if="!result" role="status">{{ tr("載入中…") }}</p><p v-else-if="!result.items.length">{{ tr("尚未建立商品。") }}</p>
+    <div class="catalog-workspace"><section class="card"><div class="card-body"><h2 ref="listHeading" tabindex="-1">{{ tr("商品列表") }}</h2><template v-if="!result"><LoadingSkeleton v-if="!error" /></template><p v-else-if="!result.items.length">{{ tr("尚未建立商品。") }}</p>
       <button v-for="product in result?.items" :key="product.id" class="product-row" :class="{ on: selected?.id === product.id }" :disabled="busy||imageLocked||aiBusy||modelBusy" @click="open(product, $event)"><span><strong>{{ product.title }}</strong><small>{{ product.brand }} · {{ product.category }}</small></span><span class="row-status"><span class="status-pill" :class="'s-' + product.status">{{ tr(statusLabel(product.status)) }}</span><small>{{ tr("版本 {version}", { version: toDisplayString(product.version) }) }}</small></span></button>
       <div v-if="result && result.total > result.pageSize" class="admin-pagination"><button class="btn btn-outline-primary" :disabled="busy||imageLocked||aiBusy||modelBusy || page === 1" @click="action(() => load(page-1))">{{ tr("上一頁") }}</button><span>{{ tr("第 {page} 頁", { page: toDisplayString(page) }) }}</span><button class="btn btn-outline-primary" :disabled="busy||imageLocked||aiBusy||modelBusy || page*result.pageSize >= result.total" @click="action(() => load(page+1))">{{ tr("下一頁") }}</button></div>
     </div></section>

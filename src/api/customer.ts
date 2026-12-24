@@ -1,4 +1,5 @@
 import { tr } from '../i18n/text.ts'
+import { navigation } from '@/utils/pageLoad'
 import { clearCsrfToken, getCsrfToken } from '@/api/csrf'
 import { MAINTENANCE_CODE, isMaintenance, noteMaintenance, noteWriteSucceeded, writeBlocked } from '@/utils/maintenance'
 // email／phone／emailVerified 為 V19 新增；舊帳號（只有帳號名稱）可能為 null／false
@@ -28,6 +29,12 @@ async function send(path: string, method: string, body?: unknown, csrfRetry = tr
   return response
 }
 export async function customerRequest<T>(path: string, method = 'GET', body?: unknown, options: { retry?: boolean } = {}): Promise<T> {
+  const background = ['/me', '/notifications/unread-count', '/cart'].includes(path) || path.startsWith('/auth/')
+  const done = method === 'GET' && !background ? navigation.read() : undefined
+  try { return await request<T>(path, method, body, options) }
+  finally { done?.() }
+}
+async function request<T>(path: string, method: string, body: unknown, options: { retry?: boolean }): Promise<T> {
   if (writeBlocked(method)) throw new CustomerApiError(503, tr('系統維護中，請稍後'), MAINTENANCE_CODE)
   let response = await send(path,method,body,options.retry !== false)
   if (options.retry !== false && response.status === 401 && !path.startsWith('/auth/')) {

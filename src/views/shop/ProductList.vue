@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { tr } from '@/i18n'
 import { locale } from '@/i18n'
 import TranslationNotice from '@/components/TranslationNotice.vue'
@@ -138,7 +139,8 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
     <nav class="shop-crumbs" :aria-label='tr("麵包屑")'><router-link to="/shop">{{ tr("首頁") }}</router-link> {{ tr('／') }} <span>{{ heading }}</span></nav>
     <div class="list-head">
       <h1>{{ heading }}</h1>
-      <span class="total" role="status">{{tr('共 {count} 件商品', {count: total})}}</span>
+      <LoadingSkeleton v-if="loading" inline />
+      <span v-else-if="!error" class="total" role="status">{{tr('共 {count} 件商品', {count: total})}}</span>
       <button type="button" class="shop-button ghost filter-toggle" :aria-expanded="showFilters" aria-controls="list-filters" @click="showFilters = !showFilters">{{ tr("篩選條件") }}</button>
     </div>
     <div class="toolbar">
@@ -159,9 +161,9 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
         <fieldset>
           <legend>{{ tr("購買方式") }}</legend>
           <label class="check"><input type="radio" name="type" :checked="!type" @change="setQuery({ type: undefined })"> {{ tr("全部") }}</label>
-          <label class="check"><input type="radio" name="type" :checked="type === 'stock'" @change="setQuery({ type: 'stock' })"> {{ tr("現貨") }} <span>{{ countOf(facets?.availability, 'IN_STOCK') }}</span></label>
-          <label class="check"><input type="radio" name="type" :checked="type === 'pre'" @change="setQuery({ type: 'pre' })"> {{ tr("預購中") }} <span>{{ countOf(facets?.availability, 'PREORDER') }}</span></label>
-          <label class="check"><input type="radio" name="type" :checked="type === 'out'" @change="setQuery({ type: 'out' })"> {{ tr("已售完") }} <span>{{ countOf(facets?.availability, 'SOLD_OUT') }}</span></label>
+          <label class="check"><input type="radio" name="type" :checked="type === 'stock'" @change="setQuery({ type: 'stock' })"> {{ tr("現貨") }} <span v-if="facets && !loading">{{ countOf(facets?.availability, 'IN_STOCK') }}</span></label>
+          <label class="check"><input type="radio" name="type" :checked="type === 'pre'" @change="setQuery({ type: 'pre' })"> {{ tr("預購中") }} <span v-if="facets && !loading">{{ countOf(facets?.availability, 'PREORDER') }}</span></label>
+          <label class="check"><input type="radio" name="type" :checked="type === 'out'" @change="setQuery({ type: 'out' })"> {{ tr("已售完") }} <span v-if="facets && !loading">{{ countOf(facets?.availability, 'SOLD_OUT') }}</span></label>
         </fieldset>
         <fieldset v-if="facets?.categories.length">
           <legend>{{ tr("分類") }}</legend>
@@ -225,13 +227,13 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
           </select>
         </div>
 
-        <p v-if="loading && !products.length" role="status">{{ tr("正在載入商品…") }}</p>
+        <LoadingSkeleton v-if="loading" cards :rows="4" />
         <div v-else-if="error" role="alert" class="shop-error">{{ error }} <button class="shop-button" @click="run">{{ tr("重新載入") }}</button></div>
         <div v-else-if="!products.length && !chips.length" class="shop-empty" role="status">{{ tr("目前沒有上架商品，歡迎稍後再來看看。") }}</div>
         <div v-else-if="!products.length" class="shop-empty" role="status">{{ tr("沒有符合條件的商品。") }}<router-link to="/shop/products">{{ tr("清除條件 →") }}</router-link></div>
         <div v-else class="shop-grid" :aria-busy="loading"><ProductCard v-for="p in products" :key="p.id" :product="p" /></div>
 
-        <nav v-if="pageCount > 1" class="pager" :aria-label='tr("商品分頁")'>
+        <nav v-if="!loading && !error && pageCount > 1" class="pager" :aria-label='tr("商品分頁")'>
           <router-link v-if="page > 1" :to="{ query: { ...route.query, page: page - 1 === 1 ? undefined : String(page - 1) } }" :aria-label='tr("上一頁")' rel="prev">‹</router-link>
           <template v-for="(n, i) in pages" :key="n">
             <span v-if="i > 0 && n - pages[i - 1] > 1" class="gap" aria-hidden="true">…</span>

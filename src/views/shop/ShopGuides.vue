@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { locale, tr } from '@/i18n'
 import { ref, watch } from 'vue'
@@ -19,7 +20,7 @@ watch(() => route.params.slug, async slug => {
   <section class="shop-panel guide">
     <p v-if="locale !== 'zh-Hant'" role="note">{{tr('本頁僅提供繁體中文版本，以中文為準')}}</p>
     <nav class="crumbs" :aria-label="tr('麵包屑')"><router-link to="/shop">{{ tr('首頁') }}</router-link> › <router-link v-if="current || notFound" to="/shop/guides">{{ tr('購物指南') }}</router-link><span v-else>{{ tr('購物指南') }}</span><template v-if="current"> › {{ current.title }}</template></nav>
-    <p v-if="loading" role="status">{{ tr('載入中…') }}</p>
+    <LoadingSkeleton v-if="loading" />
     <p v-else-if="error" class="shop-error" role="alert">{{ error }}</p>
     <template v-else-if="notFound"><h1>{{ tr('找不到這篇指南') }}</h1><p><router-link to="/shop/guides">{{ tr('看看所有購物指南 →') }}</router-link></p></template>
     <article v-else-if="current">

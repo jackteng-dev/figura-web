@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { isStoreDemo } from './storeDemo'
 import { tr } from '@/i18n'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
@@ -59,7 +60,7 @@ onBeforeUnmount(() => { ++generation; stopArCheck() })
     <p v-if="failed" role="alert">{{ tr("此裝置無法顯示 3D 模型") }}</p>
     <div v-if="!visible"><slot /></div>
     <div v-else class="viewer-area">
-      <p v-if="importing || !loaded" role="status">{{ tr("正在載入 3D 模型…") }}</p>
+      <LoadingSkeleton v-if="!failed && (importing || !loaded)" :rows="1" />
       <model-viewer v-if="registered && !importing" ref="viewer" :src="model.url" :alt="tr('{title}的 3D 模型', {title})"
         camera-controls touch-action="pan-y" loading="lazy" reveal="auto"
         :ar="enableAr" ar-modes="webxr scene-viewer quick-look" ar-scale="fixed"

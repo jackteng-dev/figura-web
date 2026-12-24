@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { uiLocale, tr } from '@/i18n'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
@@ -30,6 +31,7 @@ const loading = ref(false), error = ref(''), start = ref<HTMLElement>()
 const now = ref(new Date())
 const periods = computed(() => {
   const days = new Map<string, Notice[]>()
+  if (loading.value) return days
   for (const item of items.value) {
     const key = props.compact ? '' : noticePeriod(item.createdAt, now.value)
     if (!days.has(key)) days.set(key, [])
@@ -151,15 +153,10 @@ onBeforeUnmount(() => { disposed = true; clearInterval(clock) })
         {{ reading ? tr('標記中…') : readPending ? tr('重試原標記操作') : tr('全部標為已讀') }}
       </button>
     </div>
-    <div v-if="compact && loading" class="preview-loading" role="status">
-      <div class="placeholders" aria-hidden="true">
-        <div v-for="row in size" :key="row"><span></span></div>
-      </div>
-      <span class="loading-label">{{ tr('正在載入通知…') }}</span>
-    </div>
+    <LoadingSkeleton v-if="compact && loading" class="preview-loading" :rows="size" />
     <div v-else class="feed-content">
       <p v-if="readMsg" class="status" role="status">{{ readMsg }}</p>
-      <p v-if="loading" :class="items.length ? 'visually-hidden' : 'status'" role="status">{{ tr('正在載入通知…') }}</p>
+      <LoadingSkeleton v-if="loading" :rows="4" />
       <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="text-action" @click="load(requestedPage)">{{ tr('重新載入') }}</button></div>
       <div v-else-if="!items.length" class="nothing">
         <i class="bi bi-bell" aria-hidden="true"></i>
@@ -235,25 +232,7 @@ onBeforeUnmount(() => { disposed = true; clearInterval(clock) })
 .compact { margin: 0; font-size: 14px; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .compact .feed-content { overflow-y: auto; overscroll-behavior: contain; }
 .compact .feed-content:has(.nothing, .shop-error) { display: grid; align-content: safe center; }
-.preview-loading { position: relative; display: grid; place-items: center; isolation: isolate; overflow: hidden; }
-.placeholders { position: absolute; inset: 0; z-index: -1; background: #f9fafe; }
-.placeholders div { padding: 20px 28px; border-bottom: 1px solid var(--line); }
-.placeholders span, .placeholders div::before, .placeholders div::after {
-  content: ""; display: block; height: 12px; background: #e5e9f2; border-radius: 6px;
-}
-.placeholders div::before { width: 20%; height: 18px; }
-.placeholders span { margin: 12px 0; width: 48%; }
-.placeholders div::after { width: 88%; }
-.loading-label {
-  display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 24px;
-  background: white; color: var(--navy); font-weight: 600; box-shadow: 0 3px 18px #1b1f3b20;
-}
-.loading-label::before {
-  content: ""; width: 16px; height: 16px; border-radius: 50%;
-  border: 2px solid var(--line); border-top-color: var(--navy); animation: notice-spin .85s linear infinite;
-}
-@keyframes notice-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .loading-label::before { animation: none; } }
+.preview-loading { border-radius: 0; }
 .compact .inbox-heading { padding: 8px 16px; min-height: 61px; margin: 0; border-bottom: 1px solid var(--line); }
 .compact h2 { font-size: 18px; }
 .compact .notice-list, .compact .nothing { border: none; border-radius: 0; }

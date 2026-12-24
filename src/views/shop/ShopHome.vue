@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import { computed, onMounted, ref } from 'vue'
@@ -72,10 +73,11 @@ onMounted(() => load())
 
     <div class="hero-row">
       <HeroCarousel v-if="slides.length" :slides="slides" />
+      <LoadingSkeleton v-else-if="loading" :rows="3" />
       <div v-else class="hero hero-empty">
         <div class="hero-copy">
           <span class="pill">{{ tr('Figura 公仔收藏') }}</span>
-          <span class="hero-title">{{ loading ? tr('正在載入商品…') : tr('新商品準備中') }}</span>
+          <span class="hero-title">{{ tr('新商品準備中') }}</span>
           <span class="hero-sub">{{ tr('PVC 完成品、GK 雕像、可動模型與景品，上架後會第一時間出現在這裡。') }}</span>
         </div>
       </div>
@@ -108,7 +110,7 @@ onMounted(() => load())
           <button type="button" role="tab" :aria-selected="tab === 'stock'" :class="{ on: tab === 'stock' }" @click="tab = 'stock'">{{ tr('現貨') }}</button>
         </div>
       </div>
-      <p v-if="loading && !products.length" role="status">{{ tr('正在載入商品…') }}</p>
+      <LoadingSkeleton v-if="loading && !products.length" cards :rows="4" />
       <div v-else-if="latest.length" class="shop-grid"><ProductCard v-for="p in latest" :key="p.id" :product="p" /></div>
       <p v-else class="shop-empty">{{ tr('這個分類目前沒有商品。') }}</p>
       <div class="more"><router-link class="shop-button ghost" :to="{ path: '/shop/products', query: tab === 'all' ? {} : { type: tab } }">{{ tr('看更多商品') }}</router-link></div>
@@ -144,6 +146,7 @@ onMounted(() => load())
 <style scoped>
 .home { display: flex; flex-direction: column; gap: 24px; }
 .hero-row { display: flex; flex-wrap: wrap; gap: 16px; }
+.hero-row > .fg-skeleton { flex: 2 1 520px; min-height: 340px; }
 .hero { flex: 2 1 520px; min-height: 340px; background: #1b1f3b; border-radius: 16px; color: #fff !important; display: flex; flex-wrap: wrap; overflow: hidden; }
 .hero-copy { flex: 1 1 280px; padding: 32px; display: flex; flex-direction: column; gap: 12px; justify-content: center; min-width: 0; }
 .pill { align-self: flex-start; background: #ffd23f; color: #15161a; font-weight: 900; font-size: 13px; padding: 5px 12px; border-radius: 999px; }
