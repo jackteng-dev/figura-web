@@ -141,7 +141,7 @@ function goLogin(path:'/shop/login'|'/shop/register'){rememberReturn('/shop/chec
  <section class="cart-page">
   <div class="cart-head">
    <h1>{{ tr("我的購物車") }}</h1>
-   <ol class="steps" :aria-label='tr("結帳步驟")'><li aria-current="step">{{ tr("1 購物車") }}</li><li>{{ tr("2 建立訂單") }}</li><li>{{ tr("3 付款") }}</li></ol>
+   <ol class="steps" :aria-label='tr("結帳步驟")'><li aria-current="step">{{ tr("1 購物車") }}</li><li>{{ tr("{value} 確認訂單", { value: 2 }) }}</li><li>{{ tr("3 付款") }}</li></ol>
   </div>
   <p v-if="error" role="alert" class="shop-error">{{ error }}</p><p v-if="success" role="status" class="shop-success">{{ tr(success) }}</p>
   <div v-if="mode==='member'&&mergeNote" class="merge-note" data-testid="merge-result">
@@ -165,7 +165,7 @@ function goLogin(path:'/shop/login'|'/shop/register'){rememberReturn('/shop/chec
   <div v-if="mode==='guest'" class="cart-layout">
    <div class="cart-lines">
     <div class="cart-toolbar"><span>{{ tr("尚未登入：購物車先存在這台裝置，結帳時再登入；價格與庫存以下單時伺服器核對為準。") }}</span></div>
-    <p v-if="!guestView.length" data-testid="guest-cart-empty" class="shop-empty">{{ tr("購物車目前是空的。") }}<router-link to="/shop/products">{{ tr("探索收藏商品 →") }}</router-link></p>
+    <p v-if="!guestView.length" data-testid="guest-cart-empty" class="shop-empty">{{ tr("購物車目前是空的。") }}<router-link to="/shop/products">{{ tr("逛逛所有商品 →") }}</router-link></p>
     <article v-for="item in guestView" :key="item.key" class="cart-line" :class="{ issue: item.issue }" :data-testid="item.pre?'guest-cart-pre-'+item.batchId:'guest-cart-'+item.skuId">
      <router-link class="thumb" :to="'/shop/products/'+item.productId" :aria-label="tr('查看商品 {title}', {title: item.title})"><ProductCover :image="item.image" /></router-link>
      <div class="line-info"><p class="kind-tag" :class="item.pre?'pre':'stock'">{{ item.pre?tr('預購'):tr('現貨') }}</p><h2>{{ item.title }}</h2><TranslationNotice v-if="item.content" :content="item.content" :fields="{title: item.title}" /><p>{{ tr('{value}：{value2}', { value: toDisplayString(item.pre?tr('批次'):tr('款式')), value2: toDisplayString(item.label) }) }}</p><p v-if="item.arrival">{{ tr("預計到貨 {arrival}", { arrival: toDisplayString(item.arrival) }) }}</p><p>{{ item.price===null?tr('下架款式暫不計價'):money(item.price)+tr('／件') }}</p><p v-if="item.issue" class="shop-error">{{ tr(guestIssueText(item)) }}</p></div>
@@ -191,7 +191,7 @@ function goLogin(path:'/shop/login'|'/shop/register'){rememberReturn('/shop/chec
     <div class="cart-toolbar"><span>{{ tr("價格與商品狀態由伺服器重新核對，購物車不保留庫存。") }}</span><button class="shop-button ghost" :disabled="busy" @click="load">{{ tr("重新核對購物車") }}</button></div>
     <p v-if="busy&&!cart" role="status">{{ tr("正在載入…") }}</p>
     <template v-if="cart">
-     <p v-if="!hasLines" data-testid="cart-empty" class="shop-empty">{{ tr("購物車目前是空的。") }}<router-link to="/shop/products">{{ tr("探索收藏商品 →") }}</router-link></p>
+     <p v-if="!hasLines" data-testid="cart-empty" class="shop-empty">{{ tr("購物車目前是空的。") }}<router-link to="/shop/products">{{ tr("逛逛所有商品 →") }}</router-link></p>
      <article v-for="item in cart.items" :key="item.skuId" class="cart-line" :class="{ issue: item.issue }" :data-testid="'cart-'+item.skuId">
       <router-link class="thumb" :to="'/shop/products/'+item.productId" :aria-label="tr('查看商品 {title}', {title: item.title})"><ProductCover :image="imageOf(item.productId)" /></router-link>
       <div class="line-info"><h2>{{ item.title }}</h2><p>{{ tr("款式：{label}", { label: toDisplayString(item.label) }) }}</p><p>{{ item.unitPriceTwd===null?tr('下架款式暫不計價'):money(item.unitPriceTwd)+tr('／件') }}</p><p v-if="item.issue" class="shop-error">{{ tr(issueText(item.issue)) }}</p></div>

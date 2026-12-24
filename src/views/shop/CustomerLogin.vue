@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isStoreDemo } from './storeDemo'
 import { tr } from '@/i18n'
 import { onMounted, ref } from 'vue'
 import DemoLogin from '@/components/DemoLogin.vue'
@@ -64,7 +65,7 @@ async function verify(){
 }
 </script>
 <template>
-  <section class="shop-panel"><h1>{{ tr("顧客登入") }}</h1><p>{{ tr("登入後管理會員資料；購物車裡的商品會自動保留。") }}</p><p v-if="route.query.registered==='1'" class="shop-success" role="status">{{ tr("帳號已建立，請登入。驗證信已寄到你的 Email。") }}</p><p v-if="route.query.reset==='1'" class="shop-success" role="status">{{ tr("密碼已重設，請用新密碼登入。") }}</p>
+  <section class="shop-panel"><h1>{{ tr("顧客登入") }}</h1><p>{{ tr("登入後管理會員資料；購物車裡的商品會自動保留。") }}</p><p v-if="route.query.registered==='1'" class="shop-success" role="status">{{ isStoreDemo ? tr("展示帳號已建立，請直接登入。系統不會寄出真實信件。") : tr("帳號已建立，請登入。驗證信已寄到你的 Email。") }}</p><p v-if="route.query.reset==='1'" class="shop-success" role="status">{{ tr("密碼已重設，請用新密碼登入。") }}</p>
     <form v-if="challenge" @submit.prevent="verify"><p>{{ tr("此帳號已啟用雙因素驗證，請輸入驗證 App 的 6 位數驗證碼，或一組備用碼。") }}</p>
       <label for="customer-mfa">{{ tr("驗證碼") }}</label><input id="customer-mfa" v-model="mfaCode" autocomplete="one-time-code" inputmode="text" maxlength="12" required autofocus>
       <p v-if="error" class="shop-error" role="alert">{{ error }}</p><button class="shop-button" :disabled="pending">{{ pending?tr('驗證中…'):tr('驗證並登入') }}</button>

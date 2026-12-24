@@ -37,7 +37,7 @@ const date = (v: string | null) => v ? new Date(v).toLocaleDateString(uiLocale()
       <ul class="page-list"><li v-for="p in list" :key="p.slug"><router-link :to="'/shop/pages/' + p.slug">{{ p.title }}</router-link><span v-if="!p.published" class="tag">{{ tr('審核中') }}</span></li></ul>
       <p class="muted"><TranslatedText :source="'購物流程、預購規則與材質知識請看 {guide}。'"><template #guide><router-link to="/shop/guides">{{ tr('購物指南') }}</router-link></template></TranslatedText></p>
     </template>
-    <PolicyAssistant />
+    <PolicyAssistant v-if="!loading && !error && !notFound && (current ? current.published : list.some(p => p.published))" />
   </section>
 </template>
 <style scoped>

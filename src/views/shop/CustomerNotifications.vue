@@ -8,6 +8,7 @@ import { inbox, markRead, preferences, savePreferences, type Notice, type Prefer
 import { unreadCount, setUnread } from './useNotices'
 import { readAllNotifications } from '@/api/notify'
 import { CATEGORY_LABELS, CHANNEL_LABELS, NOTIFY_CATEGORIES, NOTIFY_CHANNELS, newestNoticeBefore, preferenceGrid, preferenceLocked, type ChannelPreference } from '@/utils/notify'
+import { noticeLabel, noticeMessage } from '@/utils/inboxDisplay'
 import PushDevices from './PushDevices.vue'
 const router = useRouter()
 const customer = useCustomerStore(), owner = customer.profile?.id
@@ -95,9 +96,9 @@ onMounted(() => { void load(1); void loadPref() })
     <ul v-else class="notice-list">
       <li v-for="n in items" :key="n.id" :class="{ unread: !n.readAt }">
         <button type="button" :disabled="reading || !!readPending" @click="open(n)">
-          <span class="cat">{{ n.category === 'PRODUCT' ? tr('商品提醒') : tr('訂單') }}</span>
+          <span class="cat">{{ tr(noticeLabel(n.kind, n.category)) }}</span>
           <span class="t">{{ n.title }}<span v-if="!n.readAt" class="visually-hidden">{{ tr('（未讀）') }}</span></span>
-          <span class="m">{{ n.message }}</span>
+          <span class="m">{{ customer.profile?.sharedDemo && n.kind.startsWith('SECURITY_') ? tr('共用展示帳號已隱藏裝置資訊。') : noticeMessage(n.kind, n.message) }}</span>
           <time :datetime="n.createdAt">{{ time(n.createdAt) }}</time>
         </button>
       </li>

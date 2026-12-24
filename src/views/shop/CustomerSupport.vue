@@ -5,6 +5,12 @@ import { uiLocale, tr } from '@/i18n'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PolicyAssistant from './PolicyAssistant.vue'
+import { sitePages } from '@/api/support'
+const hasPolicy = ref(false)
+onMounted(async () => {
+  try { hasPolicy.value = (await sitePages()).some(p => p.published) }
+  catch { /* Keep the ticket form available if the policy list is offline. */ }
+})
 import { CustomerApiError } from '@/api/customer'
 import { getOrderCenter, type OrderCenterItem } from '@/api/orderCenter'
 import { myTickets, myTicket, createTicket, replyTicket, CATEGORY_LABELS, TICKET_STATUS, type Ticket, type TicketDetail } from '@/api/support'
@@ -61,7 +67,8 @@ const time = (v: string) => new Date(v).toLocaleString(uiLocale(), { month: 'num
 <template>
   <section class="shop-panel">
     <h1>{{ tr('客服中心') }}</h1>
-    <PolicyAssistant />
+    <p v-if="!detail"><a href="#new-ticket">{{ tr('有訂單或退換貨問題？建立客服單') }}</a></p>
+    <PolicyAssistant v-if="hasPolicy" />
     <p class="muted">{{ tr('訂單、預購、配送、退換貨或帳號問題都可以在這裡詢問。回覆會顯示在客服單裡。政策說明請看') }} <router-link to="/shop/pages">{{ tr('政策與說明') }}</router-link>。</p>
     <p v-if="error" class="shop-error" role="alert">{{ error }} <button v-if="pending" type="button" class="shop-button" :disabled="busy" @click="send(pending.kind)">{{ tr('重試') }}</button></p>
     <p v-if="message" class="shop-success" role="status">{{ message }}</p>
@@ -90,7 +97,7 @@ const time = (v: string) => new Date(v).toLocaleString(uiLocale(), { month: 'num
       <ul v-else class="tickets">
         <li v-for="t in tickets" :key="t.id"><router-link :to="{ query: { id: t.id } }">{{ t.subject }}</router-link><span>{{ tr('{value}・{value2}・{updatedAt}', { value: toDisplayString(tr(CATEGORY_LABELS[t.category])), value2: toDisplayString(tr(TICKET_STATUS[t.status])), updatedAt: toDisplayString(time(t.updatedAt)) }) }}</span></li>
       </ul>
-      <h2>{{ tr('建立客服單') }}</h2>
+      <h2 id="new-ticket" tabindex="-1" style="scroll-margin-top:160px">{{ tr('建立客服單') }}</h2>
       <form class="new" @submit.prevent="send('create')">
         <label for="t-cat">{{ tr('問題類型') }}</label>
         <select id="t-cat" v-model="form.category" :disabled="!!pending"><option v-for="(l, k) in CATEGORY_LABELS" :key="k" :value="k">{{ tr(l) }}</option></select>

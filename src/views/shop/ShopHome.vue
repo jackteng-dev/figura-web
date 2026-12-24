@@ -31,7 +31,7 @@ const slides = computed<HeroSlide[]>(() => {
     seen.add(b.productId)
     const p = productById.value.get(b.productId)
     pre.push({
-      key: 'b-' + b.id, to: batchLink(b), pill: tr('預購受付中・{value} 截單', { value: String((shortDate(b.deadlineAt)) ?? '') }),
+      key: 'b-' + b.id, to: batchLink(b), pill: tr('開放預購・{value} 截單', { value: String((shortDate(b.deadlineAt)) ?? '') }),
       title: b.productTitle, sub: tr('{skuLabel}・剩餘配額 {availableQuota} 件', { skuLabel: String((b.skuLabel) ?? ''), availableQuota: String((b.availableQuota) ?? '') }), price: money(b.priceTwd), cta: tr("立即預購"),
       image: p?.image, category: p?.category
     })

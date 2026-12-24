@@ -53,7 +53,7 @@ async function copyCode() {
 onMounted(load)
 </script>
 <template><section class="member-center">
- <div class="head"><div><p><router-link to="/shop/account">{{ tr('← 我的帳號') }}</router-link></p><h1>{{ tr('會員中心') }}</h1></div><button class="shop-button" :disabled="busy" @click="load">{{ tr('重新載入') }}</button></div>
+ <div class="head"><div><p><router-link to="/shop/account">{{ tr('← 我的帳號') }}</router-link></p><h1>{{ tr('會員等級與點數') }}</h1></div><button class="shop-button" :disabled="busy" @click="load">{{ tr('重新載入') }}</button></div>
  <p><router-link to="/shop/invoice-settings">{{ tr('發票設定（模擬）') }}</router-link> · <router-link to="/shop/invoices">{{ tr('我的發票（模擬）') }}</router-link></p>
  <p v-if="error" class="shop-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p><p v-if="busy" role="status">{{ tr('處理中…') }}</p>
  <template v-if="summary && ready"><p v-if="!summary.enabled" class="disabled-note">{{ tr('會員回饋功能尚未啟用，目前無法使用點數、購物金與推薦功能。') }}</p><LoyaltySummary :summary="summary" />

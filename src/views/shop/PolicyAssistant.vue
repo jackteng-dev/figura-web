@@ -24,7 +24,7 @@ async function ask() {
 }
 </script>
 <template><aside class="policy-assistant" :aria-label="tr('政策小幫手')">
-  <h2>{{ tr('政策小幫手') }}</h2><p>{{ tr('只整理已發布政策，無對話記憶。訂單問題請使用客服中心。') }}</p>
+  <h2>{{ tr('政策小幫手') }}</h2><p>{{ tr('只整理已發布的政策，每次提問皆獨立處理。') }}</p>
   <form @submit.prevent="ask"><label for="policy-ai-question">{{ tr('政策問題（2–500 字）') }}</label><textarea id="policy-ai-question" v-model="question" rows="2" :disabled="busy" /><button class="shop-button" :disabled="busy || !valid">{{ busy ? tr('查詢中…') : tr('詢問') }}</button></form>
   <p v-if="message" role="status">{{ message }}</p>
   <div v-if="result" role="status">

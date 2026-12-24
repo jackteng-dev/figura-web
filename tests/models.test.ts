@@ -16,6 +16,8 @@ test('GLB client check requires extension, inclusive 15 MiB bound and glTF magic
 })
 
 test('size label uses the API MiB budget and handles invalid values', () => {
+  assert.equal(modelMb(1), '1 KB')
+  assert.equal(modelMb(8192), '8 KB')
   assert.equal(modelMb(MAX_MODEL_BYTES), '15.0 MB')
   assert.equal(modelMb(1.25 * 1024 * 1024), '1.3 MB')
   for (const value of [0, -1, NaN, Infinity]) assert.equal(modelMb(value), '0.0 MB')

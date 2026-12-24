@@ -5,14 +5,19 @@ import { uiLocale, tr } from '@/i18n'
 import { onMounted, ref } from 'vue'
 import { customerIdentities, oidcProviders, reauthCustomer, startOidc, unlinkIdentity, type Identity } from '@/api/notify'
 import { providerLabel } from '@/utils/notify'
+import { CustomerApiError } from '@/api/customer'
 import PasswordField from '@/components/PasswordField.vue'
+const unavailable = ref(false)
 const identities = ref<Identity[]>([]), providers = ref<string[]>([]), ready = ref(false), busy = ref(false), error = ref(''), notice = ref(''), password = ref(''), selected = ref('')
 async function read() { identities.value = await customerIdentities(); ready.value = true }
 async function load() {
   if (busy.value) return
   busy.value = true; error.value = ''; ready.value = false
   try { await read(); providers.value = await oidcProviders(); selected.value = providers.value.find(p => !identities.value.some(i => i.provider === p)) || '' }
-  catch (e) { error.value = e instanceof Error ? e.message : tr('綁定帳號暫時無法載入') }
+  catch (e: unknown) {
+    if (!ready.value && e instanceof CustomerApiError && e.status === 404) unavailable.value = true
+    else error.value = e instanceof Error ? e.message : tr('綁定帳號暫時無法載入')
+  }
   finally { busy.value = false }
 }
 async function action(kind: 'LINK' | 'UNLINK', provider: string) {
@@ -39,7 +44,7 @@ async function action(kind: 'LINK' | 'UNLINK', provider: string) {
 }
 onMounted(load)
 </script>
-<template><section class="shop-panel"><h2>{{ tr('已綁定的第三方帳號') }}</h2><p>{{ tr('綁定或解除前須重新驗證密碼。相同 Email 不會自動綁定。') }}</p>
+<template><section v-if="!unavailable" class="shop-panel"><h2>{{ tr('已綁定的第三方帳號') }}</h2><p>{{ tr('綁定或解除前須重新驗證密碼。相同 Email 不會自動綁定。') }}</p>
   <p v-if="error" class="shop-error" role="alert">{{ error }}</p><p v-if="notice" class="shop-success" role="status">{{ notice }}</p>
   <button type="button" :disabled="busy" @click="load">{{ tr('重新載入綁定狀態') }}</button>
   <form v-if="ready" @submit.prevent="action('LINK', selected)"><label for="identity-password">{{ tr('目前密碼（綁定／解除前驗證）') }}</label><PasswordField id="identity-password" v-model="password" autocomplete="current-password" :disabled="busy" />

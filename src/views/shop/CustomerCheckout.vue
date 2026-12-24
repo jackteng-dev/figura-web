@@ -388,7 +388,7 @@ onMounted(() => { catalog.load(); void load() })
   </div>
 
   <div v-else-if="!loading && kind === 'cart' && quote && !quote.groups.length" class="empty" data-testid="checkout-empty">
-   <p>{{ tr("購物車目前是空的，沒有可結帳的商品。") }}</p><router-link class="shop-button primary" to="/shop/products">{{ tr("探索收藏商品") }}</router-link>
+   <p>{{ tr("購物車目前是空的，沒有可結帳的商品。") }}</p><router-link class="shop-button primary" to="/shop/products">{{ tr("逛逛所有商品") }}</router-link>
   </div>
 
   <div v-else-if="!loading && lines.length && !placedId" class="layout">
@@ -481,7 +481,7 @@ onMounted(() => { catalog.load(); void load() })
     </section>
     <section v-if="quote" class="card" aria-labelledby="co-loyalty">
      <h2 id="co-loyalty">{{ tr("點數與購物金") }}</h2>
-     <p class="fine">{{ tr("1 點折 1 元，先折點數再折購物金，每張訂單至少支付 1 元；訂金制只折尾款。可用額度與實際分攤以伺服器最新報價為準。") }}<router-link to="/shop/member">{{ tr("會員中心") }}</router-link></p>
+     <p class="fine">{{ tr("1 點折 1 元，先折點數再折購物金，每張訂單至少支付 1 元；訂金制只折尾款。可用額度與實際分攤以伺服器最新報價為準。") }}<router-link to="/shop/member">{{ tr("會員等級與點數") }}</router-link></p>
      <fieldset class="choices" :disabled="busy || unknown || loading || needsReload">
       <label for="checkout-points">{{ tr("使用點數（可用 {pointsBalance} 點）", { pointsBalance: toDisplayString(quote.pointsBalance) }) }}</label><div class="coupon-entry"><input id="checkout-points" v-model.number="pointsToUse" type="number" min="0" :max="Math.min(99999999, quote.pointsBalance)" step="1" inputmode="numeric" @change="changeTender('POINTS')"><button type="button" class="shop-button" @click="changeTender('POINTS', true)">{{ tr("全部使用點數") }}</button></div>
       <label for="checkout-credit">{{ tr('使用購物金（可用 {creditBalance}）', { creditBalance: toDisplayString(money(quote.creditBalance)) }) }}</label><div class="coupon-entry"><input id="checkout-credit" v-model.number="creditToUse" type="number" min="0" :max="Math.min(99999999, quote.creditBalance)" step="1" inputmode="numeric" @change="changeTender('CREDIT')"><button type="button" class="shop-button" @click="changeTender('CREDIT', true)">{{ tr("全部使用購物金") }}</button></div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isStoreDemo } from './storeDemo'
 import { tr } from '@/i18n'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import type { PublicModel } from '@/api/models'
@@ -52,7 +53,9 @@ onBeforeUnmount(() => { ++generation; stopArCheck() })
       <button type="button" class="shop-button" :aria-pressed="!visible" @click="images">{{ tr("商品圖片") }}</button>
       <button type="button" class="shop-button secondary" :aria-pressed="visible" :disabled="failed || importing" @click="open">{{ tr("3D 檢視") }}</button>
     </div>
-    <p class="size">{{ tr('3D 模型約 {size}，點選「3D 檢視」後載入。', {size: modelMb(model.sizeBytes)}) }}</p>
+    <p v-if="isStoreDemo" class="size">{{ tr('示範模型供體驗操作，外觀可能與商品圖不同。') }}</p>
+    <p v-if="visible && loaded" class="size">{{ tr('拖曳旋轉，縮放查看細節。') }}</p>
+    <p v-else-if="!visible && !failed && model.sizeBytes > 0" class="size">{{ tr('3D 模型約 {size}，點選「3D 檢視」後載入。', {size: modelMb(model.sizeBytes)}) }}</p>
     <p v-if="failed" role="alert">{{ tr("此裝置無法顯示 3D 模型") }}</p>
     <div v-if="!visible"><slot /></div>
     <div v-else class="viewer-area">

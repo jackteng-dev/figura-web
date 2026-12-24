@@ -18,7 +18,8 @@ export function modelFileError(file?: { name: string; size: number }, header?: U
   if (header && (header.length < 4 || [0x67, 0x6c, 0x54, 0x46].some((byte, i) => header[i] !== byte))) return tr('模型檔案表頭必須為 glTF。')
   return ''
 }
-export const modelMb = (bytes: number): string => `${(Math.max(0, Number.isFinite(bytes) ? bytes : 0) / (1024 * 1024)).toFixed(1)} MB`
+export const modelMb = (bytes: number): string =>
+  bytes > 0 && bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' KB' : `${(Math.max(0, Number.isFinite(bytes) ? bytes : 0) / (1024 * 1024)).toFixed(1)} MB`
 /** Absolute HTTP(S) only; no relative, credential-bearing or executable URLs. */
 export function modelLicenseLink(value?: string | null): string | null {
   if (!value || !/^https?:\/\//i.test(value.trim()) || /[\u0000-\u001f\u007f\\]/.test(value)) return null

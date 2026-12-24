@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isStoreDemo } from './storeDemo'
 import { tr } from '@/i18n'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -25,7 +26,7 @@ async function submit() {
 }
 </script>
 <template>
- <section class="shop-panel"><h1>{{ tr("註冊會員") }}</h1><p>{{ tr("填寫手機、Email 與密碼即可建立帳號；註冊後會寄出 Email 驗證信。") }}</p><form @submit.prevent="submit">
+ <section class="shop-panel"><h1>{{ tr("註冊會員") }}</h1><p>{{ isStoreDemo ? tr("展示站請使用虛構的手機與 Email。驗證信只會模擬寄送，註冊後即可登入。") : tr("填寫手機、Email 與密碼即可建立帳號；註冊後會寄出 Email 驗證信。") }}</p><form @submit.prevent="submit">
   <label for="new-phone">{{ tr("手機號碼") }}</label>
   <div class="phone-row"><span class="cc" aria-hidden="true">TW +886</span><input id="new-phone" v-model="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="0912 345 678" required maxlength="20"></div>
   <label for="new-email">Email</label><input id="new-email" v-model="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com">
