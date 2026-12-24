@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import type { Router } from 'vue-router'
 
 // Only collect reads started by the new view during its first render.
 // A stale response must never dismiss (or prolong) another navigation.
@@ -60,3 +61,17 @@ export function createPageLoad(delay = 140, limit = 10000) {
 
 export const navigation = createPageLoad()
 export const pageLoading = navigation.visible
+
+export function installPageLoad(router: Router, page = navigation) {
+  // Vue Router keeps the first target across redirects. A redirect back to
+  // the current URL can skip beforeEach and finish as a duplicate instead.
+  page.start(router, true)
+  router.beforeEach((to, from) => {
+    const initial = !from.matched.length
+    if (initial || to.redirectedFrom || to.path !== from.path) {
+      page.start(to.redirectedFrom ?? to, initial)
+    }
+  })
+  router.afterEach((to, _from, failure) => page.resolved(to.redirectedFrom ?? to, !!failure))
+  router.onError((_error, to) => page.resolved(to.redirectedFrom ?? to, true))
+}

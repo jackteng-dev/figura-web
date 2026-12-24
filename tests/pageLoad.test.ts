@@ -1,6 +1,34 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPageLoad } from '../src/utils/pageLoad.ts'
+import { createMemoryHistory, createRouter, isNavigationFailure, NavigationFailureType } from 'vue-router'
+import { createPageLoad, installPageLoad } from '../src/utils/pageLoad.ts'
+
+test('權限檢查重新導向原網址，重複導航也會立即解除遮罩', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const page = createPageLoad()
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['/shop/account', '/shop/security', '/shop/private'].map(path => ({ path, component: {} }))
+  })
+  installPageLoad(router, page)
+  router.beforeEach(to => {
+    if (to.path === '/shop/private') return '/shop/security'
+    if (to.path === '/shop/security') {
+      t.mock.timers.tick(200)
+      assert.equal(page.visible.value, true)
+      return '/shop/account'
+    }
+  })
+  await router.push('/shop/account')
+  t.mock.timers.tick(1)
+  assert.equal(page.visible.value, false)
+  for (const url of ['/shop/security', '/shop/private']) {
+    const failure = await router.push(url)
+    assert.ok(isNavigationFailure(failure, NavigationFailureType.duplicated))
+    assert.equal(page.visible.value, false)
+    assert.equal(router.currentRoute.value.path, '/shop/account')
+  }
+})
 
 test('首次載入等待同批讀取，不含稍後的背景更新', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })

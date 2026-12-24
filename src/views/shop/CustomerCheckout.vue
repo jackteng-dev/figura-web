@@ -463,7 +463,7 @@ onMounted(() => { catalog.load(); void load() })
       <p class="fine" data-testid="shipment-plan">{{ tr("共 {length} 個包裹，運費 {value}。出貨與配送進度為測試物流，不會實際寄送。", { length: toDisplayString(quote.shipments.length), value: toDisplayString(money(quote.shippingTwd)) }) }}</p>
      </template>
      <p v-else-if="unknown" class="fine">{{ tr("將以原操作的配送方式重試。") }}</p>
-     <LoadingSkeleton v-else :rows="1" />
+     <LoadingSkeleton v-else-if="busy && !error" :rows="1" />
     </section>
     <section v-if="kind === 'cart' || quote" class="card" aria-labelledby="co-coupons">
      <h2 id="co-coupons">{{ tr("優惠碼與會員券") }}</h2>
