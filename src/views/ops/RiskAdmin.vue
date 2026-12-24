@@ -53,20 +53,20 @@ const review = (e: RiskEvent, act: 'approve' | 'reject') => guarded(async () => 
 <template>
   <section v-if="canRead || canEvents" class="card"><div class="card-body">
     <h1>{{ tr('限購與風險規則') }}</h1>
-    <p>{{ tr('BLOCK 直接拒絕下單並顯示顧客可見訊息；REVIEW 會建立訂單但暫停付款，等待審核。規則只在後台開關 shop.risk.enabled 開啟時生效。') }}</p>
+    <p>{{ tr('啟用風險控管後，符合規則的訂單會被拒絕，或暫停付款以等待審核。') }}</p>
     <p v-if="error" role="alert" class="err">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
 
     <template v-if="canRead">
       <h2>{{ tr('規則') }}</h2>
-      <div class="table-wrap"><table><thead><tr><th>{{ tr('類型') }}</th><th>{{ tr('條件') }}</th><th>{{ tr('處置') }}</th><th>{{ tr('顧客可見訊息') }}</th><th>{{ tr('狀態') }}</th><th></th></tr></thead>
-        <tbody><tr v-for="r in rules" :key="r.id"><td>{{ tr(riskTypeLabel(r.type)) }}</td><td>{{ describeParams(r.type, r.params) }}</td><td>{{ r.action }}</td><td>{{ r.publicMessage }}</td>
-          <td>{{ r.enabled ? tr('啟用') : tr('停用') }}</td><td><button v-if="canUpdate" :disabled="busy" @click="toggle(r)">{{ r.enabled ? tr('停用') : tr('啟用') }}</button></td></tr></tbody></table></div>
+      <div class="table-wrap"><table class="compact-records"><thead><tr><th>{{ tr('類型') }}</th><th>{{ tr('條件') }}</th><th>{{ tr('處置') }}</th><th>{{ tr('顧客可見訊息') }}</th><th>{{ tr('狀態') }}</th><th></th></tr></thead>
+        <tbody><tr v-for="r in rules" :key="r.id"><td :data-label="tr('類型')">{{ tr(riskTypeLabel(r.type)) }}</td><td :data-label="tr('條件')">{{ describeParams(r.type, r.params) }}</td><td :data-label="tr('處置')">{{ r.action === 'BLOCK' ? tr('拒絕下單') : tr('等待審核') }}</td><td :data-label="tr('顧客可見訊息')">{{ r.publicMessage }}</td>
+          <td :data-label="tr('狀態')">{{ r.enabled ? tr('啟用') : tr('停用') }}</td><td :data-label="tr('操作')"><button v-if="canUpdate" :disabled="busy" @click="toggle(r)">{{ r.enabled ? tr('停用') : tr('啟用') }}</button></td></tr></tbody></table></div>
       <form v-if="canCreate" class="new" @submit.prevent="create"><h3>{{ tr('新增規則') }}</h3>
         <label>{{ tr('類型') }} <select v-model="type" @change="form = {}"><option v-for="t in RISK_TYPES" :key="t.type" :value="t.type">{{ tr(t.label) }}</option></select></label>
         <p class="hint">{{ tr(RISK_TYPES.find(t => t.type === type)!.hint) }}</p>
         <label v-if="type === 'PRODUCT_LIMIT'">{{ tr('商品編號') }} <input v-model="form.productId" maxlength="36" required></label>
         <label v-for="f in riskFields(type)" :key="f.key">{{ tr(f.label) }} <input v-model="form[f.key]" inputmode="numeric" :required="f.required"></label>
-        <label>{{ tr('處置') }} <select v-model="action"><option value="BLOCK">BLOCK</option><option value="REVIEW">REVIEW</option></select></label>
+        <label>{{ tr('處置') }} <select v-model="action"><option value="BLOCK">{{ tr('拒絕下單') }}</option><option value="REVIEW">{{ tr('等待審核') }}</option></select></label>
         <label>{{ tr('顧客可見訊息') }} <input v-model="publicMessage" maxlength="200" required :placeholder="tr('例：此商品每人限購 2 件')"></label>
         <button :disabled="busy">{{ tr('新增') }}</button>
       </form>
@@ -74,11 +74,11 @@ const review = (e: RiskEvent, act: 'approve' | 'reject') => guarded(async () => 
 
     <template v-if="canEvents">
       <h2>{{ tr('待審核訂單') }}</h2>
-      <label>{{ tr('狀態') }} <select v-model="eventStatus" @change="page = 1; load()"><option value="OPEN">OPEN</option><option value="APPROVED">APPROVED</option><option value="REJECTED">REJECTED</option><option value="">{{ tr('全部') }}</option></select></label>
+      <label>{{ tr('狀態') }} <select v-model="eventStatus" @change="page = 1; load()"><option value="OPEN">{{ tr('等待審核') }}</option><option value="APPROVED">{{ tr('已通過') }}</option><option value="REJECTED">{{ tr('已拒絕') }}</option><option value="">{{ tr('全部') }}</option></select></label>
       <div class="table-wrap"><table><thead><tr><th>{{ tr('時間') }}</th><th>{{ tr('規則') }}</th><th>{{ tr('訂單') }}</th><th>{{ tr('說明') }}</th><th>{{ tr('狀態') }}</th><th></th></tr></thead>
         <tbody><tr v-for="e in events?.items" :key="e.id"><td>{{ date(e.createdAt) }}</td><td>{{ tr(riskTypeLabel(e.ruleType)) }}</td>
           <td>{{ e.orderKind === 'STOCK' ? tr('現貨') : tr('預購') }} {{ e.orderId.slice(0, 8) }}…</td><td>{{ e.detail }}</td>
-          <td>{{ e.status }}<template v-if="e.reviewNote"><br><small>{{ e.reviewNote }}</small></template></td>
+          <td>{{ e.status === 'OPEN' ? tr('等待審核') : e.status === 'APPROVED' ? tr('已通過') : e.status === 'REJECTED' ? tr('已拒絕') : e.status }}<template v-if="e.reviewNote"><br><small>{{ e.reviewNote }}</small></template></td>
           <td><template v-if="canReview && e.status === 'OPEN'"><input v-model="notes[e.id]" :placeholder="tr('備註')" maxlength="2000">
             <button :disabled="busy" @click="review(e, 'approve')">{{ tr('核准') }}</button><button class="danger" :disabled="busy" @click="review(e, 'reject')">{{ tr('駁回') }}</button></template></td></tr></tbody></table></div>
       <nav :aria-label="tr('分頁')"><button :disabled="page <= 1" @click="page--; load()">{{ tr('上一頁') }}</button> {{ page }}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import './compact-records.css'
 import { tr } from '@/i18n'
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -40,4 +41,15 @@ function openMenu() { if (desktop()) collapsed.value = false; else navOpen.value
 .fg-skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: #1b1f3b; color: #fff !important; padding: 10px 16px; border-radius: 8px; }
 .fg-skip:focus { left: 8px; }
 .fg-scrim { position: fixed; inset: 0; background: rgba(21, 22, 26, .45); z-index: 35; }
+/* Consistent default controls without overriding custom action buttons. */
+.fg-main :deep(:where(button:not([class]), select:not([class]), input[type=date])) {
+  border:1px solid #cbd3e0; border-radius:8px; min-height:40px; max-width:100%;
+  padding:7px 12px; background:#fff; color:#1b2844; font:inherit;
+}
+.fg-main :deep(button:not([class]):enabled:hover) { background:#edf2fc; border-color:#5a71a0; }
+.fg-main :deep(button:not([class]):disabled) { opacity:.55; cursor:not-allowed; }
+.fg-main :deep(:is(button, a, select, input):focus-visible) { outline:3px solid #315fd0; outline-offset:2px; }
+@media(max-width:760px) {
+  .fg-main :deep(.compact-records tbody tr td) { padding:8px 0; min-width:0; }
+}
 </style>

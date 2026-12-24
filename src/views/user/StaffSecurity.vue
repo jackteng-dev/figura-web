@@ -41,7 +41,7 @@ onMounted(load)
 <template>
  <section class="card"><div class="card-body security">
   <h1>{{ tr('帳號安全') }}</h1>
-  <p>{{ tr('後台規定所有員工使用雙因素驗證：每次登入都需要驗證器 App 的 6 位數驗證碼（或一組備援碼）。') }}</p>
+  <p v-if="status && !view.sharedNotice">{{ tr('個人帳號登入時，請輸入驗證器的六位數驗證碼或備援碼。') }}</p>
   <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
   <p v-if="view.sharedNotice" class="sandbox" role="note"><strong>{{ tr('共用展示帳號：已停用安全設定變更。') }}</strong>{{ tr('這個帳號由公開沙盒的所有訪客共用，免雙因素登入，不能綁定驗證器、產生備援碼或修改密碼。想體驗雙因素流程，請在登入頁選「體驗 MFA 安全設計」。') }}</p>
   <p v-if="view.showCountdown" class="sandbox" role="status">

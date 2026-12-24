@@ -35,7 +35,7 @@ const columns = computed(() => {
  return [...keys].sort((a, b) => group(a) - group(b))
 })
 </script>
-<template><section class="phase9"><h1>{{ tr('營運業務報表與匯出') }}</h1>
+<template><section class="phase9"><h1>{{ tr('營運分析與匯出') }}</h1>
  <p>{{ tr('模擬／綠界測試／真實分欄顯示；綠界付款一律為測試，不能當作真實收款。金額單位 TWD。缺漏值顯示「—」或「資料不足」，不視為零。') }}</p>
  <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="busy" role="status">{{ tr('讀取中…') }}</p>
  <form @submit.prevent="load"><fieldset :disabled="frozen"><legend>{{ tr('查詢與匯出期間') }}</legend><label>{{ tr('起始時間（台北）') }}<input v-model="from" type="datetime-local" required></label><label>{{ tr('結束時間（不含，台北）') }}<input v-model="to" type="datetime-local" required></label><p>{{ tr('起含迄不含，最多 366 天。') }}</p><button :disabled="!period || !has('reports.' + tab)">{{ tr('查詢報表') }}</button></fieldset></form>

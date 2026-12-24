@@ -43,10 +43,11 @@ onMounted(load)
 <template>
  <section class="card"><div class="card-body">
   <h1>{{ tr('私人倉庫') }}</h1>
-  <p>{{ tr('顧客選擇暫存的出貨單：暫存期間不可出貨。逾期只標示，不會自動出貨、收費或取消；逾期處理請依正式政策（待核定）。') }}</p>
+  <p>{{ tr('暫存中的訂單無法出貨。超過期限時只會標示逾期，不會自動出貨、收費或取消。') }}</p>
   <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
-  <div class="actions"><label><input v-model="overdueOnly" type="checkbox" @change="load"> {{ tr('只看逾期') }}</label> <button :disabled="loading || !!pending" @click="load">{{ tr('重讀資料') }}</button> <span>{{ tr('共 {total} 張', { total: toDisplayString(total) }) }}</span></div>
-  <div class="table-wrap"><table><thead><tr><th>{{ tr('出貨單') }}</th><th>{{ tr('內容') }}</th><th>{{ tr('暫存期限') }}</th><th>{{ tr('操作') }}</th></tr></thead><tbody>
+  <div class="actions"><label><input v-model="overdueOnly" type="checkbox" @change="load"> {{ tr('只看逾期') }}</label> <button :disabled="loading || !!pending" @click="load">{{ tr('重新整理') }}</button> <span>{{ tr('共 {total} 張', { total: toDisplayString(total) }) }}</span></div>
+  <p v-if="!loading && !error && !rows.length" role="status">{{ tr('目前沒有符合條件的暫存出貨單。') }}</p>
+  <div v-else class="table-wrap"><table><thead><tr><th>{{ tr('出貨單') }}</th><th>{{ tr('內容') }}</th><th>{{ tr('暫存期限') }}</th><th>{{ tr('操作') }}</th></tr></thead><tbody>
    <tr v-for="r in rows" :key="r.shipment.id" :class="{ overdue: r.overdue }">
     <td>{{ tr(shipmentStatus[r.shipment.status]) }}<br><small>{{ r.shipment.id }}</small><br><small>{{ tr('顧客 {value}', { value: toDisplayString(r.customerId.slice(0, 8)) }) }}</small></td>
     <td>{{ tr('{length} 張訂單・{goodsTwd}', { length: toDisplayString(r.shipment.orders.length), goodsTwd: toDisplayString(money(r.shipment.goodsTwd)) }) }}<br><small>{{ r.shipment.orders.map(o => o.title).join('、') }}</small></td>

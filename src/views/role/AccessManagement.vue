@@ -61,7 +61,7 @@ onMounted(load)
   <p class="read-note" v-if="demoReadOnly && (mode==='staff'||mode==='roles')">{{ tr('展示帳號僅供查看，無法變更員工、角色或雙因素設定。') }}</p>
   <p v-else-if="!manager&&(mode==='staff'||mode==='roles')">{{ tr('目前為唯讀；修改存取設定需要完整的存取管理權限。') }}</p>
   <p role="alert" v-if="error" class="text-danger">{{ error }}</p><p role="status" v-if="message">{{ message }}</p>
-  <div class="access-actions"><button type="button" @click="load" :disabled="loading||sending">{{ tr('重讀資料') }}</button><button v-if="!demoReadOnly&&manager&&(mode==='staff'||mode==='roles')" type="button" @click="begin()" :disabled="!ready||!!pending">{{ mode==='staff'?tr('新增員工'):tr('新增角色') }}</button></div>
+  <div class="access-actions"><button type="button" @click="load" :disabled="loading||sending">{{ tr('重新整理') }}</button><button v-if="!demoReadOnly&&manager&&(mode==='staff'||mode==='roles')" type="button" @click="begin()" :disabled="!ready||!!pending">{{ mode==='staff'?tr('新增員工'):tr('新增角色') }}</button></div>
   <form v-if="editing && !demoReadOnly" @submit.prevent="send" class="access-form">
    <h2>{{ mode === 'staff' ? (editId ? tr('編輯員工') : tr('新增員工')) : (editId ? tr('編輯角色') : tr('新增角色')) }} <span v-if="editId">#{{ editId }} · v{{ version }}</span></h2>
    <fieldset :disabled="!!pending||sending">

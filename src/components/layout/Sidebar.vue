@@ -30,7 +30,7 @@ const GROUPS: { label: string; paths: string[] }[] = [
 ]
 const groups = computed(() => {
   const anchor = businessReportsAnchor(store.permissions.map(p => p.code || p.name))
-  const pages = store.permissions.map(p => ({ ...p, name: p.code === anchor ? tr('營運報表') : p.name, adminRouter: aiAdminPath(p.code || p.name, businessReportsPath(p.code || p.name, anchor, loyaltyAdminPath(p.code || p.name, p.adminRouter)), store.permissions.some(p => (p.code || p.name) === 'ai.status.read')) })).filter((p: Permission) => p.adminRouter)
+  const pages = store.permissions.map(p => ({ ...p, name: p.code === anchor ? tr('營運分析與匯出') : p.name, adminRouter: aiAdminPath(p.code || p.name, businessReportsPath(p.code || p.name, anchor, loyaltyAdminPath(p.code || p.name, p.adminRouter)), store.permissions.some(p => (p.code || p.name) === 'ai.status.read')) })).filter((p: Permission) => p.adminRouter)
   const used = new Set<string>()
   const result = GROUPS.map(g => {
     const items = g.paths.map(path => pages.find(p => p.adminRouter === path)).filter((p): p is Permission => !!p)

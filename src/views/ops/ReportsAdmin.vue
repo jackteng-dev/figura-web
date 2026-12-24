@@ -3,30 +3,44 @@ import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
 // 營運報表與低庫存（Commerce V2 Phase 7）。模擬與測試金流一律標示「非真實營收」，真實營收只計正式金流。
-import { onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { money } from '@/api/catalog'
 import { salesReport, lowStock, type SalesReport, type LowStockRow } from '@/api/ops'
 const user = useUserInfoStore()
+const route = useRoute()
+const showStock = computed(() => route.path.replace(/\/$/, '') === '/admin/low-stock')
 const has = (code: string) => user.permissions.some(p => p.code === code)
 const today = new Date(), iso = (d: Date) => d.toISOString().slice(0, 10)
 const from = ref(iso(new Date(today.getTime() - 29 * 86400000))), to = ref(iso(today)), threshold = ref(3)
 const sales = ref<SalesReport>(), stock = ref<LowStockRow[]>([]), error = ref(''), loading = ref(false)
 const failure = (e: any) => e.response?.data?.message || e.message || tr('暫時無法連線。')
+let request = 0
 async function load() {
+  const current = ++request
   loading.value = true; error.value = ''
   try {
-    if (has('reports.sales')) sales.value = await salesReport(from.value, to.value)
-    if (has('reports.low-stock')) stock.value = await lowStock(threshold.value)
-  } catch (e) { error.value = failure(e) } finally { loading.value = false }
+    if (showStock.value && has('reports.low-stock')) {
+      const result = await lowStock(threshold.value)
+      if (current === request) stock.value = result
+    } else if (!showStock.value && has('reports.sales')) {
+      const result = await salesReport(from.value, to.value)
+      if (current === request) sales.value = result
+    }
+  } catch (e) {
+    if (current === request) error.value = failure(e)
+  } finally {
+    if (current === request) loading.value = false
+  }
 }
-onMounted(load)
+watch(showStock, () => { void load() }, { immediate: true })
 </script>
 <template>
  <section class="card"><div class="card-body">
-  <h1>{{ tr('營運報表') }}</h1>
+  <h1>{{ showStock ? tr('低庫存提醒') : tr('銷售概覽') }}</h1>
   <p v-if="error" role="alert">{{ error }}</p>
-  <template v-if="has('reports.sales')">
+  <template v-if="!showStock && has('reports.sales')">
    <div class="actions"><label>{{ tr('從') }} <input v-model="from" type="date"></label><label>{{ tr('到') }} <input v-model="to" type="date"></label><button :disabled="loading" @click="load">{{ tr("查詢") }}</button></div>
    <template v-if="sales">
     <p class="real"><strong>{{ tr('真實營收：{realRevenueTwd}', { realRevenueTwd: toDisplayString(money(sales.realRevenueTwd)) }) }}</strong>　{{ sales.note }}</p>
@@ -38,13 +52,12 @@ onMounted(load)
     <p v-if="!sales.topProducts.length">{{ tr('這段期間沒有已付款訂單。') }}</p>
    </template>
   </template>
-  <template v-if="has('reports.low-stock')">
-   <h2>{{ tr('低庫存提醒') }}</h2>
+  <template v-if="showStock && has('reports.low-stock')">
    <div class="actions"><label>{{ tr('可售量 ≤') }} <input v-model.number="threshold" type="number" min="0" max="1000" style="width:80px"></label><button :disabled="loading" @click="load">{{ tr("重新整理") }}</button></div>
-   <table><thead><tr><th>{{ tr('商品') }}</th><th>{{ tr('款式') }}</th><th>{{ tr('實體') }}</th><th>{{ tr('保留') }}</th><th>{{ tr('可售') }}</th></tr></thead><tbody>
-    <tr v-for="r in stock" :key="r.skuId"><td>{{ r.title }}<small v-if="r.status !== 'PUBLISHED'">{{ tr('（草稿）') }}</small></td><td>{{ r.label }}</td><td>{{ r.quantity }}</td><td>{{ r.reserved }}</td><td :class="{ zero: r.available <= 0 }">{{ r.available }}</td></tr>
+   <table class="compact-records"><thead><tr><th>{{ tr('商品') }}</th><th>{{ tr('款式') }}</th><th>{{ tr('實體') }}</th><th>{{ tr('保留') }}</th><th>{{ tr('可售') }}</th></tr></thead><tbody>
+    <tr v-for="r in stock" :key="r.skuId"><td :data-label="tr('商品')">{{ r.title }}<small v-if="r.status !== 'PUBLISHED'">{{ tr('（草稿）') }}</small></td><td :data-label="tr('款式')">{{ r.label }}</td><td :data-label="tr('實體')">{{ r.quantity }}</td><td :data-label="tr('保留')">{{ r.reserved }}</td><td :data-label="tr('可售')" :class="{ zero: r.available <= 0 }">{{ r.available }}</td></tr>
    </tbody></table>
-   <p v-if="!stock.length">{{ tr('沒有低於門檻的款式。') }}</p>
+   <p v-if="!loading && !error && !stock.length">{{ tr('沒有低於門檻的款式。') }}</p>
   </template>
  </div></section>
 </template>

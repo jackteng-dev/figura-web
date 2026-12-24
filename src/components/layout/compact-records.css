@@ -24,5 +24,6 @@
   }
   .compact-records tbody tr td:last-child { border-bottom: 0; }
   .compact-records td::before { content: attr(data-label); color: #555f74; font-weight: 600; }
+  .compact-records tbody tr td > * { grid-column:2; }
   .compact-records td button { min-height: 42px; grid-column: 2; }
 }

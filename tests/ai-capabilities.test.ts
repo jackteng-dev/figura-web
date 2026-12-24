@@ -83,3 +83,16 @@ test('blank model detection matches Java trim().isBlank(), not JavaScript trim()
   assert.equal(caps({ chatModel: '\u00a0' }).productDraft.available, true)
   assert.equal(caps({ chatModel: '\u3000' }).opsAsk.available, false)
 })
+
+test('display reasons keep deployment keys out of the staff UI', async () => {
+  const { aiDisplayReason } = await import('../src/utils/ai.ts')
+  for (const v of [{ enabled: false }, { embedModel: '' }, { chatModel: '' }, { supportEnabled: false }, { imageSearchEnabled: false }, { circuitOpen: true }]) {
+    for (const c of Object.values(caps(v))) {
+      for (const text of [c.reason, c.note].filter(Boolean)) {
+        const shown = aiDisplayReason(text)
+        assert.doesNotMatch(shown, /shop\.ai\.|斷路器/)
+        assert.ok(keys[shown])
+      }
+    }
+  }
+})

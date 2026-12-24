@@ -43,9 +43,14 @@ onMounted(load)
  <section class="card"><div class="card-body">
   <h1>{{ tr('客服單') }}</h1>
   <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
-  <div class="actions"><select v-model="filter" :aria-label="tr('狀態篩選')" @change="load"><option value="WAITING_STAFF">{{ tr('等待客服回覆') }}</option><option value="WAITING_CUSTOMER">{{ tr('客服已回覆') }}</option><option value="RESOLVED">{{ tr('已解決') }}</option><option value="CLOSED">{{ tr('已結案') }}</option><option value="">{{ tr('全部') }}</option></select><button :disabled="loading" @click="load">{{ tr('重讀資料') }}</button></div>
+  <div class="actions"><select v-model="filter" :aria-label="tr('狀態篩選')" @change="load"><option value="WAITING_STAFF">{{ tr('等待客服回覆') }}</option><option value="WAITING_CUSTOMER">{{ tr('客服已回覆') }}</option><option value="RESOLVED">{{ tr('已解決') }}</option><option value="CLOSED">{{ tr('已結案') }}</option><option value="">{{ tr('全部') }}</option></select><button :disabled="loading" @click="load">{{ tr('重新整理') }}</button></div>
   <div class="layout">
-   <div class="table-wrap"><table><thead><tr><th>{{ tr('主旨') }}</th><th>{{ tr('類型') }}</th><th>{{ tr('狀態') }}</th><th>{{ tr('更新') }}</th></tr></thead><tbody>
+   <p v-if="loading" role="status">{{ tr('載入中…') }}</p>
+   <p v-else-if="!rows.length && !error" role="status">
+    {{ filter === 'WAITING_STAFF' ? tr('目前沒有等待回覆的客服單。') : tr('目前沒有符合條件的客服單。') }}
+    <button v-if="filter" type="button" @click="filter = ''; load()">{{ tr('查看全部') }}</button>
+   </p>
+   <div v-else-if="rows.length" class="table-wrap"><table><thead><tr><th>{{ tr('主旨') }}</th><th>{{ tr('類型') }}</th><th>{{ tr('狀態') }}</th><th>{{ tr('更新') }}</th></tr></thead><tbody>
     <tr v-for="t in rows" :key="t.id" :class="{ on: detail?.ticket.id === t.id }"><td><button class="link" @click="open(t)">{{ t.subject }}</button><br><small>{{ tr('顧客 {value}', { value: toDisplayString(t.customerId.slice(0, 8)) }) }}<template v-if="t.assigneeId">{{ tr('・指派 #{assigneeId}', { assigneeId: toDisplayString(t.assigneeId) }) }}</template></small></td>
      <td>{{ tr(CATEGORY_LABELS[t.category]) }}</td><td>{{ tr(TICKET_STATUS[t.status]) }}</td><td>{{ taipeiTime(t.updatedAt) }}</td></tr>
    </tbody></table></div>

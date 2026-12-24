@@ -61,14 +61,14 @@ async function reload() { if (frozen.value) return; disabled.value = false; awai
 function confirm() {
  const d = detail.value
  if (!d || !canConfirm.value || frozen.value || !ready.value || disabled.value || d.status !== 'VALIDATED' || (duplicateWarning.value && !acknowledgeDuplicate.value)) return
- if (!window.confirm(tr('確認執行驗證通過的列？每列獨立交易；人工修改可能被覆寫，取消不會回滾已完成列。'))) return
+ if (!window.confirm(tr('要逐列匯入通過驗證的資料嗎？這可能覆寫手動修改，取消後已完成的資料仍會保留。'))) return
  const id = d.id, body = { expectedVersion: d.version, acknowledgeDuplicate: acknowledgeDuplicate.value }
  begin(tr('確認匯入'), requestId => write(() => imports.confirmImport(id, { requestId, ...body })))
 }
 function cancel() {
  const d = detail.value
  if (!d || !has('imports.cancel') || frozen.value || !ready.value || disabled.value || !['VALIDATED', 'QUEUED', 'RUNNING'].includes(d.status)) return
- if (!window.confirm(tr('取消剩餘匯入列？已完成的列不會回滾。'))) return
+ if (!window.confirm(tr('確定要停止匯入嗎？已完成的資料仍會保留。'))) return
  const id = d.id, expectedVersion = d.version
  begin(tr('取消匯入'), requestId => write(() => imports.cancelImport(id, { requestId, expectedVersion })))
 }
@@ -76,7 +76,7 @@ function preview(value: unknown): string { return value == null ? '—' : JSON.s
 onMounted(load)
 </script>
 <template><section class="phase9"><h1>{{ tr('匯入工作') }}</h1>
- <aside class="import-warning" role="note"><strong>{{ tr('執行前請核對') }}</strong><ul><li>{{ tr('每列是一筆獨立交易，整份檔案不是原子操作；部分列可能成功、部分列失敗。') }}</li><li>{{ tr('目前值於讀取時計算，預覽及確認後的人工修改可能被匯入覆寫。') }}</li><li>{{ tr('取消只停止剩餘列，已完成的列不會回滾。') }}</li></ul></aside>
+ <aside class="import-warning" role="note"><strong>{{ tr('執行前請核對') }}</strong><ul><li>{{ tr('系統會逐列匯入，部分資料可能成功，部分可能失敗。') }}</li><li>{{ tr('目前值於讀取時計算，預覽及確認後的人工修改可能被匯入覆寫。') }}</li><li>{{ tr('取消後只會停止後續匯入，已完成的資料仍會保留。') }}</li></ul></aside>
  <p v-if="disabled" role="status" class="import-warning">{{ tr('匯入功能尚未啟用。仍可查看既有工作、下載範本與錯誤列；匯出與報表照常提供。啟用後請重新載入再操作。') }}</p>
  <StockActionStatus :busy="busy" :frozen="frozen" :error="shownError" :notice="notice" :pending="pending" @reload="reload" @retry="execute" />
  <form @submit.prevent="upload"><fieldset :disabled="frozen"><legend>{{ tr('匯入類型與檔案') }}</legend>

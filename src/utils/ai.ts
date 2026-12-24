@@ -95,3 +95,14 @@ export function aiCapabilities(status: AiCapabilityStatus): Record<AiFeature, Ai
     opsAsk: master(false, true),
   }
 }
+
+// Keep configuration diagnostics in the capability result for troubleshooting.
+const capabilityCopy: Record<string, string> = {
+  '模型呼叫暫時暫停（斷路器開路），送出可能失敗；稍後可重試。': '模型暫時無法回應，請稍後再試。',
+  'AI 主開關關閉（shop.ai.enabled）。': '目前未啟用 AI 服務。',
+  '未設定 Embedding 模型（shop.ai.embed-model）。': '尚未設定語意搜尋模型。',
+  '未設定 Chat 模型（shop.ai.chat-model），文字生成功能維持關閉。': '尚未設定文字生成模型。',
+  '以圖搜圖開關關閉（shop.ai.image-search-enabled）。': '目前未開放以圖搜圖。',
+  '政策小幫手開關關閉（shop.ai.support-enabled）。': '目前未開放政策問答。',
+}
+export const aiDisplayReason = (reason: string) => capabilityCopy[reason] ?? reason

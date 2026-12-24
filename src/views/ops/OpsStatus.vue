@@ -5,6 +5,9 @@ import { tr } from '@/i18n'
 // 營運狀態（Commerce V2 Phase 7）：服務健康與待處理事項。錯誤只顯示代碼與類型，不含個資。
 import { onMounted, ref } from 'vue'
 import { opsStatus, type OpsStatus } from '@/api/ops'
+const deliveryStates: Record<string, string> = {
+  PENDING: '等待派送', RETRY: '等待重試', SENT: '模擬派送完成', DEAD: '重試已用盡'
+}
 const s = ref<OpsStatus>(), error = ref(''), loading = ref(false)
 async function load() { loading.value = true; error.value = ''; try { s.value = await opsStatus() } catch (e: any) { error.value = e.response?.data?.message || e.message } finally { loading.value = false } }
 onMounted(load)
@@ -18,7 +21,7 @@ onMounted(load)
    <ul class="grid">
     <li :class="s.database ? 'ok' : 'bad'">{{ tr('資料庫：{value}', { value: toDisplayString(s.database ? tr('正常') : tr('異常')) }) }}</li>
     <li :class="s.redis ? 'ok' : 'bad'">{{ tr('Redis：{value}', { value: toDisplayString(s.redis ? tr('正常') : tr('異常')) }) }}</li>
-    <li>{{ tr('通知佇列：') }}<span v-for="(n, k) in s.notifications" :key="k">{{ k === 'PENDING' ? tr('等待派送') : k }} {{ n }}　</span></li>
+    <li>{{ tr('通知佇列：') }}<span v-for="(n, k) in s.notifications" :key="k">{{ tr(deliveryStates[k] || String(k)) }} {{ n }}　</span></li>
     <li :class="{ warn: s.warehouseOverdue > 0 }">{{ tr('倉庫暫存逾期：{warehouseOverdue}', { warehouseOverdue: toDisplayString(s.warehouseOverdue) }) }}</li>
     <li :class="{ warn: s.adjustmentsPending > 0 }">{{ tr('待審運費調整：{adjustmentsPending}', { adjustmentsPending: toDisplayString(s.adjustmentsPending) }) }}</li>
     <li :class="{ warn: s.ticketsWaiting > 0 }">{{ tr('待回覆客服單：{ticketsWaiting}', { ticketsWaiting: toDisplayString(s.ticketsWaiting) }) }}</li>
