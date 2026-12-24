@@ -80,10 +80,10 @@ onMounted(() => {
     <main id="shop-main" class="shop-main"><router-view /></main>
 
     <section class="shop-trust" :aria-label='tr("購物保障")'>
-      <div><span class="ico blue" aria-hidden="true">{{ tr("正") }}</span><span><b>{{ tr("正版商品") }}</b><br>{{ tr("只賣品牌正規通路商品") }}</span></div>
+      <div><span class="ico blue" aria-hidden="true">{{ tr("展示") }}</span><span><b>{{ tr("AI 虛構商品") }}</b><br>{{ tr("圖片與價格僅供購物體驗") }}</span></div>
       <div><span class="ico orange" aria-hidden="true">{{ tr("預") }}</span><span><b>{{ tr("配額保留") }}</b><br>{{ tr("預購下單保留配額 30 分鐘") }}</span></div>
-      <div><span class="ico blue" aria-hidden="true">{{ tr("貨") }}</span><span><b>{{ tr("進度可查") }}</b><br>{{ tr("到貨、分配、出貨即時更新") }}</span></div>
-      <div><span class="ico orange" aria-hidden="true">{{ tr("退") }}</span><span><b>{{ tr("未出貨可退款") }}</b><br>{{ tr("整筆申請（模擬演練）") }}</span></div>
+      <div><span class="ico blue" aria-hidden="true">{{ tr("貨") }}</span><span><b>{{ tr("進度可查") }}</b><br>{{ tr("模擬到貨、分配與出貨") }}</span></div>
+      <div><span class="ico orange" aria-hidden="true">{{ tr("退") }}</span><span><b>{{ tr("退款演練") }}</b><br>{{ tr("可用操作以訂單頁為準") }}</span></div>
     </section>
 
     <footer class="shop-footer">

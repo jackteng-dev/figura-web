@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useDetailNavigation } from '@/utils/useDetailNavigation'
+const { detailHeading, listHeading, showDetail, returnToList } = useDetailNavigation()
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import { computed, onMounted, ref } from 'vue'
@@ -25,10 +27,14 @@ const canPublish = computed(() => has('catalog.publish'))
 const editable = computed(() => !selected.value || selected.value.status === 'DRAFT')
 const statusLabel = (status: string) => ({ DRAFT: '草稿', PUBLISHED: '已上架', ARCHIVED: '已封存' }[status] || status)
 function choose(product: AdminProduct) { selected.value = product; form.value = productWrite(product) }
-function create() { if (busy.value || imageLocked.value || aiBusy.value || modelBusy.value) return; selected.value = undefined; form.value = { title: '', brand: '', category: '', description: '', brandId:'',categoryId:'',workId:null,expectedVersion: 0, skus: [{ code: '', label: '', priceTwd: 1, enabled: true }], specs: emptySpecs() }; error.value = ''; notice.value = '' }
+function create(event: Event) { if (busy.value || imageLocked.value || aiBusy.value || modelBusy.value) return; selected.value = undefined; form.value = { title: '', brand: '', category: '', description: '', brandId:'',categoryId:'',workId:null,expectedVersion: 0, skus: [{ code: '', label: '', priceTwd: 1, enabled: true }], specs: emptySpecs() }; error.value = ''; notice.value = ''; void showDetail(event.currentTarget) }
 async function load(next = page.value) { result.value = await adminProducts(next); page.value = next }
 async function action(run: () => Promise<void>) { busy.value = true; error.value = ''; notice.value = ''; try { await run() } catch (e) { error.value = catalogError(e) } finally { busy.value = false } }
-async function open(product: AdminProduct) { if (busy.value || imageLocked.value || aiBusy.value || modelBusy.value) return; await action(async () => choose(await adminProduct(product.id))) }
+async function open(product: AdminProduct, event: Event) { if (busy.value || imageLocked.value || aiBusy.value || modelBusy.value) return; const source = event.currentTarget
+  await action(async () => {
+    choose(await adminProduct(product.id))
+    void showDetail(source)
+  }) }
 async function save() { if (!form.value || !canSave.value || busy.value || imageLocked.value || aiBusy.value || modelBusy.value) return; await action(async () => { choose(await saveProduct(selected.value?.id, form.value!)); await load(1); notice.value = tr('商品草稿已儲存。') }) }
 async function publish(published: boolean) { if (busy.value || imageLocked.value || aiBusy.value || modelBusy.value || !selected.value) return; await action(async () => { choose(await publishProduct(selected.value!, published)); await load(); notice.value = published ? tr('商品已上架，顧客現在可瀏覽。') : tr('商品已下架。') }) }
 async function archive() { if (busy.value || imageLocked.value || aiBusy.value || modelBusy.value || !selected.value || !window.confirm(tr('封存後無法再編輯或上架，確認封存此商品？'))) return; await action(async () => { await archiveProduct(selected.value!); selected.value = undefined; form.value = undefined; await load(); notice.value = tr('商品已封存，SKU 識別資料保留。') }) }
@@ -55,11 +61,12 @@ onMounted(() => action(async () => {await options();await load()}))
   <div class="catalog-admin"><div class="catalog-heading"><div><h1>{{ tr("商品管理") }}</h1><p>{{ tr("建立草稿與款式，再由具上架權限的店長發布。金額為新台幣整數元。") }}</p></div><button v-if="has('catalog.write.create')" class="btn btn-primary" :disabled="busy||imageLocked||aiBusy||modelBusy" @click="create">{{ tr("新增商品") }}</button></div>
     <div v-if="error" class="alert alert-danger" role="alert">{{ error }} <button class="btn btn-outline-dark btn-sm" :disabled="busy||imageLocked||aiBusy||modelBusy" @click="reload">{{ tr("重新載入商品") }}</button><p class="mb-0 mt-2">{{ tr("重新載入會以伺服器資料取代目前表單。") }}</p></div>
     <p v-if="notice" class="alert alert-success" role="status">{{ notice }}</p>
-    <div class="catalog-workspace"><section class="card"><div class="card-body"><h2>{{ tr("商品列表") }}</h2><p v-if="!result" role="status">{{ tr("載入中…") }}</p><p v-else-if="!result.items.length">{{ tr("尚未建立商品。") }}</p>
-      <button v-for="product in result?.items" :key="product.id" class="product-row" :class="{ on: selected?.id === product.id }" :disabled="busy||imageLocked||aiBusy||modelBusy" @click="open(product)"><span><strong>{{ product.title }}</strong><small>{{ product.brand }} · {{ product.category }}</small></span><span class="row-status"><span class="status-pill" :class="'s-' + product.status">{{ tr(statusLabel(product.status)) }}</span><small>{{ tr("版本 {version}", { version: toDisplayString(product.version) }) }}</small></span></button>
+    <div class="catalog-workspace"><section class="card"><div class="card-body"><h2 ref="listHeading" tabindex="-1">{{ tr("商品列表") }}</h2><p v-if="!result" role="status">{{ tr("載入中…") }}</p><p v-else-if="!result.items.length">{{ tr("尚未建立商品。") }}</p>
+      <button v-for="product in result?.items" :key="product.id" class="product-row" :class="{ on: selected?.id === product.id }" :disabled="busy||imageLocked||aiBusy||modelBusy" @click="open(product, $event)"><span><strong>{{ product.title }}</strong><small>{{ product.brand }} · {{ product.category }}</small></span><span class="row-status"><span class="status-pill" :class="'s-' + product.status">{{ tr(statusLabel(product.status)) }}</span><small>{{ tr("版本 {version}", { version: toDisplayString(product.version) }) }}</small></span></button>
       <div v-if="result && result.total > result.pageSize" class="admin-pagination"><button class="btn btn-outline-primary" :disabled="busy||imageLocked||aiBusy||modelBusy || page === 1" @click="action(() => load(page-1))">{{ tr("上一頁") }}</button><span>{{ tr("第 {page} 頁", { page: toDisplayString(page) }) }}</span><button class="btn btn-outline-primary" :disabled="busy||imageLocked||aiBusy||modelBusy || page*result.pageSize >= result.total" @click="action(() => load(page+1))">{{ tr("下一頁") }}</button></div>
     </div></section>
-    <section class="card"><div class="card-body"><h2>{{ selected ? tr('商品詳情') : form ? tr('新增商品草稿') : tr('選擇商品開始管理') }}</h2><template v-if="form">
+    <section class="card"><div class="card-body"><button v-if="form" class="back-to-list" type="button" @click="returnToList">← {{ tr('返回清單') }}</button>
+    <h2 ref="detailHeading" class="detail-heading" tabindex="-1">{{ selected ? tr('商品詳情') : form ? tr('新增商品草稿') : tr('選擇商品開始管理') }}</h2><template v-if="form">
       <p v-if="selected">{{ tr('{status} · 版本 {version}', { status: statusLabel(selected.status), version: selected.version }) }} <router-link v-if="selected.status === 'PUBLISHED'" :to="'/shop/products/' + selected.id">{{ tr("查看公開頁面 →") }}</router-link></p>
       <p v-if="!editable">{{ selected?.status === 'PUBLISHED' ? tr('需先下架才能修改商品內容與 SKU。') : tr('此商品已封存，保留資料供查核。') }}</p>
       <form @submit.prevent="save"><fieldset :disabled="busy||imageLocked||aiBusy||modelBusy || !editable || !canSave"><label for="product-title">{{ tr("商品名稱") }}</label><input id="product-title" v-model="form.title" class="form-control" required maxlength="120"><div class="metadata-grid"><div><label for="product-brand">{{ tr("品牌") }}</label><select id="product-brand" v-model="form.brandId" class="form-control" required><option value="" disabled>{{ tr("選擇品牌") }}</option><option v-for="m in brands" :key="m.id" :value="m.id" :disabled="!m.enabled&&m.id!==selected?.brandId">{{m.name}}{{m.enabled?'':tr('（停用）')}}</option></select></div><div><label for="product-category">{{ tr("分類") }}</label><select id="product-category" v-model="form.categoryId" class="form-control" required><option value="" disabled>{{ tr("選擇分類") }}</option><option v-for="m in categories" :key="m.id" :value="m.id" :disabled="!m.enabled&&m.id!==selected?.categoryId">{{m.name}}{{m.enabled?'':tr('（停用）')}}</option></select></div></div><label for="product-work">{{ tr("作品（選填）") }}</label><select id="product-work" v-model="form.workId" class="form-control"><option :value="null">{{ tr("未指定作品") }}</option><option v-for="m in works" :key="m.id" :value="m.id" :disabled="!m.enabled&&m.id!==selected?.workId">{{m.name}}{{m.enabled?'':tr('（停用）')}}</option></select><p>{{ tr("停用主檔可保留既有草稿關聯；重新上架前必須更換或啟用。") }}</p><label for="product-description">{{ tr("商品說明") }}</label><textarea id="product-description" v-model="form.description" class="form-control" rows="5" required maxlength="8000" /><SpecsEditor v-if="form.specs" v-model="form.specs" />
@@ -84,4 +91,10 @@ onMounted(() => action(async () => {await options();await load()}))
 .status-pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #eceef4; color: #4b5060; white-space: nowrap; }
 .status-pill.s-PUBLISHED { background: #e8eefc; color: #1e3a8a; }
 .status-pill.s-DRAFT { background: #fff1e8; color: #9a3412; }
+
+.back-to-list { display: none; }
+@media (max-width: 950px) {
+  .back-to-list { display: inline-flex; align-items:center; min-height:44px; border:0; padding:0 4px; background:none; color:#254bbb; font-weight:700; }
+  .detail-heading { scroll-margin-top: 136px; }
+}
 </style>

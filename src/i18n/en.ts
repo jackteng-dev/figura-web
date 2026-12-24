@@ -3568,5 +3568,13 @@ export default {
   "m3569": "Use your own account",
   "m3570": "Your cart and favorites will be visible to others on this shared account. Continue?",
   "m3571": "Shared guest account",
-  "m3572": "Other visitors can see this account’s data. Do not enter personal details. To try two-factor authentication or manage your data, sign out and use your own account."
+  "m3572": "Other visitors can see this account’s data. Do not enter personal details. To try two-factor authentication or manage your data, sign out and use your own account.",
+  "m3573": "Back to list",
+  "m3574": "Demo accounts can view staff and roles but cannot change them or reset two-factor authentication.",
+  "m3575": "Demo",
+  "m3576": "Fictional AI products",
+  "m3577": "Images and prices are for this demo only",
+  "m3578": "Simulated refunds",
+  "m3579": "See your order for available actions",
+  "m3580": "Simulated arrivals, allocation and shipping"
 }

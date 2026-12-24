@@ -21,7 +21,16 @@ const UserInfoVue = () => import('@/views/user/UserInfo.vue')
 const UserAccountVue = () => import('@/views/account/UserAccount.vue')
 const RoleListVue = () => import('@/views/role/RoleList.vue')
 const PermissionListVue = () => import('@/views/role/PermissionList.vue')
-const router = createRouter({ history: createWebHistory(), routes: [
+const router = createRouter({ history: createWebHistory(),
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved
+    if (to.hash) {
+      const el = document.getElementById(to.hash.slice(1))
+      if (el) return { el, top: document.querySelector('.shop-header, .fg-topbar')?.clientHeight ?? 0 }
+    }
+    return to.path !== from.path ? { left: 0, top: 0 } : false
+  },
+  routes: [
   { path: '/shop', component: () => import('@/views/shop/ShopLayout.vue'), meta: { audience: 'customer' }, children: [
     { path: '', component: () => import('@/views/shop/ShopHome.vue'), meta: { public: true } },
     { path: 'preorders', component: () => import('@/views/shop/Preorders.vue'), meta: { public: true } },

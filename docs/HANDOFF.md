@@ -1,5 +1,9 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-24 前後台導覽與展示限制
+
+router 新頁回頂端並保留瀏覽器返回位置。useDetailNavigation 支援窄版選商品、訂單後跳到詳情並回到原按鈕。AccessManagement 依伺服器帳號類型隱藏共用展示的存取寫入。營運狀態、角色與員工改用窄版卡片，限制庫存表單寬度並修正購物保障。無後端或資料契約變更。npm test 113 項與 npm run build 通過，仍有 simplebar 及大檔警告。Windows Chrome 桌面及 375px 模擬以本機編譯檔、測試展示標記和公開展示 API 驗證訪客從預購轉登入、結帳、收藏及管理員畫面，未送出交易。待同版審查及驗證，後續整理導覽、文案並在自動部署後複測。
+
 ## 2026-12-24 公用訪客帳號保護
 
 CustomerAccount.vue 依伺服器回傳的 sharedDemo 顯示共用提示，隱藏聯絡資料、第三方綁定、帳號安全和隱私入口。router/index.ts 將公用訪客導回會員資料頁。自行註冊者保留原有功能，後端獨立執行身分及權限檢查。npm test 113 項通過，npm run build 通過，仍有 simplebar 與大檔案警告。未動套件鎖檔和舊資產。待配套 API 上線後以本機 Chrome 比較共用與自建會員、驗證登出和一般員工登入。
