@@ -784,6 +784,7 @@ try {
     const push = await get(page, '/customer/push/config')
     if (!push.enabled) {
       assert.equal(await page.getByRole('button', { name: '啟用瀏覽器推播', exact: true }).count(), 0)
+      await page.getByRole('link', { name: '通知設定', exact: true }).click()
       await page.getByRole('heading', { name: '推播裝置', exact: true }).waitFor()
       await page.getByText('尚未登錄推播裝置。', { exact: true }).waitFor()
       evidence.push = 'disabled: no subscribe action; device list remains readable'

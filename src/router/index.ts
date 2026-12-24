@@ -71,6 +71,7 @@ const router = createRouter({ history: createWebHistory(),
     { path: 'support', component: () => import('@/views/shop/CustomerSupport.vue') },
     { path: 'shipments', component: () => import('@/views/shop/CustomerShipments.vue') },
     { path: 'favorites', component: () => import('@/views/shop/CustomerFavorites.vue') },
+    { path: 'notifications/settings', component: () => import('@/views/shop/NotificationSettings.vue') },
     { path: 'notifications', component: () => import('@/views/shop/CustomerNotifications.vue') },
     { path: ':pathMatch(.*)*', component: NotFound, meta: { public: true } }
   ] },

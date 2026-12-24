@@ -3648,5 +3648,18 @@ export default {
   "m3649": "The semantic search model is not configured.",
   "m3650": "The text generation model is not configured.",
   "m3651": "Image search is currently off.",
-  "m3652": "Policy Q&A is currently off."
+  "m3652": "Policy Q&A is currently off.",
+  "m3653": "Notifications",
+  "m3654": "Notification categories",
+  "m3655": "Orders & shipping",
+  "m3656": "Today",
+  "m3657": "Yesterday",
+  "m3658": "Earlier",
+  "m3659": "No notifications yet",
+  "m3660": "Order updates and product alerts you follow will appear here.",
+  "m3661": "Browse products",
+  "m3662": "View all notifications",
+  "m3663": "Offers",
+  "m3664": "Security",
+  "m3665": "Just now"
 }

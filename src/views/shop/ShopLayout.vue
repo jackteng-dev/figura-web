@@ -11,7 +11,8 @@ import { useCatalog } from './useCatalog'
 import { getCustomer } from '@/api/customer'
 import { getCart } from '@/api/shopping'
 import { guestCount, serverCount, countOf, rememberReturn } from './guestCart'
-import { unreadCount, refreshUnread, clearUnread } from './useNotices'
+import NotificationBell from './NotificationBell.vue'
+import { refreshUnread, clearUnread } from './useNotices'
 const route = useRoute(), router = useRouter(), customer = useCustomerStore(), { categories, load } = useCatalog()
 const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
 watch(() => route.query.q, q => { keyword.value = typeof q === 'string' ? q : '' })
@@ -74,7 +75,6 @@ onMounted(() => {
         </button>
         <button ref="menuButton" type="button" class="mobile-control" :aria-label="tr('會員與設定')" :aria-expanded="mobilePanel === 'menu'" aria-controls="store-options store-member" @click="togglePanel('menu')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
-          <span v-if="customer.profile && unreadCount" class="unread-dot"></span>
         </button>
         <form id="store-search" class="shop-search" role="search" @submit.prevent="search">
           <label for="shop-search-input" class="visually-hidden">{{ tr("搜尋商品") }}</label>
@@ -86,9 +86,9 @@ onMounted(() => {
           <router-link v-if="memberName" to="/shop/account" class="member-link">{{ memberName }}</router-link>
           <router-link v-else to="/shop/login" class="member-link" @click="loginFromHere">{{ tr("登入 / 註冊") }}</router-link>
           <router-link to="/shop/promotions" class="member-link">{{ tr("優惠活動") }}</router-link><router-link v-if="customer.profile" to="/shop/coupons" class="member-link hide-sm">{{ tr("優惠券") }}</router-link><router-link to="/shop/favorites" class="member-link hide-sm">{{ tr("收藏") }}</router-link>
-          <router-link v-if="customer.profile" to="/shop/notifications" class="member-link">{{ tr("通知") }}<span v-if="unreadCount" class="notice-count"><span class="visually-hidden">{{ tr("，未讀") }}</span>{{ unreadCount > 99 ? '99+' : unreadCount }}<span class="visually-hidden"> {{ tr("則") }}</span></span></router-link>
           <router-link to="/shop/my-orders" class="member-link hide-sm">{{ tr("我的訂單") }}</router-link>
         </nav>
+        <NotificationBell v-if="customer.profile" :key="customer.profile.id" @open="mobilePanel = null" />
         <router-link to="/shop/cart" class="cart-link">{{ tr("購物車") }}<span v-if="cartCount" class="cart-count"><span class="visually-hidden">{{ tr('，') }}</span>{{ cartCount > 99 ? '99+' : cartCount }}<span class="visually-hidden"> {{ tr("件") }}</span></span></router-link>
       </div>
       <nav class="shop-cats" :aria-label='tr("商品分類")'>
@@ -151,7 +151,7 @@ onMounted(() => {
 .shop-notice { background: var(--yellow); color: var(--ink); font-size: 13px; font-weight: 700; text-align: center; padding: 8px 16px; }
 
 .shop-header { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
-.shop-header-row { max-width: 1320px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.shop-header-row { position: relative; max-width: 1320px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .shop-shell .shop-logo { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 .shop-logo-mark { width: 40px; height: 40px; background: var(--navy); color: var(--yellow); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; }
 .shop-logo-text { font-weight: 900; font-size: 24px; letter-spacing: .5px; }
@@ -165,7 +165,6 @@ onMounted(() => {
 .shop-shell .cart-link { background: var(--orange); color: #fff; font-size: 14px; font-weight: 700; padding: 10px 18px; border-radius: 10px; }
 .shop-shell .cart-link:hover { background: #9a3412; color: #fff; }
 .shop-shell .cart-link { display: inline-flex; align-items: center; gap: 6px; }
-.notice-count { margin-left: 4px; background: #be123c; color: #fff; font-size: 11px; font-weight: 900; padding: 1px 6px; border-radius: 999px; }
 .cart-count { background: #fff; color: #9a3412; font-size: 12px; font-weight: 900; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
 
 .shop-cats { background: var(--navy); }
@@ -236,7 +235,6 @@ onMounted(() => {
   }
   .mobile-control[aria-expanded=true] { background:var(--blue-soft); }
   .mobile-control svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
-  .unread-dot { position:absolute; top:6px; right:6px; border-radius:50%; width:8px; height:8px; background:#be123c; }
   .mobile-control.find { margin-left:auto; }
   .shop-header:not(.show-search) .shop-search, .shop-header:not(.show-menu) .shop-member,
   .shop-header:not(.show-menu) #store-options { display:none; }
@@ -264,5 +262,14 @@ onMounted(() => {
   .shop-shell .shop-tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font-size: 11px; padding: 6px 0; min-height: 44px; }
   .shop-shell .shop-tabbar a.on { color: var(--navy); font-weight: 700; }
   .shop-tabbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
+}
+@media (max-width: 390px) {
+  .shop-header-row:has(.bell) .shop-logo { gap: 5px; }
+  .shop-header-row:has(.bell) .shop-logo-text { font-size: 18px; }
+  .shop-header-row:has(.cart-count):has(.bell) .shop-logo-text { display: none; }
+  .shop-header-row:has(.bell) .cart-link { padding-inline: 10px; }
+}
+@media (max-width: 359px) {
+  .shop-header-row:has(.bell) .shop-logo-text { display: none; }
 }
 </style>

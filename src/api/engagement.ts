@@ -9,7 +9,7 @@ export interface Favorite { product: PublicProduct; favoritedAt: string; alerts:
 export interface FavoritePage { items: Favorite[]; page: number; pageSize: number; total: number }
 export interface ProductAlert { productId: string; title: string; kinds: AlertKind[]; availability: string | null }
 export interface Preferences { emailEnabled: boolean; orderUpdates: boolean; productAlerts: boolean; emailVerified: boolean; emailDeliveryActive: boolean; version: number; channels: ChannelPreference[] }
-export interface Notice { id: string; kind: string; category: 'ORDER' | 'PRODUCT'; title: string; message: string; orderId: string | null; preorderOrderId: string | null; productId: string | null; createdAt: string; readAt: string | null }
+export interface Notice { id: string; kind: string; category: 'ORDER' | 'PRODUCT' | 'SECURITY'; title: string; message: string; orderId: string | null; preorderOrderId: string | null; productId: string | null; createdAt: string; readAt: string | null }
 export interface Inbox { items: Notice[]; page: number; pageSize: number; total: number; unread: number }
 
 export const favorites = (page = 1, pageSize = 20) => customerRequest<FavoritePage>(`/favorites?page=${page}&pageSize=${pageSize}`)
@@ -21,5 +21,6 @@ export const productAlerts = () => customerRequest<ProductAlert[]>('/product-ale
 export const setProductAlerts = (id: string, kinds: AlertKind[]) => customerRequest<AlertKind[]>('/product-alerts/' + id, 'PUT', { kinds })
 export const preferences = () => customerRequest<Preferences>('/notification-preferences')
 export const savePreferences = (p: { channels: ChannelPreference[]; expectedVersion: number }) => customerRequest<Preferences>('/notification-preferences', 'PUT', p)
-export const inbox = (page = 1, pageSize = 20, unread = false) => customerRequest<Inbox>(`/notifications?page=${page}&pageSize=${pageSize}&unread=${unread}`)
+export type InboxGroup = 'ALL' | 'ORDERS' | 'PRODUCT' | 'OFFERS' | 'SECURITY'
+export const inbox = (page = 1, pageSize = 20, unread = false, group: InboxGroup = 'ALL') => customerRequest<Inbox>(`/notifications?page=${page}&pageSize=${pageSize}&unread=${unread}&group=${group}`)
 export const markRead = (body: { ids: string[] } | { all: true }) => customerRequest<{ updated: number; unread: number }>('/notifications/read', 'POST', body)

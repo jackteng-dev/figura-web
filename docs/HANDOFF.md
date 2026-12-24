@@ -1,5 +1,11 @@
 # ELPSY Shop Vue 網站交接
 
+## 2026-12-24 通知中心與鈴鐺預覽
+
+ShopLayout 與 NotificationBell 預覽最近四則通知。NotificationFeed 共用分組、未讀篩選、標記、載入與導向，通知中心寬度 960px，依今天、昨天、更早分組。通知設定獨立至 /shop/notifications/settings。前端保留未確認全讀命令的原始截止時間及操作編號，整批標記僅在全部分類第一頁或鈴鐺預覽提供。搭配 figura-api 40709ff 的群組分頁與公用會員安全隔離。未改鎖檔或舊素材。
+
+npm test 119 項、npm run build、v3_business_e2e.mjs 語法檢查通過，保留既有 simplebar 與大型分包警告。本機 Windows Chrome 以編譯檔及合成通知操作桌面、375px 模擬，驗證分類、分頁、未讀、單筆跳轉、整批重試、設定及鈴鐺，另查繁中、英、日 320–1280px 頁寬。未跑完整寫入交易、未測真機。待同版獨立審查、驗證及自動部署後以共用與自建會員複測。
+
 ## 2026-12-24 暫停商城 3D 與 AR 展示
 
 ProductDetail 一律使用 ProductGallery，展示資料重新建立或後台啟用模型也不會顯示檢視器。首頁及圖集保留 AI 示意圖說明，ProductModelPanel 提醒已啟用模型仍可能公開下載，繁中、英文、日文同步。保留 ProductModelViewer 原始碼、模型管理、API 與所有資料。未動鎖檔及舊素材。未來有對應商品的模型再評估重新接入，需同步調整 scripts/e2e/v3_business_e2e.mjs 第 14 步。
