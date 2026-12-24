@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { tr } from '@/i18n'
 import { onBeforeUnmount, ref } from 'vue'
 import { searchImage } from '@/api/ai'
@@ -34,6 +35,6 @@ onBeforeUnmount(() => { controller?.abort(); if (input.value) input.value.value 
   <label v-if="!imageSearchDisabled" for="ai-image">{{ tr('選擇圖片') }}<input id="ai-image" ref="input" type="file" accept="image/png,image/jpeg" :disabled="busy" @change="search"></label>
   <p v-else role="status">{{ tr('以圖搜圖尚未開放') }}</p>
   <p v-if="busy" role="status">{{ tr('比對中…') }}</p><p v-if="error && !imageSearchDisabled" role="alert">{{ error }}</p>
-  <p v-if="searched && !items.length" role="status">{{ tr('目前沒有外觀相似的商品。') }}</p>
+  <EmptyState v-if="searched && !items.length" role="status" compact>{{ tr('目前沒有外觀相似的商品。') }}</EmptyState>
   <div class="shop-grid"><ProductCard v-for="p in items" :key="p.id" :product="p" /></div>
 </section></template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -111,7 +112,7 @@ function cancelEdit() { if (!props.disabled && !frozen.value) resetForm() }
       <p>{{ tr('已保留原內容{value}。切換商品再返回仍可重試；重整會清除記憶體，請先核對版本列表。', { value: toDisplayString(file ? tr('與檔案「{name}」', { name: file.name }) : '') }) }}</p>
       <button type="button" class="btn btn-warning" :disabled="disabled || busy" @click="retry">{{ tr('重試原操作（相同 requestId 與內容）') }}</button>
     </div>
-    <p v-if="ready && !models.length">{{ tr('尚無模型版本。') }}</p>
+    <EmptyState v-if="ready && !models.length" compact>{{ tr('尚無模型版本。') }}</EmptyState>
     <article v-for="model in models" :key="model.id" class="model-version">
       <h4>{{ tr('版本 {versionNo} · {status}', { versionNo: toDisplayString(model.versionNo), status: toDisplayString(model.status) }) }}</h4>
       <p>{{ tr('{sizeBytes} · 三角形 {triangleCount} · 頂點 {vertexCount} · 圖片 {imageCount}', { sizeBytes: toDisplayString(modelMb(model.sizeBytes)), triangleCount: toDisplayString(model.triangleCount), vertexCount: toDisplayString(model.vertexCount), imageCount: toDisplayString(model.imageCount) }) }}</p>

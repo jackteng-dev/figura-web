@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -46,7 +47,7 @@ onMounted(load)
   <p>{{ tr('暫存中的訂單無法出貨。超過期限時只會標示逾期，不會自動出貨、收費或取消。') }}</p>
   <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
   <div class="actions"><label><input v-model="overdueOnly" type="checkbox" @change="load"> {{ tr('只看逾期') }}</label> <button :disabled="loading || !!pending" @click="load">{{ tr('重新整理') }}</button> <span>{{ tr('共 {total} 張', { total: toDisplayString(total) }) }}</span></div>
-  <p v-if="!loading && !error && !rows.length" role="status">{{ tr('目前沒有符合條件的暫存出貨單。') }}</p>
+  <EmptyState v-if="!loading && !error && !rows.length" role="status" compact>{{ tr('目前沒有符合條件的暫存出貨單。') }}</EmptyState>
   <div v-else class="table-wrap"><table><thead><tr><th>{{ tr('出貨單') }}</th><th>{{ tr('內容') }}</th><th>{{ tr('暫存期限') }}</th><th>{{ tr('操作') }}</th></tr></thead><tbody>
    <tr v-for="r in rows" :key="r.shipment.id" :class="{ overdue: r.overdue }">
     <td>{{ tr(shipmentStatus[r.shipment.status]) }}<br><small>{{ r.shipment.id }}</small><br><small>{{ tr('顧客 {value}', { value: toDisplayString(r.customerId.slice(0, 8)) }) }}</small></td>

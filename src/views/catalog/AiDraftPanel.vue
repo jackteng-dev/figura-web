@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -65,7 +66,7 @@ async function turn(next: number) { if (frozen.value || props.disabled) return; 
     </dl>
     <h4>{{ tr('待確認事實') }}</h4><p v-if="!draft.output.missingFacts.length">{{ tr('未列出缺漏；仍請逐項確認。') }}</p><ul><li v-for="(fact, i) in draft.output.missingFacts" :key="i"><label><input v-model="checked" type="checkbox" :value="i"> {{ fact }}</label></li></ul>
   </template>
-  <template v-if="productId && has('ai.product-drafts.read')"><h4>{{ tr('此商品歷史 AI 草稿') }}</h4><p v-if="previous && !previous.items.length">{{ tr('尚無草稿。') }}</p>
+  <template v-if="productId && has('ai.product-drafts.read')"><h4>{{ tr('此商品歷史 AI 草稿') }}</h4><EmptyState v-if="previous && !previous.items.length" compact>{{ tr('尚無草稿。') }}</EmptyState>
     <ul><li v-for="d in previous?.items" :key="d.id"><button type="button" :disabled="disabled || frozen" @click="draft = d">{{ tr('{value}・{actorUsername}・{createdAt}', { value: toDisplayString(d.output.title || tr('未命名草稿')), actorUsername: toDisplayString(d.actorUsername), createdAt: toDisplayString(loyaltyTime(d.createdAt)) }) }}</button></li></ul>
     <div v-if="previous && previous.total > previous.pageSize"><button type="button" :disabled="disabled || frozen || page <= 1" @click="turn(page - 1)">{{ tr("上一頁") }}</button> {{ tr('第 {page} 頁', { page: toDisplayString(page) }) }} <button type="button" :disabled="disabled || frozen || page * previous.pageSize >= previous.total" @click="turn(page + 1)">{{ tr("下一頁") }}</button></div>
   </template>

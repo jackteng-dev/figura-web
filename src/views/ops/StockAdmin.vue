@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
@@ -134,7 +135,7 @@ onMounted(load)
    <LoadingSkeleton v-if="readingNames" inline /><template v-else>{{ tr('載入更多商品') }}</template>
   </button>
   <p v-if="nameError" role="alert">{{ nameError }}</p>
-  <p v-if="nameQuery.trim() && !matches.length && !readingNames">{{ tr('已載入的商品沒有符合結果。') }}</p>
+  <EmptyState v-if="nameQuery.trim() && !matches.length && !readingNames" compact>{{ tr('已載入的商品沒有符合結果。') }}</EmptyState>
   <ul><li v-for="[id, name] in matches" :key="id"><button type="button" :disabled="frozen" @click="selectSku(id)">{{ name }} · {{ id.slice(0,8) }}</button></li></ul>
  </details>
  <form @submit.prevent="load"><fieldset :disabled="frozen"><legend>{{ tr('庫存查詢') }}</legend><label>{{ tr('款式編號（留空查全部）') }}<input v-model="sku" :pattern="uuidPattern" @input="balances = undefined"></label><label>{{ tr('倉庫') }}<select v-if="warehouses.length" :value="warehouse" @change="chooseWarehouse(($event.target as HTMLSelectElement).value)"><option value="">{{ tr('全部') }}</option><option v-for="w in warehouses" :key="w.id" :value="w.id">{{ w.code }} · {{ w.name }}</option></select><input v-else v-model="warehouse" :pattern="uuidPattern" :placeholder="tr('倉庫 UUID（選填）')"></label><button>{{ tr("查詢") }}</button></fieldset></form>
@@ -151,7 +152,7 @@ onMounted(load)
   <span>{{ suggestionPage + 1 }} / {{ Math.ceil(suggestions.length / 8) }}</span>
   <button type="button" :disabled="(suggestionPage + 1) * 8 >= suggestions.length" @click="suggestionPage++">{{ tr('下一頁') }}</button>
  </nav>
- <div class="table-scroll"><table class="compact-records"><thead><tr><th>{{ tr('SKU／商品') }}</th><th>{{ tr('可售／保留') }}</th><th>{{ tr('安全／補貨點／補貨量') }}</th><th>{{ tr('在途／建議量') }}</th><th>{{ tr('操作') }}</th></tr></thead><tbody><tr v-for="r in visibleSuggestions" :key="r.skuId"><td :data-label="tr('SKU／商品')"><span>{{ r.title }} · {{ r.label }}<br>{{ r.skuId }}</span></td><td :data-label="tr('可售／保留')">{{ r.available }} / {{ r.reserved }}</td><td :data-label="tr('安全／補貨點／補貨量')">{{ tr('{safetyStock} / {reorderPoint} / {reorderQty} · 政策 v{policyVersion}', { safetyStock: toDisplayString(r.safetyStock), reorderPoint: toDisplayString(r.reorderPoint), reorderQty: toDisplayString(r.reorderQty), policyVersion: toDisplayString(r.policyVersion) }) }}</td><td :data-label="tr('在途／建議量')">{{ r.inTransit }} / {{ r.suggestedQty }}</td><td :data-label="tr('操作')"><button :disabled="frozen" @click="useSuggestion(r)">{{ tr('查詢／載入政策') }}</button></td></tr><tr v-if="!suggestions.length"><td colspan="5">{{ tr('沒有低庫存建議。') }}</td></tr></tbody></table></div></section>
+ <div class="table-scroll"><table class="compact-records"><thead><tr><th>{{ tr('SKU／商品') }}</th><th>{{ tr('可售／保留') }}</th><th>{{ tr('安全／補貨點／補貨量') }}</th><th>{{ tr('在途／建議量') }}</th><th>{{ tr('操作') }}</th></tr></thead><tbody><tr v-for="r in visibleSuggestions" :key="r.skuId"><td :data-label="tr('SKU／商品')"><span>{{ r.title }} · {{ r.label }}<br>{{ r.skuId }}</span></td><td :data-label="tr('可售／保留')">{{ r.available }} / {{ r.reserved }}</td><td :data-label="tr('安全／補貨點／補貨量')">{{ tr('{safetyStock} / {reorderPoint} / {reorderQty} · 政策 v{policyVersion}', { safetyStock: toDisplayString(r.safetyStock), reorderPoint: toDisplayString(r.reorderPoint), reorderQty: toDisplayString(r.reorderQty), policyVersion: toDisplayString(r.policyVersion) }) }}</td><td :data-label="tr('在途／建議量')">{{ r.inTransit }} / {{ r.suggestedQty }}</td><td :data-label="tr('操作')"><button :disabled="frozen" @click="useSuggestion(r)">{{ tr('查詢／載入政策') }}</button></td></tr><tr v-if="!suggestions.length"><td colspan="5"><EmptyState compact>{{ tr('沒有低庫存建議。') }}</EmptyState></td></tr></tbody></table></div></section>
  <section v-if="ready && has('stock.movements')"><h2>{{ tr('庫存異動歷史（最近 500 筆）') }}</h2><StockTable :sku-names="skuNames" :rows="movements" :columns="[{key:'createdAt',label:'時間',kind:'time'},{key:'skuId',label:'SKU'},{key:'kind',label:'類型',kind:'status'},{key:'fromWarehouseId',label:'來源倉'},{key:'fromLocationId',label:'來源儲位'},{key:'toWarehouseId',label:'目標倉'},{key:'toLocationId',label:'目標儲位'},{key:'qty',label:'數量'},{key:'unitCost',label:'單位成本',kind:'cost'},{key:'ref',label:'參照'},{key:'requestId',label:'操作編號'}]" /></section>
 </section></template>
 <style scoped>

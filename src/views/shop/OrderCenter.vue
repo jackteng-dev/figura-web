@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
@@ -75,10 +76,13 @@ onMounted(() => { void catalog.load(); void load() })
 
   <p v-if="error" role="alert" class="shop-error">{{ error }} <button class="link" @click="load">{{ tr('重試') }}</button></p>
   <LoadingSkeleton v-if="busy && !data" />
-  <div v-if="data && !data.items.length" class="empty" data-testid="order-center-empty">
-   <p>{{ stage === 'ALL' && kind === 'ALL' ? tr('目前沒有訂單。') : tr('這個篩選條件沒有訂單。') }}</p>
-   <router-link class="shop-button primary" to="/shop/products">{{ tr('去逛逛') }}</router-link>
-  </div>
+  <EmptyState v-if="!busy && !error && data && !data.items.length" data-testid="order-center-empty" icon="bag">
+   {{ stage === 'ALL' && kind === 'ALL' ? tr('目前沒有訂單。') : tr('這個篩選條件沒有訂單。') }}
+   <template #actions>
+    <router-link v-if="stage === 'ALL' && kind === 'ALL'" class="shop-button primary" to="/shop/products">{{ tr('去逛逛') }}</router-link>
+    <button v-else class="shop-button" @click="go({ stage: 'ALL', kind: 'ALL', page: 1 })">{{ tr('清除條件 →') }}</button>
+   </template>
+  </EmptyState>
 
   <ul v-if="data?.items.length" class="list" :aria-busy="busy">
    <li v-for="o in data.items" :key="o.kind + o.id" class="card" :data-testid="'center-' + o.id">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
@@ -99,7 +100,7 @@ onMounted(load)
     <p>{{ tr('查看批次價格、截止時間與預計到貨區間。到貨區間為預估，可能調整；預購付款僅提供模擬，未付款配額會在保留期限到時釋放。') }}</p>
     <LoadingSkeleton v-if="loading" /><p v-if="error" role="alert" class="shop-error">{{ error }}</p><button :disabled="loading" class="shop-button" @click="load">{{ tr('重新載入') }}</button>
     <div class="preorder-cards list"><article v-for="b in rows" :key="b.id"><span class="badge">{{ tr(status[b.status]) }}</span><h2>{{ b.name }}</h2><p>{{ b.productTitle }} · {{ b.skuLabel }}</p><p class="price">NT$ {{ b.priceTwd.toLocaleString() }}</p><p>{{ b.description }}</p><dl><dt>{{ tr('截止時間（台北）') }}</dt><dd>{{ taipeiTime(b.deadlineAt) }}</dd><dt>{{ tr('預計到貨') }}</dt><dd>{{ tr('{arrivalFrom} ～ {arrivalTo}', { arrivalFrom: toDisplayString(b.arrivalFrom), arrivalTo: toDisplayString(b.arrivalTo) }) }}</dd><dt>{{ tr('批次剩餘配額') }}</dt><dd>{{ tr('{availableQuota} 件', { availableQuota: toDisplayString(b.availableQuota) }) }}</dd></dl><router-link v-if="b.orderingEnabled" class="shop-button" :to="'/shop/preorders/' + b.id + '/checkout'">{{ tr('預購下單') }}</router-link><p v-else>{{ tr('此批次目前無法下單') }}</p><router-link :to="'/shop/preorders/' + b.id">{{ tr('查看批次詳情 →') }}</router-link></article></div>
-    <p v-if="!loading && !error && !rows.length">{{ tr('目前沒有公開的預購批次。') }}</p>
+    <EmptyState v-if="!loading && !error && !rows.length" icon="calendar-event">{{ tr('目前沒有公開的預購批次。') }}<template #actions><router-link class="shop-button" to="/shop/products">{{ tr('逛逛商品') }}</router-link></template></EmptyState>
     <div class="pagination"><button class="shop-button" :disabled="loading || page === 1" @click="page--; load()">{{ tr('上一頁') }}</button><span>{{ tr('第 {page} 頁', { page: toDisplayString(page) }) }}</span><button class="shop-button" :disabled="loading || page * 12 >= total" @click="page++; load()">{{ tr('下一頁') }}</button></div>
   </section>
 </template>

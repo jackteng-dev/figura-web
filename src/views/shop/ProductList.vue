@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { tr } from '@/i18n'
 import { locale } from '@/i18n'
@@ -229,8 +230,8 @@ function submitSearch() { setQuery({ q: searchInput.value.trim() || undefined, s
 
         <LoadingSkeleton v-if="loading" cards :rows="4" />
         <div v-else-if="error" role="alert" class="shop-error">{{ error }} <button class="shop-button" @click="run">{{ tr("重新載入") }}</button></div>
-        <div v-else-if="!products.length && !chips.length" class="shop-empty" role="status">{{ tr("目前沒有上架商品，歡迎稍後再來看看。") }}</div>
-        <div v-else-if="!products.length" class="shop-empty" role="status">{{ tr("沒有符合條件的商品。") }}<router-link to="/shop/products">{{ tr("清除條件 →") }}</router-link></div>
+        <EmptyState v-else-if="!products.length && !chips.length" role="status" icon="search">{{ tr("目前沒有上架商品，歡迎稍後再來看看。") }}</EmptyState>
+        <EmptyState v-else-if="!products.length" role="status" icon="search">{{ tr("沒有符合條件的商品。") }}<template #actions><router-link class="shop-button" to="/shop/products">{{ tr("清除條件 →") }}</router-link></template></EmptyState>
         <div v-else class="shop-grid" :aria-busy="loading"><ProductCard v-for="p in products" :key="p.id" :product="p" /></div>
 
         <nav v-if="!loading && !error && pageCount > 1" class="pager" :aria-label='tr("商品分頁")'>

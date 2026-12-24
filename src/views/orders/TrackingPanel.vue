@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
 
@@ -33,7 +34,7 @@ const time = (v: string) => new Date(v).toLocaleString(uiLocale(), { month: 'num
     <p v-if="error" role="alert" class="err">{{ error }}</p>
     <template v-if="timeline">
       <p class="note"><template v-if="timeline.trackingNumber">{{ tr('貨件號 {trackingNumber}・', { trackingNumber: toDisplayString(timeline.trackingNumber) }) }}</template><strong v-if="timeline.testCarrier">{{ tr('測試物流，非真實物流資訊') }}</strong></p>
-      <p v-if="!timeline.events.length" class="note">{{ tr('尚無物流事件。') }}</p>
+      <EmptyState v-if="!timeline.events.length" compact>{{ tr('尚無物流事件。') }}</EmptyState>
       <ol v-else class="steps"><li v-for="e in timeline.events" :key="e.id" :class="{ bad: e.code === 'EXCEPTION' }"><strong>{{ tr(TRACKING_LABELS[e.code]) || e.code }}</strong>{{ tr('・') }}<time :datetime="e.occurredAt">{{ time(e.occurredAt) }}</time><br><span>{{ e.description }}</span></li></ol>
     </template>
     <div v-if="canAdd()" class="add">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { isMaintenanceError } from '@/utils/maintenance'
 import { tr } from '@/i18n'
 import { computed,onMounted,ref } from 'vue'
@@ -18,7 +19,7 @@ onMounted(load)
 <template>
  <section><h1>{{ tr('我的收件地址') }}</h1><p>{{ tr('目前保存台灣收件資料，最多 10 個地址。地址尚未連接訂單或物流服務。') }}</p><p v-if="error" role="alert" class="shop-error">{{ error }}</p><p v-if="success" role="status" class="shop-success">{{ success }}</p>
  <div class="address-actions"><button class="shop-button" :disabled="busy||needsReload||!loaded||addresses.length>=10" @click="edit()">{{ tr('新增地址') }}</button><button class="shop-button" :disabled="busy" @click="load">{{ tr('重新核對地址') }}</button></div>
- <p v-if="loaded&&!addresses.length" data-testid="addresses-empty">{{ tr('尚未保存收件地址。') }}</p>
+ <EmptyState v-if="loaded&&!addresses.length" data-testid="addresses-empty" compact icon="geo-alt">{{ tr('尚未保存收件地址。') }}</EmptyState>
  <div class="address-grid"><article v-for="a in addresses" :key="a.id" :data-testid="'address-'+a.id" class="address-card"><h2>{{ a.recipientName }}</h2><p>{{ a.phone }}</p><p>{{ a.postalCode }} {{ a.city }}{{ a.district }}{{ a.street }}</p><div class="address-actions"><button class="shop-button" :disabled="busy||needsReload" @click="edit(a)">{{ tr('編輯地址') }}</button><button class="shop-button" :disabled="busy||needsReload" @click="remove(a)">{{ tr('刪除地址') }}</button></div></article></div>
  <AddressForm v-if="editing" :key="editing" class="address-edit" :address="editingAddress" :disabled="busy||needsReload" @save="save" @cancel="editing=''" />
  </section>

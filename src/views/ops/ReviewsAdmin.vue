@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -54,7 +55,7 @@ const demo = (r: reviews.StaffReview) => r.is_demo === true || r.is_demo === 1
  <div v-if="ready" class="table-scroll"><table><thead><tr><th>{{ tr('評分／標題') }}</th><th>{{ tr('狀態') }}</th><th>{{ tr('有幫助') }}</th><th>{{ tr('未處理檢舉') }}</th><th>{{ tr('建立時間') }}</th><th></th></tr></thead><tbody>
   <tr v-for="r in rows" :key="r.id" :class="{ selected: r.id === selected }"><td>{{ stars(r.rating) }} {{ r.title || tr('（已刪除）') }}<span v-if="demo(r)">{{ tr('（示範）') }}</span></td><td>{{ tr(reviewStatus(r.status)) }}</td><td>{{ r.helpful_count }}</td><td>{{ r.report_open_count }}</td><td>{{ r.created_at }}</td>
    <td><button v-if="has('reviews.detail')" :disabled="frozen" @click="open(r.id)">{{ tr('詳情') }}</button></td></tr>
-  <tr v-if="!rows.length"><td colspan="6">{{ tr('沒有符合的評價。') }}</td></tr></tbody></table></div>
+  <tr v-if="!rows.length"><td colspan="6"><EmptyState compact>{{ tr('沒有符合的評價。') }}</EmptyState></td></tr></tbody></table></div>
  <section v-if="detail"><h2>{{ tr('評價詳情 v{version}', { version: toDisplayString(detail.version) }) }}</h2>
   <p>{{ stars(detail.rating) }} <strong>{{ detail.title }}</strong> {{ tr('· {status} · 商品', { status: toDisplayString(tr(reviewStatus(detail.status))) }) }} <router-link :to="'/shop/products/' + detail.product_id" target="_blank">{{ detail.product_id }}</router-link></p>
   <p class="pre">{{ detail.body }}</p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
 import OrderDiscounts from './OrderDiscounts.vue'
@@ -69,7 +70,7 @@ onBeforeUnmount(()=>{left=true;window.clearTimeout(returnTimer)})
 <template><section><p class="back"><router-link to="/shop/my-orders">{{ tr('← 全部訂單') }}</router-link></p><h1>{{ tr('現貨訂單詳情') }}</h1><p>{{ tr('價格、商品與收件資料保存下單時的快照。待付款保留 30 分鐘，到期後系統釋放庫存；付款可使用綠界測試環境或付款模擬，都不會實際收款。') }}</p>
 <p v-if="returnNotice" role="status" class="shop-success" data-testid="ecpay-return">{{ returnNotice }}</p>
 <p v-if="error" role="alert" class="shop-error">{{ error }}</p><button class="shop-button" :disabled="busy" @click="reload">{{ tr('重新核對訂單') }}</button>
-<p v-if="orders&&!orders.items.length" data-testid="orders-empty">{{ tr('目前沒有訂單。') }}</p>
+<EmptyState v-if="orders&&!orders.items.length" data-testid="orders-empty" icon="bag">{{ tr('目前沒有訂單。') }}<template #actions><router-link class="shop-button" to="/shop/products">{{ tr('逛逛商品') }}</router-link></template></EmptyState>
 <article v-for="order in orders?.items" :key="order.id" class="order-card" :data-testid="'order-'+order.id" :tabindex="order.id===focusId?-1:undefined" :aria-current="order.id===focusId?'true':undefined"><h2>{{ tr(orderStatus(order.status)) }}</h2><p class="order-number">{{ tr('訂單編號：{id}', { id: toDisplayString(order.id) }) }}</p><p>{{ tr('建立：{createdAt}', { createdAt: toDisplayString(time(order.createdAt)) }) }}<br>{{ tr('保留期限：{expiresAt}（台北時間）', { expiresAt: toDisplayString(time(order.expiresAt)) }) }}</p>
 <p v-if="order.paidAt">{{ tr('付款時間：{paidAt}（台北時間）', { paidAt: toDisplayString(time(order.paidAt)) }) }}</p><ul><li v-for="line in order.items" :key="line.skuId">{{ tr('{title} · {value} × {quantity} · {unitPriceTwd}／件 · {lineTotalTwd}', { title: toDisplayString(line.title), value: toDisplayString(line.label), quantity: toDisplayString(line.quantity), unitPriceTwd: toDisplayString(money(line.unitPriceTwd)), lineTotalTwd: toDisplayString(money(line.lineTotalTwd)) }) }}</li></ul>
 <p>{{ tr('收件人：{recipientName} · {phone}', { recipientName: toDisplayString(order.shipping.recipientName), phone: toDisplayString(order.shipping.phone) }) }}<br>{{ order.shipping.postalCode }} {{ order.shipping.city }}{{ order.shipping.district }}{{ order.shipping.street }}</p>

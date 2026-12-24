@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import TranslatedText from '@/components/TranslatedText.vue'
 import { toDisplayString } from 'vue'
@@ -388,9 +389,7 @@ onMounted(() => { catalog.load(); void load() })
    <button class="shop-button primary" :disabled="busy" @click="submit">{{ tr("用同一操作重試") }}</button>
   </div>
 
-  <div v-else-if="!loading && kind === 'cart' && quote && !quote.groups.length" class="empty" data-testid="checkout-empty">
-   <p>{{ tr("購物車目前是空的，沒有可結帳的商品。") }}</p><router-link class="shop-button primary" to="/shop/products">{{ tr("逛逛所有商品") }}</router-link>
-  </div>
+  <EmptyState v-else-if="!loading && kind === 'cart' && quote && !quote.groups.length" data-testid="checkout-empty" icon="cart3">{{ tr("購物車目前是空的，沒有可結帳的商品。") }}<template #actions><router-link class="shop-button primary" to="/shop/products">{{ tr("逛逛所有商品") }}</router-link></template></EmptyState>
 
   <div v-else-if="!loading && lines.length && !placedId" class="layout">
    <div class="main">

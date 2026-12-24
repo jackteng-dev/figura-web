@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
@@ -67,7 +68,7 @@ onMounted(load)
     <td>{{ tr(shipmentStatus[s.status]) }}<template v-if="s.waitingFor"><br><small>{{ tr(waitingText[s.waitingFor]) }}</small></template></td>
     <td><button v-if="has('shipments.detail')" :disabled="loading || sending || !!pending" @click="inspect(s)">{{ tr('查看 {value}', { value: toDisplayString(s.id.slice(0, 8)) }) }}</button></td></tr>
   </tbody></table></div>
-  <p v-if="!loading && !rows.length">{{ tr('目前沒有出貨單（新的結帳才會建立）。') }}</p>
+  <EmptyState v-if="!loading && !error && !rows.length" compact>{{ tr('目前沒有出貨單。') }}</EmptyState>
   <div class="actions"><button :disabled="page === 1 || loading || !!pending" @click="page--; load()">{{ tr("上一頁") }}</button><span>{{ tr('第 {page} 頁 · 共 {total} 張', { page: toDisplayString(page), total: toDisplayString(total) }) }}</span><button :disabled="page * 20 >= total || loading || !!pending" @click="page++; load()">{{ tr("下一頁") }}</button></div>
 
   <section v-if="selected" class="detail" data-testid="shipment-detail">
@@ -90,7 +91,7 @@ onMounted(load)
    </form>
    <TrackingPanel v-if="['SHIPPED', 'DELIVERED'].includes(selected.shipment.status)" :key="selected.shipment.id" :shipment-id="selected.shipment.id" :method="selected.shipment.method" staff />
    <h3>{{ tr('出貨紀錄') }}</h3>
-   <p v-if="!selected.events.length">{{ tr('尚無整張出貨紀錄。') }}</p>
+   <EmptyState v-if="!selected.events.length" compact>{{ tr('尚無整張出貨紀錄。') }}</EmptyState>
    <details v-for="e in selected.events" :key="e.requestId"><summary>{{ taipeiTime(e.createdAt) }} · {{ e.action === 'SHIP' ? tr('出貨') : tr('送達') }} · {{ e.actorUsername }}</summary><p>{{ tr('操作 ID：{requestId}', { requestId: toDisplayString(e.requestId) }) }}</p><p>{{ tr('原因：{note}', { note: toDisplayString(e.note) }) }}</p><p>{{ tr('貨件號：{trackingNumber}', { trackingNumber: toDisplayString(e.trackingNumber) }) }}</p></details>
   </section>
  </div></section>

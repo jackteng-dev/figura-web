@@ -1,13 +1,56 @@
 <script setup lang="ts">
-import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
-import TranslatedText from '@/components/TranslatedText.vue'
 import { tr } from '@/i18n'
-import { onMounted, ref } from 'vue'
-import { catalogPromotions, type PublicPromotion } from '@/api/promotions'
-import PromotionCard from './PromotionCard.vue'
-const rows = ref<PublicPromotion[]>([]), busy = ref(false), error = ref('')
-async function load() { busy.value = true; error.value = ''; try { rows.value = await catalogPromotions() } catch (e) { error.value = e instanceof Error ? e.message : tr('活動讀取失敗') } finally { busy.value = false } }
-onMounted(load)
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
+import OfferGrid from './OfferGrid.vue'
+import { useOffers } from './useOffers'
+
+const { signedIn, promotions, ready, busy, pending, error, success, load, claim } = useOffers()
 </script>
-<template><section><h1>{{ tr('優惠活動') }}</h1><p><TranslatedText :source="'購物車結帳自動試算優惠。會員券請先到{coupons}領取。'"><template #coupons><router-link to="/shop/coupons">{{ tr('領券中心') }}</router-link></template></TranslatedText></p><p v-if="error" class="shop-error" role="alert">{{ error }}</p><button class="shop-button" :disabled="busy" @click="load"><LoadingSkeleton v-if="busy" inline /><template v-else>{{ tr('重新載入') }}</template></button><p v-if="!busy && !error && !rows.length">{{ tr('目前沒有公開活動。') }}</p><div class="promos"><PromotionCard v-for="p in rows" :key="p.id" :promotion="p"><router-link v-if="p.triggerMode === 'CLAIM'" to="/shop/coupons">{{ tr('前往領券 →') }}</router-link></PromotionCard></div></section></template>
-<style scoped>.promos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:20px}</style>
+
+<template>
+  <section aria-labelledby="offers-heading">
+    <header class="offer-header">
+      <div>
+        <h1 id="offers-heading">{{ tr('優惠活動') }}</h1>
+        <p>{{ tr('結帳時自動試算商品折扣，會員券請先領取再選用。') }}</p>
+      </div>
+      <router-link to="/shop/coupons" class="wallet"><i class="bi bi-ticket-perforated" aria-hidden="true"></i>{{ tr('我的優惠券') }}</router-link>
+    </header>
+    <div v-if="error" role="alert" class="shop-error">
+      {{ error }}
+      <button v-if="pending" class="shop-button" :disabled="busy" @click="claim()">{{ tr('重試原領券操作') }}</button>
+      <button v-else-if="!ready" class="shop-button" :disabled="busy" @click="load">{{ tr('重新載入') }}</button>
+    </div>
+    <p v-if="success" role="status" class="shop-success">{{ success }}</p>
+    <div v-if="!ready && busy" class="loading-offers">
+      <LoadingSkeleton v-for="i in 4" :key="i" />
+    </div>
+    <template v-else-if="ready">
+      <EmptyState v-if="!promotions.length" icon="ticket-perforated">
+        <h2>{{ tr('目前沒有進行中的活動') }}</h2>
+        {{ tr('下次再來看看，或先逛逛最新上架的商品。') }}
+        <template #actions><router-link class="shop-button" to="/shop/products">{{ tr('逛逛商品') }}</router-link></template>
+      </EmptyState>
+      <template v-else>
+        <OfferGrid :offers="promotions" :signed-in="signedIn" :disabled="busy || !!pending" @claim="claim" />
+        <p class="offer-note">{{ tr('適用商品與最終折抵以購物車結帳報價為準。') }}</p>
+      </template>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.offer-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:24px; }
+.offer-header h1 { margin:0 0 6px; }
+.offer-header p,.offer-note { color:#515970; margin:0; line-height:1.65; }
+.offer-note { margin-top:18px; font-size:14px; }
+.offer-header .wallet {
+  display:inline-flex; align-items:center; gap:9px; min-height:44px; padding:8px 16px;
+  border:1px solid #cdd3e2; border-radius:12px; color:var(--navy); background:white; font-weight:700;
+}
+.wallet i { font-size:19px; }
+.wallet:hover { border-color:var(--navy); }
+.loading-offers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,510px),1fr)); gap:20px; }
+h2 { font-size:21px; }
+</style>

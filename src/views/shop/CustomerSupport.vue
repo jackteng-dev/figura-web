@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
@@ -94,7 +95,7 @@ const time = (v: string) => new Date(v).toLocaleString(uiLocale(), { month: 'num
     <template v-else>
       <h2>{{ tr('我的客服單') }}</h2>
       <LoadingSkeleton v-if="loading && !tickets.length" />
-      <p v-else-if="!tickets.length" class="muted">{{ tr('還沒有客服單。') }}</p>
+      <EmptyState v-else-if="!tickets.length && !error" compact icon="chat-left">{{ tr('還沒有客服單。') }}</EmptyState>
       <ul v-else class="tickets">
         <li v-for="t in tickets" :key="t.id"><router-link :to="{ query: { id: t.id } }">{{ t.subject }}</router-link><span>{{ tr('{value}・{value2}・{updatedAt}', { value: toDisplayString(tr(CATEGORY_LABELS[t.category])), value2: toDisplayString(tr(TICKET_STATUS[t.status])), updatedAt: toDisplayString(time(t.updatedAt)) }) }}</span></li>
       </ul>

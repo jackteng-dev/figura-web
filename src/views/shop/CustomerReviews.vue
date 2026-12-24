@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { tr } from '@/i18n'
 import { onMounted, ref } from 'vue'
@@ -71,7 +72,7 @@ async function toggle(enabled: boolean) {
   <p v-if="notice" class="shop-success" role="status">{{ notice }}</p><p v-if="error" class="shop-error" role="alert">{{ error }}</p>
   <LoadingSkeleton v-if="loading" />
   <h2>{{ tr('我的評價') }}</h2>
-  <p v-if="!loading && !mine.length" class="muted">{{ tr('還沒有評價。到已收到的商品頁面就能撰寫。') }}</p>
+  <EmptyState v-if="!loading && !mine.length" compact icon="chat-square-text">{{ tr('還沒有評價。到已收到的商品頁面就能撰寫。') }}</EmptyState>
   <article v-for="r in mine" :key="r.id" class="item">
    <header><router-link :to="'/shop/products/' + r.productId">{{ tr('查看商品') }}</router-link> <span class="status">{{ tr(reviewStatus(r.status)) }}</span></header>
    <template v-if="r.status !== 'DELETED'">
@@ -85,7 +86,7 @@ async function toggle(enabled: boolean) {
   <h2>{{ tr('最近瀏覽') }}</h2>
   <label class="switch"><input type="checkbox" :checked="personal" :disabled="busy || personal === undefined" @change="toggle(($event.target as HTMLInputElement).checked)"> {{ tr('記錄瀏覽並提供個人化推薦') }}</label>
   <p class="muted">{{ tr('關閉後會立即清除紀錄，之後不再記錄。紀錄只用於「最近瀏覽」與推薦，不用於行銷。') }}</p>
-  <p v-if="personal && !viewed.length && !loading" class="muted">{{ tr('目前沒有瀏覽紀錄。') }}</p>
+  <EmptyState v-if="personal && !viewed.length && !loading" compact icon="chat-square-text">{{ tr('目前沒有瀏覽紀錄。') }}</EmptyState>
   <ul v-if="viewed.length" class="viewed"><li v-for="v in viewed" :key="v.productId"><router-link :to="'/shop/products/' + v.productId">{{ v.title }}</router-link> <span class="muted">{{ tr(recommendationLabel(v.reason)) }}</span></li></ul>
   <button v-if="viewed.length" class="link-btn danger" :disabled="busy" @click="clearAll">{{ tr('清除全部') }}</button>
  </section>

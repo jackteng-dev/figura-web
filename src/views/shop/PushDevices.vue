@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { tr } from '@/i18n'
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -93,6 +94,6 @@ onMounted(load)
   <button v-if="pending" type="button" class="shop-button" :disabled="busy" @click="execute">{{ tr('重試原登錄操作') }}</button>
   <p v-if="busy" role="status">{{ tr('處理中…') }}</p>
   <ul v-if="ready"><li v-for="device in devices" :key="device.id"><span>{{ device.kind }} · {{ maskDevice(device.endpoint) }} · {{ device.enabled ? tr('啟用') : tr('已停用') }}</span> <button type="button" :disabled="busy || !!pending || !device.enabled" @click="remove(device)">{{ tr('移除') }}</button></li></ul>
-  <p v-if="ready && !devices.length">{{ tr('尚未登錄推播裝置。') }}</p>
+  <EmptyState v-if="ready && !devices.length" compact>{{ tr('尚未登錄推播裝置。') }}</EmptyState>
 </section></template>
 <style scoped>li { padding: 10px 0; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; } button { margin: 4px; min-height: 40px; }</style>

@@ -89,3 +89,15 @@
 .fg-admin .el-button { border-radius: 10px; }
 .fg-admin .el-input__wrapper, .fg-admin .el-select__wrapper { border-radius: 10px; }
 .fg-admin .el-card { border: 0; border-radius: 14px; }
+
+/* An empty table has no columns to scroll through on small screens. */
+@media (max-width: 760px) {
+  #fg-main table:has(> tbody > tr:only-child > td[colspan] > .fg-empty-state) {
+    min-width: 0;
+    width: 100%;
+    table-layout: fixed;
+  }
+  #fg-main table:has(> tbody > tr:only-child > td[colspan] > .fg-empty-state) > thead {
+    display: none;
+  }
+}

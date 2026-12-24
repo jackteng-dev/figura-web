@@ -59,8 +59,15 @@ test('串接來源保留同一結帳優惠內容、未知結果快照與權限�
  assert.match(checkout, /quote.discountTwd/); assert.match(checkout, /quote.promotions.rejected/)
  const admin = readFileSync('src/views/ops/PromotionsAdmin.vue', 'utf8')
  assert.match(admin, /await action.run\(\)/); assert.match(admin, /expectedVersion: detail.value.summary.version/)
- const coupons = readFileSync('src/views/shop/CustomerCoupons.vue', 'utf8')
- assert.match(coupons, /pending.value \?\?= \{ id: id!, requestId: crypto.randomUUID\(\) \}/)
+ for (const view of ['CustomerCoupons', 'ShopPromotions']) {
+   const page = readFileSync('src/views/shop/' + view + '.vue', 'utf8')
+   assert.match(page, /useOffers\(/)
+   assert.match(page, /@claim="claim"/)
+   assert.match(page, /@click="claim\(\)"/)
+ }
+ const coupons = readFileSync('src/views/shop/useOffers.ts', 'utf8')
+ assert.match(coupons, /pending.value \?\?= \{ id: id!, owner: customer.profile.id, requestId: crypto.randomUUID\(\) \}/)
+ assert.match(coupons, /pending.value.owner !== customer.profile.id/)
  assert.match(coupons, /claimPromotion\(pending.value.id, pending.value.requestId\)/)
  const router = readFileSync('src/router/index.ts', 'utf8')
  assert.match(router, /'promotions.list'/); assert.match(router, /permission: 'promotions.detail'/)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { tr } from '@/i18n'
 import { costText, rateText, stockLabel } from '@/utils/stock'
@@ -23,7 +24,7 @@ function cell(row: object, col: Column) {
 }
 </script>
 <template>
- <p v-if="!rows.length" role="status">{{ tr('沒有資料。') }}</p>
+ <EmptyState v-if="!rows.length" role="status" compact icon="boxes">{{ tr('沒有資料。') }}</EmptyState>
  <template v-else>
   <nav v-if="rows.length > size" class="actions" :aria-label="tr('表格分頁')">
    <button type="button" :disabled="page === 0" @click="page--">{{ tr('上一頁') }}</button>

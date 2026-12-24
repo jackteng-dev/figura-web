@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
@@ -57,8 +58,8 @@ onMounted(load)
     <p v-if="error" class="shop-error" role="alert">{{ error }} <button v-if="pending" type="button" class="shop-button" :disabled="busy" @click="retry">{{ tr('重試') }}</button></p>
     <p v-if="message" class="shop-success" role="status">{{ message }}</p>
     <LoadingSkeleton v-if="loading && !items.length" />
-    <div v-else-if="!items.length" class="shop-empty">{{ tr('目前沒有出貨單。結帳後的包裹會出現在這裡。') }}</div>
-    <template v-else>
+    <EmptyState v-else-if="!items.length && !error" icon="truck">{{ tr('目前沒有出貨單。結帳後的包裹會出現在這裡。') }}<template #actions><router-link class="shop-button" to="/shop/products">{{ tr('逛逛商品') }}</router-link></template></EmptyState>
+    <template v-else-if="items.length">
       <div class="merge-bar"><span>{{ tr('已選 {length} 張', { length: toDisplayString(picked.length) }) }}</span><button type="button" class="shop-button" :disabled="!canMerge || !!pending" @click="run('merge')">{{ tr('合併寄送') }}</button></div>
       <ul class="ship-list">
         <li v-for="i in items" :key="i.shipment.id">

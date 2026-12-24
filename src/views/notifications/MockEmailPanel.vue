@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -24,7 +25,7 @@ onMounted(load)
     <div class="head"><h2 id="mock-mail-title">{{ tr('模擬信件（Email 驗證／重設密碼）') }}</h2><button type="button" class="btn btn-sm btn-outline-primary" :disabled="loading" @click="load">{{ tr("重新整理") }}</button></div>
     <p class="text-muted">{{ tr('展示站不實際寄信。顧客註冊、重寄驗證信或忘記密碼時，信件內容會出現在這裡；點連結即可完成驗證或重設密碼（連結只能用一次）。') }}</p>
     <p v-if="error" class="alert alert-danger">{{ error }}</p>
-    <p v-if="!loading && !rows.length" class="text-muted">{{ tr('目前沒有模擬信件。') }}</p>
+    <EmptyState v-if="!loading && !rows.length" compact>{{ tr('目前沒有模擬信件。') }}</EmptyState>
     <table v-if="rows.length" class="table">
       <thead><tr><th>{{ tr('時間') }}</th><th>{{ tr('收件人') }}</th><th>{{ tr('主旨') }}</th><th>{{ tr('連結') }}</th></tr></thead>
       <tbody>

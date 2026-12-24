@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
@@ -26,7 +27,7 @@ onMounted(() => load(1))
     <p class="muted">{{ tr('共 {total} 件。已下架的商品不會顯示；價格與可售狀態以商品頁下單時為準。', { total: toDisplayString(total) }) }}</p>
     <LoadingSkeleton v-if="loading && !items.length" />
     <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load()">{{ tr('重新載入') }}</button></div>
-    <div v-else-if="!items.length" class="shop-empty">{{ tr('還沒有收藏商品。') }}<router-link to="/shop/products">{{ tr('去逛逛 →') }}</router-link></div>
+    <EmptyState v-else-if="!items.length" icon="heart">{{ tr('還沒有收藏商品。') }}<template #actions><router-link class="shop-button" to="/shop/products">{{ tr('去逛逛 →') }}</router-link></template></EmptyState>
     <ul v-else class="fav-list">
       <li v-for="f in items" :key="f.product.id">
         <router-link :to="'/shop/products/' + f.product.id" class="thumb" :aria-label="f.product.title"><ProductCover :image="f.product.image" :category="f.product.category" /></router-link>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 // Commerce V3 P11 §11.1/§11.3/§11.4: customer MFA, sessions and security events.
@@ -126,12 +127,12 @@ const revokeOthers = () => run(async () => {
         <td><button v-if="!s.current" type="button" class="link-btn" :disabled="busy" @click="revoke(s)">{{ tr('登出') }}</button></td>
       </tr></tbody>
     </table>
-    <p v-else class="muted">{{ tr('沒有其他登入中的裝置。') }}</p>
+    <EmptyState v-else compact>{{ tr('沒有其他登入中的裝置。') }}</EmptyState>
     <button v-if="sessions.length > 1" type="button" class="shop-button secondary" :disabled="busy" @click="revokeOthers">{{ tr('登出其他所有裝置') }}</button>
 
     <h2>{{ tr('最近的安全紀錄') }}</h2>
     <ul v-if="events.length" class="events"><li v-for="e in events" :key="e.id">{{ tr('{createdAt}・{value}・{clientSummary}・{ipMasked}', { createdAt: toDisplayString(date(e.createdAt)), value: toDisplayString(tr(eventLabel(e.kind))), clientSummary: toDisplayString(e.clientSummary), ipMasked: toDisplayString(e.ipMasked) }) }}</li></ul>
-    <p v-else class="muted">{{ tr('尚無紀錄。') }}</p>
+    <EmptyState v-else compact>{{ tr('尚無紀錄。') }}</EmptyState>
   </section>
 </template>
 <style scoped>

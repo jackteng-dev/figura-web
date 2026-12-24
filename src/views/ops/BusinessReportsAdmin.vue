@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
@@ -44,7 +45,7 @@ const columns = computed(() => {
  <div class="actions" role="tablist" :aria-label="tr('業務報表')"><button v-for="name in tabs" :id="'report-tab-' + name" :key="name" role="tab" :aria-selected="tab === name" aria-controls="business-report-panel" :disabled="frozen" @click="choose(name)">{{ tr(reports.reportNames[name]) }}</button></div>
  <p v-if="!tabs.length">{{ tr('沒有可檢視的報表權限。') }}</p>
  <section v-if="result && shown && query" id="business-report-panel" role="tabpanel" :aria-labelledby="'report-tab-' + shown"><h2>{{ tr('{value}報表', { value: toDisplayString(tr(reports.reportNames[shown])) }) }}</h2><p>{{ tr('已查詢期間：{from} ～ {to}（不含）', { from: toDisplayString(loyaltyTime(query.from)), to: toDisplayString(loyaltyTime(query.to)) }) }}</p><p>{{ result.note }}</p><a v-if="has('reports.' + shown + '.export')" :href="reports.businessReportCsvUrl(shown, query)" target="_blank" rel="noopener">{{ tr('下載此報表 CSV（以上已查詢期間）↗') }}</a>
-  <div class="table-scroll"><table><thead><tr><th v-for="key in columns" :key="key" scope="col">{{ reportColumnLabel(key) }}</th></tr></thead><tbody><tr v-for="(row, index) in result.rows" :key="index"><td v-for="key in columns" :key="key">{{ reportValue(row[key], key) }}</td></tr><tr v-if="!result.rows.length"><td :colspan="columns.length || 1">{{ tr('此期間沒有資料。') }}</td></tr></tbody></table></div>
+  <div class="table-scroll"><table><thead><tr><th v-for="key in columns" :key="key" scope="col">{{ reportColumnLabel(key) }}</th></tr></thead><tbody><tr v-for="(row, index) in result.rows" :key="index"><td v-for="key in columns" :key="key">{{ reportValue(row[key], key) }}</td></tr><tr v-if="!result.rows.length"><td :colspan="columns.length || 1"><EmptyState compact>{{ tr('此期間沒有資料。') }}</EmptyState></td></tr></tbody></table></div>
  </section>
  <h2>{{ tr('業務資料匯出') }}</h2><p>{{ tr('匯出不含姓名、電話、地址、Email 等個人資料。最多 50,000 列，超過時請縮小範圍；每次匯出會留下稽核紀錄。商品／庫存為目前快照，不套用期間；訂單／促銷使用採用上方目前填寫的期間。') }}</p>
  <ul><li v-for="item in allowedExports" :key="item.kind"><a v-if="!item.dated || period" :href="reports.commerceExportUrl(item.kind, item.dated ? period : undefined)" target="_blank" rel="noopener">{{ tr(item.label) }} ↗</a><span v-else>{{ tr('{value}：請先填寫有效期間。', { value: toDisplayString(tr(item.label)) }) }}</span></li></ul><p v-if="!allowedExports.length">{{ tr('沒有資料匯出權限。') }}</p>

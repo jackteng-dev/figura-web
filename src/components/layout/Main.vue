@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
@@ -79,7 +80,7 @@ const quick = computed(() => [
       <section v-if="can('orders.read.list')" class="panel wide" aria-labelledby="dash-ship">
         <div class="panel-head"><h2 id="dash-ship">{{ tr('待出貨訂單') }}</h2><router-link to="/admin/orders">{{ tr('訂單管理 →') }}</router-link></div>
         <LoadingSkeleton v-if="loading && !toShip.length" />
-        <p v-else-if="!toShip.length" class="muted">{{ tr('目前沒有待出貨的訂單。') }}</p>
+        <EmptyState v-else-if="!toShip.length" compact>{{ tr('目前沒有待出貨的訂單。') }}</EmptyState>
         <div v-else class="table-box">
           <table>
             <thead><tr><th>{{ tr('訂單') }}</th><th>{{ tr('建立時間') }}</th><th>{{ tr('付款時間') }}</th><th>{{ tr('金額') }}</th></tr></thead>
@@ -97,7 +98,7 @@ const quick = computed(() => [
 
       <section v-if="can('preorders.read')" class="panel" aria-labelledby="dash-batches">
         <div class="panel-head"><h2 id="dash-batches">{{ tr('開放中預購批次') }}</h2><router-link to="/admin/preorders">{{ tr('預購批次 →') }}</router-link></div>
-        <p v-if="!loading && !batches.length" class="muted">{{ tr('目前沒有開放中的批次。') }}</p>
+        <EmptyState v-if="!loading && !batches.length" compact>{{ tr('目前沒有開放中的批次。') }}</EmptyState>
         <ul class="batches">
           <li v-for="b in batches.slice(0, 5)" :key="b.id">
             <div class="b-top"><span class="b-name">{{ tr('{productTitle}・{skuLabel}', { productTitle: toDisplayString(b.productTitle), skuLabel: toDisplayString(b.skuLabel) }) }}</span><span class="b-days" :class="{ soon: daysLeft(b.deadlineAt) <= 3 }">{{ tr('剩 {deadlineAt} 天', { deadlineAt: toDisplayString(daysLeft(b.deadlineAt)) }) }}</span></div>

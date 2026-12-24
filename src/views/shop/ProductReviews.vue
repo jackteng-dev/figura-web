@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import { computed, ref, watch } from 'vue'
@@ -106,7 +107,7 @@ async function report(r: reviews.PublicReview) {
   </template>
   <p v-if="notice" class="shop-success" role="status">{{ tr(notice) }}</p><p v-if="error" class="shop-error" role="alert">{{ error }}</p>
   <p v-if="loadError" class="shop-error" role="alert">{{ tr(loadError) }} <button class="link-btn" @click="loadList()">{{ tr("重新載入") }}</button></p>
-  <p v-else-if="!loading && !list.length" class="muted">{{ tr("尚無評價。") }}</p>
+  <EmptyState v-else-if="!loading && !list.length" compact icon="chat-quote">{{ tr("尚無評價。") }}</EmptyState>
   <article v-for="r in list" :key="r.id" class="review">
    <header><span class="stars" :aria-label="tr('{count} 顆星', {count: r.rating})">{{ stars(r.rating) }}</span> <strong>{{ r.title }}</strong></header>
    <p class="meta">{{ r.displayName }}<span v-if="r.purchased" class="tag">{{ tr("已購買") }}</span><span v-if="r.isDemo" class="tag demo">{{ r.demoLabel || tr('示範評價（虛構）') }}</span></p>

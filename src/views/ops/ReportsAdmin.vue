@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 
@@ -49,7 +50,7 @@ watch(showStock, () => { void load() }, { immediate: true })
     </tbody></table>
     <h2>{{ tr('銷售排行（件數，已付款未退款）') }}</h2>
     <ol><li v-for="t in sales.topProducts" :key="t.productId">{{ tr('{title}：{quantity} 件・{amountTwd}', { title: toDisplayString(t.title), quantity: toDisplayString(t.quantity), amountTwd: toDisplayString(money(t.amountTwd)) }) }}</li></ol>
-    <p v-if="!sales.topProducts.length">{{ tr('這段期間沒有已付款訂單。') }}</p>
+    <EmptyState v-if="!sales.topProducts.length" compact>{{ tr('這段期間沒有已付款訂單。') }}</EmptyState>
    </template>
   </template>
   <template v-if="showStock && has('reports.low-stock')">
@@ -57,7 +58,7 @@ watch(showStock, () => { void load() }, { immediate: true })
    <table class="compact-records"><thead><tr><th>{{ tr('商品') }}</th><th>{{ tr('款式') }}</th><th>{{ tr('實體') }}</th><th>{{ tr('保留') }}</th><th>{{ tr('可售') }}</th></tr></thead><tbody>
     <tr v-for="r in stock" :key="r.skuId"><td :data-label="tr('商品')">{{ r.title }}<small v-if="r.status !== 'PUBLISHED'">{{ tr('（草稿）') }}</small></td><td :data-label="tr('款式')">{{ r.label }}</td><td :data-label="tr('實體')">{{ r.quantity }}</td><td :data-label="tr('保留')">{{ r.reserved }}</td><td :data-label="tr('可售')" :class="{ zero: r.available <= 0 }">{{ r.available }}</td></tr>
    </tbody></table>
-   <p v-if="!loading && !error && !stock.length">{{ tr('沒有低於門檻的款式。') }}</p>
+   <EmptyState v-if="!loading && !error && !stock.length" compact>{{ tr('沒有低於門檻的款式。') }}</EmptyState>
   </template>
  </div></section>
 </template>

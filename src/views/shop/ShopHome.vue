@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
@@ -115,7 +116,7 @@ onMounted(() => load())
       </div>
       <LoadingSkeleton v-if="loading && !products.length" cards :rows="4" />
       <div v-else-if="latest.length" class="shop-grid"><ProductCard v-for="p in latest" :key="p.id" :product="p" /></div>
-      <p v-else class="shop-empty">{{ tr('這個分類目前沒有商品。') }}</p>
+      <EmptyState v-else compact>{{ tr('這個分類目前沒有商品。') }}</EmptyState>
       <div class="more"><router-link class="shop-button ghost" :to="{ path: '/shop/products', query: tab === 'all' ? {} : { type: tab } }">{{ tr('看更多商品') }}</router-link></div>
     </section>
 
@@ -133,7 +134,7 @@ onMounted(() => load())
             <span class="days">{{ tr('剩 {deadlineAt} 天', { deadlineAt: toDisplayString(daysLeft(b.deadlineAt)) }) }}</span>
           </router-link>
         </div>
-        <p v-else class="shop-empty">{{ tr('目前沒有開放中的預購批次。') }}</p>
+        <EmptyState v-else compact>{{ tr('目前沒有開放中的預購批次。') }}</EmptyState>
       </section>
       <HomeSections />
       <section class="shop-card block" aria-labelledby="home-works">
@@ -142,7 +143,7 @@ onMounted(() => load())
         <ul v-else-if="works.length" class="work-list">
           <li v-for="w in works.slice(0, 8)" :key="w.name"><router-link :to="{ path: '/shop/products', query: { work: w.name } }"><span>{{ w.name }}</span><span class="count">{{ w.count }}</span></router-link></li>
         </ul>
-        <p v-else class="shop-empty">{{ tr('尚未有作品分類。') }}</p>
+        <EmptyState v-else compact>{{ tr('尚未有作品分類。') }}</EmptyState>
       </section>
     </div>
   </div>

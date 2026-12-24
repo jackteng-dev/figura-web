@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { isMaintenanceError } from '@/utils/maintenance'
 import { toDisplayString } from 'vue'
 import { uiLocale, tr } from '@/i18n'
@@ -49,7 +50,7 @@ onMounted(load)
   <button type="button" :disabled="busy" @click="load">{{ tr('重新載入綁定狀態') }}</button>
   <form v-if="ready" @submit.prevent="action('LINK', selected)"><label for="identity-password">{{ tr('目前密碼（綁定／解除前驗證）') }}</label><PasswordField id="identity-password" v-model="password" autocomplete="current-password" :disabled="busy" />
     <ul><li v-for="identity in identities" :key="identity.provider">{{ tr('{provider} · 綁定於 {value}', { provider: toDisplayString(providerLabel(identity.provider)), value: toDisplayString(new Date(identity.linked_at).toLocaleString(uiLocale())) }) }} <button type="button" :disabled="busy || !password" @click="action('UNLINK', identity.provider)">{{ tr('解除綁定') }}</button></li></ul>
-    <p v-if="!identities.length">{{ tr('尚未綁定第三方帳號。') }}</p>
+    <EmptyState v-if="!identities.length" compact>{{ tr('尚未綁定第三方帳號。') }}</EmptyState>
     <template v-if="providers.some(p => !identities.some(i => i.provider === p))"><label for="link-provider">{{ tr('新增綁定') }}</label><select id="link-provider" v-model="selected" :disabled="busy"><option disabled value="">{{ tr('請選擇') }}</option><option v-for="p in providers.filter(p => !identities.some(i => i.provider === p))" :key="p" :value="p">{{ providerLabel(p) }}</option></select><button class="shop-button" :disabled="busy || !password || !selected">{{ tr('驗證密碼並綁定') }}</button></template>
   </form>
   <p v-if="busy" role="status">{{ tr('處理中…') }}</p>

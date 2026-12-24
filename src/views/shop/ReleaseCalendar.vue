@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { tr } from '@/i18n'
 import { locale } from '@/i18n'
 import TranslationNotice from '@/components/TranslationNotice.vue'
@@ -28,7 +29,7 @@ watch([start, locale], load, { immediate: true })
   <p class="downloads"><a :href="publicIcsUrl(start, months)" download>{{ tr('下載行事曆（.ics）') }}</a>
    <template v-if="store.profile"> {{ tr('・') }} <a :href="privateIcsUrl(start, months)" download>{{ tr('下載含我的預購期限的行事曆（含個人資料，請勿分享）') }}</a></template></p>
   <p v-if="error" class="shop-error" role="alert">{{ error }} <button class="link-btn" @click="load">{{ tr('重新載入') }}</button></p>
-  <p v-else-if="!loading && !events.length" class="muted">{{ tr('這段期間沒有發售或預購事件。') }}</p>
+  <EmptyState v-else-if="!loading && !events.length" icon="calendar3">{{ tr('這段期間沒有發售或預購事件。') }}<template #actions><router-link class="shop-button" to="/shop/products">{{ tr('逛逛商品') }}</router-link></template></EmptyState>
   <section v-for="g in groups" :key="g.month"><h2>{{ g.month === '未定' ? tr('日期未定') : calendarMonth(g.month) }}</h2>
    <ul class="events"><li v-for="e in g.items" :key="e.type + e.id">
     <span class="type" :data-type="e.type">{{ tr(EVENT_LABELS[e.type]) || e.type }}</span>
