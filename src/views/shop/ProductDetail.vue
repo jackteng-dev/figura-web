@@ -8,7 +8,6 @@ import FavoriteButton from './FavoriteButton.vue'
 import ProductAlertPanel from './ProductAlertPanel.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import ProductGallery from './ProductGallery.vue'
-import ProductModelViewer from './ProductModelViewer.vue'
 import {publicGallery,type GalleryImage} from '@/api/gallery'
 import ProductCard from './ProductCard.vue'
 import ProductReviews from './ProductReviews.vue'
@@ -146,10 +145,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
   <template v-else-if="product">
     <article class="product-detail">
       <div class="gallery">
-        <ProductModelViewer v-if="product.model" :key="product.id + product.model.id" :model="product.model" :title="product.title">
-          <ProductGallery :product-id="product.id" :image="product.image" :category="product.category" :images="galleryImages" :error="galleryError" />
-        </ProductModelViewer>
-        <ProductGallery v-else :product-id="product.id" :image="product.image" :category="product.category" :images="galleryImages" :error="galleryError" />
+        <ProductGallery :product-id="product.id" :image="product.image" :category="product.category" :images="galleryImages" :error="galleryError" />
       </div>
 
       <div class="buy">

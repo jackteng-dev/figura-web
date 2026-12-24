@@ -64,8 +64,8 @@ onMounted(() => load())
       <h1 class="home-title">{{ tr('讓喜歡的角色，走進你的日常') }}<span>{{ tr('PVC・GK・可動模型與景品，現貨與預購一次看齊') }}</span></h1>
       <p v-if="hasGeneratedProducts" class="catalog-notice">
         <strong>{{ tr('AI 生成商品') }}</strong>
-        <span v-if="isGeneratedCatalog">{{ tr('本站商品名稱、系列與圖片皆由 AI 生成。圖片採公仔渲染風格，非實物攝影或可操作的 3D 模型。價格與庫存僅供商店功能展示。') }}</span>
-        <span v-else>{{ tr('本站包含 AI 生成的虛構展示商品；相關商品名稱、系列與圖片以商品說明標示為準。AI 圖片非實物攝影或可操作的 3D 模型，相關價格與庫存僅供功能展示。') }}</span>
+        <span v-if="isGeneratedCatalog">{{ tr('本站商品名稱、系列與圖片皆由 AI 生成。圖片為公仔示意圖，價格與庫存僅供展示。') }}</span>
+        <span v-else>{{ tr('本站包含 AI 生成的虛構商品，詳見各商品說明。相關圖片為示意圖，價格與庫存僅供展示。') }}</span>
       </p>
     </header>
     <div v-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load(true)">{{ tr('重新載入') }}</button></div>

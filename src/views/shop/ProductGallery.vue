@@ -20,7 +20,7 @@ function close(){dialog.value?.close();opener.value?.focus()}
  <section class="product-gallery" :aria-label='tr("商品展示圖片")' @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
   <button ref="opener" class="expand" :disabled="!current" :aria-label='tr("放大商品圖片")' @click="dialog?.showModal()" @touchstart.passive="touchStart" @touchend.passive="touchEnd"><ProductCover :image="current" :category="category" eager priority sizes="(max-width: 800px) 94vw, 560px"/><span v-if="current">{{ tr("點擊放大") }}</span></button>
   <p v-if="error" class="gallery-note" role="status">{{ tr("{value} 目前仍可查看主圖。", { value: toDisplayString(error) }) }}</p>
-  <p v-if="includesAi" class="gallery-note">{{ tr("AI 生成示意圖，非實物攝影；此圖組不代表可操作的 3D 模型。") }}</p>
+  <p v-if="includesAi" class="gallery-note">{{ tr("AI 生成示意圖，非實物攝影。") }}</p>
   <div v-if="images.length>1" class="thumbnails" :aria-label='tr("選擇圖片")'>
    <button v-for="(image,i) in images" :key="image.id" :aria-label="tr('商品圖片 {index}', {index: i+1})" :aria-pressed="index===i" @click="index=i"><ProductCover :image="image" sizes="80px"/><small>{{ tr(imageTypeLabel[image.type]) }}</small></button>
   </div>

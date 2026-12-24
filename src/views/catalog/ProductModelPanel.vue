@@ -101,7 +101,7 @@ function cancelEdit() { if (!props.disabled && !frozen.value) resetForm() }
 <template>
   <section v-if="has('models.read')" class="product-models">
     <h3>{{ tr('3D 模型') }}</h3>
-    <p>{{ tr('只接受單一 .glb（≤15 MB）；上傳建立草稿。啟用後可於商品頁預覽。') }}</p>
+    <p>{{ tr('每次可上傳一個 .glb 檔案（上限 15 MB）建立草稿。商品頁已暫停 3D 與 AR 展示，已啟用的模型仍可能公開下載。') }}</p>
     <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
     <p v-if="notice" class="alert alert-success" role="status">{{ notice }}</p>
     <p v-if="busy" role="status">{{ tr('處理中，請等待完成後再切換或新增商品。') }}</p>

@@ -304,7 +304,7 @@ try {
       const b = await stock(p.skus[0].id)
       if (!b.initialized) await post(staff, '/admin/inventory/initializations', { ...command(b.inventory.version), skuId: p.skus[0].id })
       assert.equal((await stock(p.skus[0].id)).inventory.quantity, 40)
-      // Generate a real PNG in the browser so fallback verifies an image, not a placeholder.
+      // Generate a real PNG in the browser so gallery checks verify an image, not a placeholder.
       const png = await staff.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#2255aa'; x.fillRect(0, 0, 64, 64); return c.toDataURL('image/png').split(',')[1] })
       const cur = await get(staff, `/admin/products/${p.id}`)
       must(await multipart(staff, `/admin/products/${p.id}/image`, { name: 'synthetic.png', type: 'image/png', base64: png }, { requestId: uuid(), expectedVersion: cur.version, alt: note }))
@@ -722,7 +722,7 @@ try {
     const result = await clickJson(staff, `/admin/products/${fixtures.products[0].id}/models`, () => panel.getByRole('button', { name: '上傳模型', exact: true }).click())
     fixtures.models.push(result.current); assert.equal(result.current.status, 'DRAFT'); assert.equal(result.current.sourceType, 'SELF_MADE'); assert.equal(result.current.aiGenerated, false)
   })
-  await step('14 員工確認權利、啟用；商品預覽 model-viewer 真正載入（UI＋API）', staff, async () => {
+  await step('14 員工確認權利、啟用，商品 API 保留模型（UI＋API）', staff, async () => {
     const model = need(fixtures.models[0], 'model draft'), panel = staff.locator('.product-models')
     await panel.getByRole('button', { name: '編輯模型草稿', exact: true }).click()
     await panel.getByLabel('我確認本店有權公開此模型').check()
@@ -730,12 +730,9 @@ try {
     assert(patched.current.rightsConfirmedBy != null)
     const active = await clickJson(staff, `/admin/products/${model.productId}/models/${model.id}/activate`, () => panel.getByRole('button', { name: '啟用', exact: true }).click())
     assert.equal(active.current.status, 'ACTIVE')
-    await goto(page, `/shop/products/${model.productId}?lang=zh-Hant`)
-    await page.getByRole('button', { name: '3D 檢視', exact: true }).click(); await page.locator('model-viewer').waitFor()
-    await page.waitForFunction(() => document.querySelector('model-viewer')?.loaded === true, null, { timeout: 30000 })
-    assert.equal(await page.getByText('此裝置無法顯示 3D 模型', { exact: true }).count(), 0)
-    await page.screenshot({ path: path.join(OUT, 'model-loaded.png'), fullPage: true })
-    evidence.model = { id: model.id, loaded: true, realScale: false, arEnabled: false }
+    const product = await get(page, `/catalog/products/${model.productId}`)
+    assert.equal(product.model?.id, model.id)
+    evidence.model = { id: model.id, status: active.current.status, arEnabled: active.current.arEnabled }
   })
   await step('14 壞 GLB 上傳必須被拒、版本數不增加（API）', staff, async () => {
     const product = fixtures.products[0].id, before = await get(staff, `/admin/products/${product}/models`)
@@ -743,18 +740,29 @@ try {
     assert([400, 422].includes(r.status), `broken GLB should be rejected, got ${r.status}`)
     assert.equal((await get(staff, `/admin/products/${product}/models`)).length, before.length)
   })
-  await step('14 注入模型下載失敗→實際圖片退回（UI；本機故障注入）', page, async () => {
-    const model = need(fixtures.models[0], 'active model'), pattern = '**/api/catalog/products/*/model/*'
-    const fault = r => r.abort('failed')
-    await page.route(pattern, fault)
+  await step('14 即使模型已啟用，商品頁也只展示可放大的圖片（UI）', page, async () => {
+    const model = need(fixtures.models[0], 'active model')
+    const downloads = []
+    const track = request => {
+      if (new URL(request.url()).pathname.includes('/model/')) downloads.push(request.url())
+    }
+    page.on('request', track)
     try {
       await goto(page, `/shop/products/${model.productId}?lang=zh-Hant`)
-      await page.getByRole('button', { name: '3D 檢視', exact: true }).click()
-      await page.getByText('此裝置無法顯示 3D 模型', { exact: true }).waitFor()
-      assert.equal(await page.locator('model-viewer').count(), 0)
-      const image = page.locator('.model-media img').first(); await image.waitFor()
-      assert(await image.evaluate(i => i.complete && i.naturalWidth > 0), 'fallback image did not load')
-    } finally { await page.unroute(pattern, fault) }
+      const gallery = page.locator('.product-gallery')
+      const image = gallery.locator('.expand img')
+      await image.waitFor()
+      await image.evaluate(i => i.decode())
+      assert.equal(await page.locator('model-viewer, .model-media').count(), 0)
+      assert.equal(await page.getByRole('button', { name: /3D 檢視|以 AR 檢視/ }).count(), 0)
+      await gallery.locator('.expand').click()
+      await gallery.locator('dialog[open] img').evaluate(i => i.decode())
+      await gallery.locator('dialog .close').click()
+      await gallery.locator('dialog').waitFor({ state: 'hidden' })
+      assert.deepEqual(downloads, [])
+      await page.screenshot({ path: path.join(OUT, 'gallery-only.png'), fullPage: true })
+      evidence.model.galleryOnly = true
+    } finally { page.off('request', track) }
   })
 
   await step('15 AI 狀態、智慧搜尋 fallback 與模式紀錄（UI＋API）', staff, async () => {
