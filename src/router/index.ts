@@ -39,8 +39,8 @@ const router = createRouter({ history: createWebHistory(), routes: [
     { path: 'reset-password', component: () => import('@/views/shop/CustomerResetPassword.vue'), meta: { public: true } },
     { path: 'verify-email', component: () => import('@/views/shop/CustomerVerifyEmail.vue'), meta: { public: true } },
     { path: 'account', component: () => import('@/views/shop/CustomerAccount.vue') },
-    { path: 'account/security', component: () => import('@/views/shop/AccountSecurity.vue') },
-    { path: 'account/privacy', component: () => import('@/views/shop/AccountPrivacy.vue') },
+    { path: 'account/security', component: () => import('@/views/shop/AccountSecurity.vue'), meta: { personalAccount: true } },
+    { path: 'account/privacy', component: () => import('@/views/shop/AccountPrivacy.vue'), meta: { personalAccount: true } },
     { path: 'coupons', component: () => import('@/views/shop/CustomerCoupons.vue') },
     { path: 'member', component: () => import('@/views/shop/CustomerMember.vue') },
     { path: 'invoice-settings', component: () => import('@/views/shop/InvoiceSettings.vue') },
@@ -134,7 +134,11 @@ router.beforeEach(async (to, from) => {
   if (to.meta.audience === 'customer') {
     if (to.meta.public) return true
     const customer = useCustomerStore()
-    try { customer.profile = await getCustomer(); return true }
+    try {
+      customer.profile = await getCustomer()
+      if (to.meta.personalAccount && customer.profile.sharedDemo) return '/shop/account'
+      return true
+    }
     catch (error) {
       // Refused for maintenance (refresh blocked): keep the session and stay; the banner explains.
       if (isMaintenanceError(error)) return true

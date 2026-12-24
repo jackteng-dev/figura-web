@@ -18,7 +18,11 @@ async function logout() { if(pending.value)return;pending.value=true;error.value
 </script>
 <template>
  <section class="shop-panel"><h1>{{ tr("我的會員資料") }}</h1>
- <dl class="contact">
+ <div v-if="store.profile?.sharedDemo" class="shared-note" role="note">
+   <strong>{{ tr("共用訪客帳號") }}</strong>
+   <p>{{ tr("其他訪客也能看到這個帳號的資料，請勿填寫真實個資。要體驗雙因素驗證或管理個人資料，請先登出，再使用自己的會員帳號。") }}</p>
+ </div>
+ <dl v-else class="contact">
   <template v-if="store.profile?.email"><dt>Email</dt><dd><span data-testid="member-username">{{ store.profile.email }}</span> <span :class="['badge', store.profile.emailVerified ? 'ok' : 'todo']" data-testid="email-status">{{ store.profile.emailVerified ? tr('已驗證') : tr('未驗證') }}</span>
    <button v-if="!store.profile.emailVerified" type="button" class="link-btn" :disabled="resending" @click="resend">{{ tr("重寄驗證信") }}</button></dd></template>
   <template v-if="store.profile?.phone"><dt>{{ tr("手機") }}</dt><dd>{{ store.profile.phone }}</dd></template>
@@ -43,16 +47,18 @@ async function logout() { if(pending.value)return;pending.value=true;error.value
    <li><router-link to="/shop/support">{{ tr("客服中心 →") }}</router-link></li>
   </ul></section>
   <section class="account-group"><h2>{{ tr("帳號與隱私") }}</h2><ul>
-   <li><router-link to="/shop/account/security">{{ tr("帳號安全（雙因素驗證、登入裝置）") }}</router-link></li>
-   <li><router-link to="/shop/account/privacy">{{ tr("隱私與個人資料") }}</router-link></li>
+   <li v-if="!store.profile?.sharedDemo"><router-link to="/shop/account/security">{{ tr("帳號安全（雙因素驗證、登入裝置）") }}</router-link></li>
+   <li v-if="!store.profile?.sharedDemo"><router-link to="/shop/account/privacy">{{ tr("隱私與個人資料") }}</router-link></li>
    <li><router-link to="/shop/invoice-settings">{{ tr("發票設定（模擬）→") }}</router-link></li>
    <li><router-link to="/shop/invoices">{{ tr("我的發票（模擬）→") }}</router-link></li>
   </ul></section>
  </nav>
  <button class="shop-button" style="margin-top:24px;background:#4b5060" :disabled="pending" @click="logout">{{ tr("登出會員") }}</button></section>
- <LinkedAccounts />
+ <LinkedAccounts v-if="store.profile && !store.profile.sharedDemo" />
 </template>
 <style scoped>
+.shared-note{background:#f2f4fa;color:#1b1f3b;padding:16px;border-radius:12px}
+.shared-note p{margin:6px 0 0;font-size:14px;line-height:1.6}
 .contact{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 16px;font-size:14px}.contact dt{color:#4b5060}.contact dd{margin:0;overflow-wrap:anywhere}
 .badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:6px}.badge.ok{background:#e8eefc;color:#1e3a8a}.badge.todo{background:#fff1e8;color:#9a3412}
 .link-btn{border:0;background:transparent;color:#1d4ed8;text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:4px;margin-left:4px}.link-btn:disabled{opacity:.5}

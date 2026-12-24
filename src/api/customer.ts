@@ -3,7 +3,7 @@ import { clearCsrfToken, getCsrfToken } from '@/api/csrf'
 import { MAINTENANCE_CODE, isMaintenance, noteMaintenance, noteWriteSucceeded, writeBlocked } from '@/utils/maintenance'
 // email／phone／emailVerified 為 V19 新增；舊帳號（只有帳號名稱）可能為 null／false
 /** 本人資料：會員 ID、Email、手機與驗證狀態（沒有帳號名稱或暱稱）。 */
-export interface CustomerView { id: string; createdAt: string; email: string | null; phone: string | null; emailVerified: boolean }
+export interface CustomerView { id: string; createdAt: string; email: string | null; phone: string | null; emailVerified: boolean; sharedDemo?: boolean }
 /** 台灣手機正規化為 09xxxxxxxx，規則與後端 CustomerPayloads.normalizePhone、App identity.dart 相同；不合法回傳 null。 */
 export function normalizePhone(raw: string): string | null {
   let d = raw.replace(/[\s\-()]/g, '')

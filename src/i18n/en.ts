@@ -3566,5 +3566,7 @@ export default {
   "m3567": "Try the guest account",
   "m3568": "Shared demo accounts reset daily. Please use fictional details only.",
   "m3569": "Use your own account",
-  "m3570": "Your cart and favorites will be visible to others on this shared account. Continue?"
+  "m3570": "Your cart and favorites will be visible to others on this shared account. Continue?",
+  "m3571": "Shared guest account",
+  "m3572": "Other visitors can see this account’s data. Do not enter personal details. To try two-factor authentication or manage your data, sign out and use your own account."
 }
