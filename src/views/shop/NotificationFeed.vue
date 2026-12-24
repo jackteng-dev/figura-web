@@ -25,6 +25,7 @@ const group = ref<InboxGroup>('ALL')
 const available = computed(() => (Object.keys(groups) as InboxGroup[]).filter(k => k !== 'SECURITY' || !shared.value))
 const size = props.compact ? 4 : 15
 const items = ref<Notice[]>([]), total = ref(0), page = ref(1), onlyUnread = ref(false)
+const requestedPage = ref(1)
 const loading = ref(false), error = ref(''), start = ref<HTMLElement>()
 const now = ref(new Date())
 const periods = computed(() => {
@@ -51,6 +52,7 @@ const current = () => !!owner && customer.profile?.id === owner && !disposed
 let disposed = false
 async function load(p = page.value) {
   if (busy.value || !current()) return
+  requestedPage.value = p
   loading.value = true; error.value = ''
   try {
     let result = await inbox(p, size, onlyUnread.value, group.value)
@@ -113,14 +115,15 @@ async function readAll() {
   if (!readPending.value) { emit('lock', false); await load(1) }
 }
 const canLeave = () => !reading.value && (!readPending.value || window.confirm(tr('標記結果未確認，離開將遺失原操作編號。確定離開？')))
+defineExpose({ canLeave })
 onBeforeRouteLeave(canLeave)
 onBeforeRouteUpdate(() => !props.compact || canLeave())
 const guardUnload = (e: BeforeUnloadEvent) => { if (readPending.value) { e.preventDefault(); e.returnValue = '' } }
 window.addEventListener('beforeunload', guardUnload)
 onBeforeUnmount(() => window.removeEventListener('beforeunload', guardUnload))
 let clock: ReturnType<typeof setInterval>
+void load(1)
 onMounted(() => {
-  void load(1)
   clock = setInterval(() => { now.value = new Date() }, 60000)
 })
 onBeforeUnmount(() => { disposed = true; clearInterval(clock) })
@@ -138,7 +141,7 @@ onBeforeUnmount(() => { disposed = true; clearInterval(clock) })
       </button>
     </div>
     <div v-if="!compact" class="groups" role="group" :aria-label="tr('通知分類')">
-      <button v-for="key in available" :key="key" type="button" :aria-label="tr(groups[key])" :aria-pressed="group === key" :disabled="busy" @click="change(key)">
+      <button v-for="key in available" :key="key" type="button" :aria-label="key === 'ALL' && unreadCount ? tr(groups[key]) + tr('，未讀') + unreadCount + tr('則') : tr(groups[key])" :aria-pressed="group === key" :disabled="busy" @click="change(key)">
         <span class="full">{{ tr(groups[key]) }}</span><span class="short">{{ tr(shortNames[key]) }}</span><span class="group-badge" v-if="key === 'ALL' && unreadCount">{{ unreadCount }}</span>
       </button>
     </div>
@@ -149,8 +152,8 @@ onBeforeUnmount(() => { disposed = true; clearInterval(clock) })
       </button>
     </div>
     <p v-if="readMsg" class="status" role="status">{{ readMsg }}</p>
-    <p v-if="loading" class="status" role="status">{{ tr('正在載入通知…') }}</p>
-    <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="text-action" @click="load()">{{ tr('重新載入') }}</button></div>
+    <p v-if="loading" :class="items.length ? 'visually-hidden' : 'status'" role="status">{{ tr('正在載入通知…') }}</p>
+    <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="text-action" @click="load(requestedPage)">{{ tr('重新載入') }}</button></div>
     <div v-else-if="!items.length" class="nothing">
       <i class="bi bi-bell" aria-hidden="true"></i>
       <strong>{{ onlyUnread ? tr('沒有未讀通知。') : tr('目前沒有通知') }}</strong>
@@ -158,8 +161,8 @@ onBeforeUnmount(() => { disposed = true; clearInterval(clock) })
       <router-link v-if="!compact && group === 'ALL' && !onlyUnread" to="/shop/products">{{ tr('瀏覽商品') }} →</router-link>
     </div>
     <template v-for="[day, notices] in periods" :key="day">
-      <h2 v-if="day && !loading" class="day">{{ tr(day) }}</h2>
-      <ul v-if="!loading" class="notice-list">
+      <h2 v-if="day" class="day">{{ tr(day) }}</h2>
+      <ul class="notice-list" :aria-busy="loading">
         <li v-for="n in notices" :key="n.id" :class="{ unread: !n.readAt }">
           <button type="button" class="entry" :disabled="busy || (!!n.readAt && !noticeTarget(n))" @click="open(n)">
             <span class="cat">{{ tr(noticeLabel(n.kind, n.category)) }}</span>
@@ -200,6 +203,7 @@ onBeforeUnmount(() => { disposed = true; clearInterval(clock) })
 .toolbar input { width: 18px; height: 18px; accent-color: var(--navy); }
 .day { font-size: 14px; color: var(--muted); font-weight: 700; margin: 12px 0 8px; }
 .notice-list, .nothing { list-style: none; padding: 0; margin: 0; background: white; border-radius: 16px; border: 1px solid var(--line); }
+.notice-list[aria-busy=true] { opacity: .55; }
 .notice-list li + li { border-top: 1px solid var(--line); }
 .notice-list li:first-child, .notice-list li:first-child .entry { border-top-left-radius: inherit; border-top-right-radius: inherit; }
 .notice-list li:last-child, .notice-list li:last-child .entry { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }

@@ -8,14 +8,17 @@ import NotificationFeed from './NotificationFeed.vue'
 const route = useRoute()
 const emit = defineEmits<{ open: [] }>()
 const root = ref<HTMLElement>(), trigger = ref<HTMLButtonElement>()
+const feed = ref<InstanceType<typeof NotificationFeed>>()
 const expanded = ref(false), locked = ref(false)
 function close(restore = false) {
-  if (!expanded.value || locked.value) return
+  if (!expanded.value) return
+  if (locked.value && (!restore || !feed.value?.canLeave())) return
+  locked.value = false
   expanded.value = false
   if (restore) trigger.value?.focus()
 }
 function toggle() {
-  if (expanded.value) return close()
+  if (expanded.value) return close(true)
   emit('open')
   if (route.path === '/shop/notifications') {
     const feed = document.querySelector<HTMLElement>('#shop-main .inbox')
@@ -47,7 +50,7 @@ onBeforeUnmount(() => {
       <span v-if="unreadCount" class="badge-count"><span class="visually-hidden">{{ tr('，未讀') }}</span>{{ unreadCount > 99 ? '99+' : unreadCount }}<span class="visually-hidden">{{ tr('則') }}</span></span>
     </button>
     <div v-if="expanded" id="notice-preview" class="preview">
-      <NotificationFeed compact @lock="locked = $event" />
+      <NotificationFeed ref="feed" compact @lock="locked = $event" />
       <router-link class="more" to="/shop/notifications">{{ tr('查看全部通知') }} →</router-link>
     </div>
   </div>

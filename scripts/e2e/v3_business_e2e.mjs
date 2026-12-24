@@ -776,7 +776,11 @@ try {
     evidence.ai = { enabled: status.enabled, mode: search.mode, fallbackReason: search.fallbackReason || null }
   })
   await step('16 交易通知中心、未設定推播不可用、未設定 OAuth 不顯示按鈕（UI＋API）', page, async () => {
-    await goto(page, '/shop/notifications?lang=zh-Hant')
+    await goto(page, '/shop/account?lang=zh-Hant')
+    await page.locator('.bell-trigger').click()
+    await page.locator('#notice-preview .entry').first().waitFor()
+    await page.getByRole('link', { name: /查看全部通知/ }).click()
+    await page.getByRole('button', { name: '訂單物流', exact: true }).click()
     const notices = await get(page, '/customer/notifications?page=1&pageSize=50')
     const own = notices.items.find(n => fixtures.orders.includes(n.orderId)); need(own, 'transaction notification for this run')
     // Unread titles carry a visually-hidden "（未讀）" inside the same span, so match the title span by substring.
