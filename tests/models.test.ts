@@ -1,8 +1,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { MAX_MODEL_BYTES, modelFileError, modelMb, modelLicenseLink, buildModelMeta, buildModelPatch, modelMetaError, modelKeepsRequestId, createModelCommandStore } from '../src/utils/models.ts'
 
 const header = new Uint8Array([0x67, 0x6c, 0x54, 0x46])
+
+test('storefront keeps the image gallery independent of active 3D models while previews are paused', () => {
+  const shopView = (name: string) => readFileSync(new URL(`../src/views/shop/${name}.vue`, import.meta.url), 'utf8')
+  const detail = shopView('ProductDetail')
+  assert.match(detail, /<ProductGallery\b/)
+  for (const source of [detail, shopView('ProductGallery')]) {
+    assert.doesNotMatch(source, /ProductModelViewer|model-viewer|product\??\.model\b|3D 檢視|以 AR 檢視/)
+  }
+})
+
 const meta = { sourceType: 'SELF_MADE' as const, licenseName: ' 授權 ', licenseUrl: ' https://example.com/license ', attribution: ' 作者 ', aiGenerated: false, note: ' 備註\n保留換行 ' }
 
 test('GLB client check requires extension, inclusive 15 MiB bound and glTF magic', () => {

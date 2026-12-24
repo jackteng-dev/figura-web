@@ -4,7 +4,7 @@
 
 ProductDetail 一律使用 ProductGallery，展示資料重新建立或後台啟用模型也不會顯示檢視器。首頁及圖集保留 AI 示意圖說明，ProductModelPanel 提醒已啟用模型仍可能公開下載，繁中、英文、日文同步。保留 ProductModelViewer 原始碼、模型管理、API 與所有資料。未動鎖檔及舊素材。未來有對應商品的模型再評估重新接入，需同步調整 scripts/e2e/v3_business_e2e.mjs 第 14 步。
 
-npm test 116 項及 npm run build 通過，既有 simplebar、分包大小警告仍在。第 14 步改驗 API 保留啟用模型、商品圖片放大及無模型請求，通過語法檢查，未跑完整寫入流程。Windows Chrome 本機編譯檔搭展示站 API，桌面與 375px 模擬核對首頁、月梨信差圖片切換放大及管理員模型區，無下載模型。待獨立審查、同版驗證與自動更新後複測公開站，未測真機。
+tests/models.test.ts 加入前台無檢視器的防回歸檢查。npm test 117 項及 npm run build 通過，既有 simplebar、分包大小警告仍在。第 14 步改驗 API 保留啟用模型、商品圖片放大及無模型請求，通過語法檢查，未跑完整寫入流程。Windows Chrome 本機編譯檔搭展示站 API，桌面與 375px 模擬核對首頁、月梨信差圖片切換放大及管理員模型區，無下載模型。待獨立審查、同版驗證與自動更新後複測公開站，未測真機。
 
 ## 2026-12-24 後台導覽、手機卡片與操作說明
 

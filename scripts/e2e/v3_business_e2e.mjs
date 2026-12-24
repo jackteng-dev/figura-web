@@ -741,14 +741,14 @@ try {
     assert.equal((await get(staff, `/admin/products/${product}/models`)).length, before.length)
   })
   await step('14 即使模型已啟用，商品頁也只展示可放大的圖片（UI）', page, async () => {
-    const model = need(fixtures.models[0], 'active model')
+    const model = need(evidence.model, 'confirmed active public model')
     const downloads = []
     const track = request => {
       if (new URL(request.url()).pathname.includes('/model/')) downloads.push(request.url())
     }
     page.on('request', track)
     try {
-      await goto(page, `/shop/products/${model.productId}?lang=zh-Hant`)
+      await goto(page, `/shop/products/${fixtures.products[0].id}?lang=zh-Hant`)
       const gallery = page.locator('.product-gallery')
       const image = gallery.locator('.expand img')
       await image.waitFor()
@@ -761,7 +761,7 @@ try {
       await gallery.locator('dialog').waitFor({ state: 'hidden' })
       assert.deepEqual(downloads, [])
       await page.screenshot({ path: path.join(OUT, 'gallery-only.png'), fullPage: true })
-      evidence.model.galleryOnly = true
+      model.galleryOnly = true
     } finally { page.off('request', track) }
   })
 
