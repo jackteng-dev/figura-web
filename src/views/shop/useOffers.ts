@@ -14,7 +14,7 @@ export function useOffers(wallet = false) {
   const pending = ref<{ id: string; owner: string; requestId: string }>()
   let generation = 0
 
-  async function read(seq = ++generation) {
+  async function read(seq: number) {
     const [offers, owned] = await Promise.all([
       signedIn.value || wallet ? customerPromotions() : catalogPromotions(),
       wallet ? customerCoupons() : Promise.resolve([])
@@ -44,18 +44,27 @@ export function useOffers(wallet = false) {
     if (!customer.profile) { error.value = tr('登入會員已變更，請重新載入後核對優惠券。'); return }
     pending.value ??= { id: id!, owner: customer.profile.id, requestId: crypto.randomUUID() }
     if (pending.value.owner !== customer.profile.id) { error.value = tr('登入會員已變更，請重新載入後核對優惠券。'); return }
+    const seq = ++generation
     busy.value = true; error.value = ''; success.value = ''
     try {
       const result = await claimPromotion(pending.value.id, pending.value.requestId)
+      if (seq !== generation) return
       if (!validId(result?.id || '')) throw new Error(tr('無法判讀領券回應'))
       pending.value = undefined; success.value = tr('領券已確認，請於購物車結帳選用。')
-      try { await read() } catch { ready.value = false; error.value = tr('領券已確認，列表讀取失敗，請重新載入核對。') }
+      try { await read(seq) } catch {
+        if (seq !== generation) return
+        ready.value = false; error.value = tr('領券已確認，列表讀取失敗，請重新載入核對。')
+      }
     } catch (e) {
+      if (seq !== generation) return
       if (e instanceof CustomerApiError && [400, 403, 404, 409, 422].includes(e.status)) {
         pending.value = undefined; error.value = e.message
-        try { await read() } catch { ready.value = false; error.value += tr('；列表讀取失敗，請重新載入。') }
+        try { await read(seq) } catch {
+          if (seq !== generation) return
+          ready.value = false; error.value += tr('；列表讀取失敗，請重新載入。')
+        }
       } else error.value = tr('領券結果未確認，請重試原操作；重試會沿用相同操作編號。')
-    } finally { busy.value = false }
+    } finally { if (seq === generation) busy.value = false }
   }
   onBeforeRouteLeave(() => !pending.value || window.confirm(tr('領券結果尚未確認。離開會失去原操作，請先重試並核對優惠券。確定離開？')))
   watch(() => customer.profile?.id, () => {
@@ -65,6 +74,9 @@ export function useOffers(wallet = false) {
     coupons.value = []
     promotions.value = []
     if (pending.value) {
+      // An unresolved claim must never be retried under a different identity.
+      pending.value = undefined
+      busy.value = false
       error.value = tr('登入會員已變更，請重新載入後核對優惠券。')
       return
     }

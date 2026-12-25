@@ -377,6 +377,9 @@ try {
     const promo = fixtures.promotions.find(p => p.triggerMode === 'CLAIM')
     fixtures.coupon = await clickJson(page, `/customer/promotions/${promo.id}/claim`, () => card.getByRole('button', { name: '領取優惠券', exact: true }).click())
     assert.equal(fixtures.coupon.status, 'AVAILABLE')
+    const claimed = page.locator('.promo-card').filter({ has: page.getByRole('heading', { name: fixtures.claimName, exact: true }) })
+    await claimed.getByText('已領取', { exact: true }).waitFor()
+    assert.equal(await claimed.getByRole('button', { name: '領取優惠券' }).count(), 0)
   })
   await step('2 發放合成顧客購物金，核對餘額（API）', staff, async () => {
     const id = need(fixtures.customer?.id, 'new customer')
