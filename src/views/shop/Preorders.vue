@@ -105,7 +105,7 @@ onBeforeUnmount(() => { generation++; clearInterval(timer) })
     <article v-else-if="batch" class="batch-layout">
       <router-link class="gallery" :to="'/shop/products/' + batch.productId" :aria-label="tr('查看商品：{title}', { title: batch.productTitle })">
         <LoadingSkeleton v-if="loadingProduct" cards :rows="1" />
-        <ProductCover v-else :image="product?.image" :category="product?.category" eager />
+        <ProductCover v-else :image="product?.image" :category="product?.category" eager sizes="(max-width: 840px) min(94vw, 460px), min(48vw, 758px)" />
       </router-link>
       <div class="sheet">
         <div class="badges">
@@ -221,7 +221,7 @@ onBeforeUnmount(() => { generation++; clearInterval(timer) })
 .pre-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:22px; }
 .paging { margin-top:28px; justify-content:center; }
 .paging button:disabled { opacity:.55; cursor:default; }
-.batch-layout { display:grid; grid-template-columns:1fr 1.08fr; gap:24px; align-items:start; }
+.batch-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); gap:24px; align-items:start; }
 .gallery { display:block; border-radius:16px; overflow:hidden; background:white; aspect-ratio:1; }
 .sheet { background:white; padding:clamp(20px,3vw,36px); border-radius:16px; overflow-wrap:anywhere; }
 .badges { gap:6px; margin-bottom:15px; }

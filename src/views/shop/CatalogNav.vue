@@ -110,7 +110,7 @@ onBeforeUnmount(() => {
 .shop-cats-row button.drop { padding:0 12px 5px 6px; font-size:18px; }
 .shop-cats-row button:is(.on,:hover,[aria-expanded=true]) { color:var(--yellow); }
 .shop-cats-row button.on { box-shadow:inset 0 -3px var(--yellow); }
-.directory { position:absolute; top:100%; left:max(12px, (100% - 1272px) / 2); width:min(840px, 100% - 24px); max-height:55dvh; overflow:auto;
+.directory { position:absolute; top:100%; left:var(--shop-inset); width:min(840px, 100% - 2 * var(--shop-gutter)); max-height:55dvh; overflow:auto;
   background:white; padding:24px; display:flex; gap:16px; border-radius:0 0 16px 16px; box-shadow:0 12px 32px #141c3f29; }
 section { flex:1; min-width:0; }
 h2 { font-size:14px; font-weight:700; color:var(--muted); padding:0 10px 10px; margin:0 0 6px; border-bottom:1px solid var(--line); grid-column:1/-1; }

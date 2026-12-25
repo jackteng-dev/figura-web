@@ -1,4 +1,9 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-26 商店跨頁寬度與商品欄數
+
+ShopLayout 共用 1648px 外框，桌面單側留白 24px，導覽、分類選單、購物保障與頁尾跟著外框對齊。路由 meta.wideStorefront 讓首頁、商品與圖搜、預購、行事曆、優惠活動使用寬版，保留登入、會員與結帳各自原本的內容限制。769–1279px 收合會員與語系設定，仍顯示搜尋框和購物車。ProductList 篩選結果可用寬度達 1080px 時一排五款，預購仍為每頁 12 款、桌面最多四欄。ProductGallery 與預購詳情依顯示寬度選圖。未改後端、資料、權限、package-lock.json 或 src/assets/。
+
+npm test 150 項及 npm run build 通過，仍有 SimpleBar、分包大小提示。Windows Chrome 可見視窗獨立設定檔，本機 dist 配展示 API，桌面及模擬手機切頁比對頁首、導覽與頁尾，涵蓋 320–2560px 多個寬度。另測平板選單、英日文頁首、分類、商品、預購、月曆與手機清單、優惠及展示帳號登入、會員、結帳頁與登出。未送單，未測手機真機。下一步依同一提交驗證與獨立審查結果快轉，待自動部署後以 devflow/local/fig-ui-1224/width.cjs live 複驗。
 ## 2026-12-26 首頁完整公仔拆解
 
 CollectionHero 與 collectionStage 改為預設顯示完整公仔。figureRig 共用網格、分件位移和導引線，catFigure、sealFigure、camelFigure 建立杏燈巡夜貓 10 件、苔航引水員 8 件、砂鐘小駝 12 件。可轉動、切換正背面、放大、逐步拆裝，保留配件特寫及點燈、磁針、翻轉，切換商品時回到組合狀態。同步繁中、英文、日文。這是依商品圖設計的互動概念模型，未推定實體內構、未替其他商品套用通用公仔。無後端、依賴、package-lock.json、src/assets/ 或資料變更。

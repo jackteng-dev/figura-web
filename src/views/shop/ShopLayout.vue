@@ -76,7 +76,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="shop-shell" :class="{ 'home-page': route.path === '/shop' || route.path === '/shop/' }">
+  <div class="shop-shell">
     <a class="skip-link" href="#shop-main">{{ tr("跳到主要內容") }}</a>
     <div class="shop-notice">{{ tr("現貨下單保留庫存 30 分鐘・預購截單前保留配額") }}<span class="hide-sm">{{ tr("・本站付款與配送為模擬演練，不會實際收款") }}</span></div>
 
@@ -122,7 +122,10 @@ onMounted(() => {
     </header>
 
     <ImageSearchDialog v-if="imageModal" />
-    <main id="shop-main" class="shop-main" :class="{ 'account-area': ['/shop/account', '/shop/member', '/shop/favorites', '/shop/coupons'].includes(route.path) }" @click="mobilePanel = null"><router-view /></main>
+    <main id="shop-main" class="shop-main" :class="{
+      'wide-area': route.meta.wideStorefront,
+      'account-area': ['/shop/account', '/shop/member', '/shop/favorites', '/shop/coupons'].includes(route.path.replace(/\/$/, ''))
+    }" @click="mobilePanel = null"><router-view /></main>
 
     <section class="shop-trust" :aria-label='tr("購物保障")'>
       <div><span class="ico blue" aria-hidden="true">{{ tr("展示") }}</span><span><b>{{ tr("AI 虛構商品") }}</b><br>{{ tr("圖片與價格僅供購物體驗") }}</span></div>
@@ -153,7 +156,11 @@ onMounted(() => {
 
 <style>
 /* ===== Figura 商店主題（B 熱血玩具屋）。全部以 .shop-shell 為範圍，避免影響員工後台。 ===== */
+html:has(.shop-shell) { scrollbar-gutter: stable; }
 .shop-shell {
+  --shop-frame: 1648px;
+  --shop-gutter: 24px;
+  --shop-inset: max(var(--shop-gutter), (100% - var(--shop-frame)) / 2 + var(--shop-gutter));
   --ink: #15161a; --muted: #4b5060; --subtle: #6b7080; --line: #e3e5ec; --bg: #f3f4f8; --card: #fff;
   --navy: #1b1f3b; --yellow: #ffd23f; --orange: #c2410c; --orange-soft: #fff1e8; --orange-ink: #9a3412;
   --blue: #1d4ed8; --blue-soft: #e8eefc; --blue-ink: #1e3a8a; --danger: #8a1c1c; --danger-soft: #fdecec;
@@ -171,7 +178,7 @@ onMounted(() => {
 .shop-notice { background: var(--yellow); color: var(--ink); font-size: 13px; font-weight: 700; text-align: center; padding: 8px 16px; }
 
 .shop-header { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
-.shop-header-row { position: relative; max-width: 1320px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.shop-header-row { position: relative; max-width: var(--shop-frame); margin: 0 auto; padding: 14px var(--shop-gutter); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .shop-shell .shop-logo { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 .shop-logo-mark { width: 40px; height: 40px; background: var(--navy); color: var(--yellow); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; }
 .shop-logo-text { font-weight: 900; font-size: 24px; letter-spacing: .5px; }
@@ -197,29 +204,29 @@ onMounted(() => {
 .cart-count { background: #fff; color: #9a3412; font-size: 12px; font-weight: 900; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
 
 .shop-cats { background: var(--navy); }
-.shop-cats-row { max-width: 1320px; margin: 0 auto; padding: 0 16px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.shop-cats-row { max-width: var(--shop-frame); margin: 0 auto; padding: 0 calc(var(--shop-gutter) - 14px); display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .shop-cats-row::-webkit-scrollbar { display: none; }
 .shop-shell .shop-cats a { color: #fff; font-size: 15px; padding: 13px 14px; white-space: nowrap; }
 .shop-shell .shop-cats a:hover { color: var(--yellow); }
 .shop-shell .shop-cats a.on { color: var(--yellow); font-weight: 700; box-shadow: inset 0 -3px 0 var(--yellow); }
 
-.shop-main { max-width: 1320px; margin: 0 auto; padding: 24px 24px 56px; min-height: 50vh; }
+.shop-main { max-width: 1320px; margin: 0 auto; padding: 24px var(--shop-gutter) 56px; min-height: 50vh; }
 
-.shop-trust { background: #fff; border-top: 1px solid var(--line); padding: 28px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; max-width: none; }
-.shop-trust > div { display: flex; gap: 12px; align-items: center; font-size: 14px; color: var(--muted); max-width: 320px; justify-self: center; width: 100%; }
+.shop-trust { background: #fff; border-top: 1px solid var(--line); padding: 28px var(--shop-inset); display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; max-width: none; }
+.shop-trust > div { display: flex; gap: 12px; align-items: center; font-size: 14px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
 .shop-trust b { color: var(--ink); }
 .shop-trust .ico { width: 44px; height: 44px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 900; }
 .shop-trust .ico.blue { background: var(--blue-soft); color: var(--blue); }
 .shop-trust .ico.orange { background: var(--orange-soft); color: var(--orange-ink); }
 
-.shop-footer { background: var(--navy); color: #c9cce0; padding: 36px 24px 28px; }
-.shop-footer-grid { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 24px; font-size: 14px; line-height: 2; }
+.shop-footer { background: var(--navy); color: #c9cce0; padding: 36px var(--shop-inset) 28px; }
+.shop-footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 24px; font-size: 14px; line-height: 2; }
 .shop-shell .shop-footer a { color: #c9cce0; }
 .shop-shell .shop-footer a:hover { color: #fff; }
 .foot-logo { color: #fff; font-weight: 900; font-size: 20px; }
 .foot-logo span, .foot-title { color: var(--yellow); }
 .foot-title { font-weight: 700; }
-.shop-shell .foot-note { max-width: 1320px; margin: 24px auto 0; font-size: 12px; color: #9aa0c4; }
+.shop-shell .foot-note { margin: 24px 0 0; font-size: 12px; color: #9aa0c4; }
 
 .shop-tabbar { display: none; }
 
@@ -254,10 +261,14 @@ onMounted(() => {
 
 .mobile-control { display:none; }
 #store-options { display:contents; }
-.home-page :is(.shop-main, .shop-header-row, .shop-cats-row, .shop-footer-grid, .foot-note) { max-width: 1648px; }
+.shop-main.wide-area { max-width: var(--shop-frame); }
 .shop-main.account-area { max-width: 1024px; }
 .account-area > .shop-panel { max-width: none; }
-@media (max-width: 768px) {
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .shop-header-row { column-gap: 12px; }
+  .shop-shell .member-link { padding-inline: 6px; }
+}
+@media (max-width: 1279px) {
   .shop-header:is(.show-search, .show-menu) { max-height:calc(100dvh - 75px); overflow-y:auto; }
   .mobile-control {
     display:inline-flex; align-items:center; justify-content:center; position:relative;
@@ -265,11 +276,20 @@ onMounted(() => {
   }
   .mobile-control[aria-expanded=true] { background:var(--blue-soft); }
   .mobile-control svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
-  .mobile-control.find { margin-left:auto; }
-  .shop-header:not(.show-search) .shop-search, .shop-header:not(.show-menu) .shop-member,
+  .shop-header:not(.show-menu) .shop-member,
   .shop-header:not(.show-menu) #store-options { display:none; }
   .show-menu #store-options, .show-menu .shop-member { display:flex; order:3; flex:1 1 100%; gap:8px; flex-wrap:wrap; }
   .show-menu .shop-member .member-link { display:flex; align-items:center; min-height:44px; padding-inline:12px; background:var(--bg); }
+}
+@media (min-width: 769px) and (max-width: 1279px) {
+  .mobile-control.find { display:none; }
+  .shop-header-row { column-gap: 12px; }
+  .shop-search { flex-basis: 260px; }
+}
+@media (max-width: 768px) {
+  .shop-shell { --shop-gutter: 16px; }
+  .mobile-control.find { margin-left:auto; }
+  .shop-header:not(.show-search) .shop-search { display:none; }
   .shop-cats-row { padding-inline:8px; }
   .shop-cats-row a { flex-shrink:0; }
   .shop-header .cart-link { min-height:42px; }
@@ -284,7 +304,7 @@ onMounted(() => {
   .shop-shell .hide-sm { display: none; }
   .shop-shell .member-link { padding: 8px; }
   .shop-shell .cart-link { padding: 8px 14px; }
-  .shop-main { padding: 16px 16px 40px; }
+  .shop-main { padding: 16px var(--shop-gutter) 40px; }
   .shop-shell h1 { font-size: 24px; }
   .shop-panel { padding: 24px 18px; }
   .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

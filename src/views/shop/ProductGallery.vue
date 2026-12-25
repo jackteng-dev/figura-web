@@ -28,7 +28,7 @@ watch(current,()=>lens.value=false)
 </script>
 <template>
  <section class="product-gallery" :aria-label='tr("商品展示圖片")' @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
-  <button ref="opener" class="expand" @pointermove="magnify" @pointerleave="lens=false" @pointercancel="lens=false" :disabled="!current" :aria-label='tr("放大商品圖片")' @click="lens=false;dialog?.showModal()" @touchstart.passive="touchStart" @touchend.passive="touchEnd"><ProductCover :image="current" :category="category" eager priority sizes="(max-width: 800px) 94vw, 560px"/><div v-if="lens && current" class="lens" aria-hidden="true"><img :src="current.url" alt=""></div><span v-if="current">{{ tr("點擊放大") }}</span></button>
+  <button ref="opener" class="expand" @pointermove="magnify" @pointerleave="lens=false" @pointercancel="lens=false" :disabled="!current" :aria-label='tr("放大商品圖片")' @click="lens=false;dialog?.showModal()" @touchstart.passive="touchStart" @touchend.passive="touchEnd"><ProductCover :image="current" :category="category" eager priority sizes="(max-width: 988px) 94vw, min(50vw, 786px)"/><div v-if="lens && current" class="lens" aria-hidden="true"><img :src="current.url" alt=""></div><span v-if="current">{{ tr("點擊放大") }}</span></button>
   <p v-if="error" class="gallery-note" role="status">{{ tr("{value} 目前仍可查看主圖。", { value: toDisplayString(error) }) }}</p>
   <p v-if="includesAi" class="gallery-note">{{ tr("AI 生成示意圖，非實物攝影。") }}</p>
   <div v-if="images.length>1" class="thumbnails" :aria-label='tr("選擇圖片")'>
