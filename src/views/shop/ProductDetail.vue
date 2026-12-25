@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { collectible, conceptMaterial, focusOrigin } from '@/utils/collectibleDisplay'
+import ProductCover from './ProductCover.vue'
 import { categoryLink, categoryName, conceptDescription } from '@/utils/shopCategories'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
@@ -28,6 +30,8 @@ const quantity=ref(1),adding=ref(false),message=ref(''),addError=ref(''),uncerta
 const galleryImages=ref<GalleryImage[]>([]),galleryError=ref('')
 // 規格表：只列出有資料的欄位；AI 概念商品的設定材質另列並標示為概念設定，不當作製造規格
 const isAiConcept = computed(() => product.value?.contentOrigin === 'AI_CONCEPT' || !!product.value?.description.startsWith('AI 生成概念圖｜展示商品'))
+const design = computed(() => product.value && collectible(product.value))
+const showWhole = ref(false)
 const specRows = computed(() => {
   const p = product.value; if (!p) return [] as { k: string; v: string }[]
   const s = p.specs
@@ -35,6 +39,8 @@ const specRows = computed(() => {
   const rows: [string, string | null | undefined][] = [
     [tr('角色'), s?.characterName], [tr('作品／系列'), p.work], [tr('品牌'), p.brand], [tr('製造商'), s?.manufacturer], [tr('分類'), categoryName(p.category)],
     [tr('商品類型'), s?.productType ? tr(TYPE_LABELS[s.productType] || s.productType) : null], [tr('比例'), s?.scale ? tr(scaleLabel(s.scale)) : null],
+    [tr('設定高度'), design.value && tr('約 {cm} 公分', { cm: design.value.cm })],
+    [tr('設定材質（概念）'), design.value && conceptMaterial(design.value)],
     [tr('全高'), s?.heightMm ? tr('約 {amount}', {amount: s.heightMm + ' mm'}) : null], [tr('尺寸'), s?.dimensions],
     [tr('材質'), s?.materials?.length ? s.materials.map(m => tr(MATERIAL_LABELS[m] || m)).join('、') : null],
     [tr('設定材質（概念）'), isAiConcept.value && s?.conceptMaterials?.length ? tr('{materials}（AI 概念設定，非實際製造規格）', { materials: s.conceptMaterials.map(m => tr(MATERIAL_LABELS[m] || m)).join('、') }) : null],
@@ -46,6 +52,7 @@ const specRows = computed(() => {
 const route = useRoute(), product = ref<PublicProduct>(), selected = ref(''), error = ref(''), loading = ref(false)
 const catalog = useCatalog(), router = useRouter(), customerStore = useCustomerStore(), recs = ref<Card[]>([])
 let request = 0, recordedFor = 0
+watch(design, () => { showWhole.value = false })
 let selectionProductId = ''
 // Views are recorded by an explicit POST (detail GET stays read-only), once per visit; waits for the profile to be restored
 // on direct entry/refresh. Best-effort: the API ignores it when personalization is off.
@@ -164,6 +171,9 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <span v-if="product.specs?.limited" class="avail a-limited">{{ tr("限定") }}</span>
             <span v-if="isAiConcept" class="ai-tag">{{ tr("AI 虛構展示商品") }}</span>
           </p>
+          <p v-if="design" class="design-line">
+            {{ tr('概念設定') }} · {{ conceptMaterial(design) }} · {{ tr('約 {cm} 公分', { cm: design.cm }) }}
+          </p>
           <div class="price-row"><span class="price">{{ preorderOnly ? preorderPrice : displayPrice }}</span><span class="muted" data-testid="shipping-rule">{{ tr("含稅・運費依配送方式於結帳時計算") }}</span></div>
           <ReferencePrice :twd="preorderOnly ? Math.min(...batches.map(b => b.priceTwd)) : selectedSku?.priceTwd ?? Math.min(...product.skus.map(s => s.priceTwd))" notice />
           <div class="engage-row"><FavoriteButton :product-id="product.id" :title="product.title" /></div>
@@ -233,7 +243,22 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
     <section class="shop-card desc" aria-labelledby="desc-title">
       <h2 id="desc-title">{{ tr("商品介紹") }}</h2>
       <div class="desc-body">
-        <p class="product-description">{{ conceptDescription(product.description, product.category) || tr('尚無商品介紹。') }}</p>
+        <figure v-if="design" class="feature">
+          <button type="button" class="detail-toggle" :class="{ magnified: !showWhole }"
+            :style="{ '--focus': focusOrigin(design) }" @click="showWhole = !showWhole">
+            <ProductCover :image="product.image" :category="product.category" sizes="(max-width: 800px) 94vw, 560px" />
+            <span>{{ showWhole ? tr('查看特寫') : tr('查看全貌') }}</span>
+          </button>
+          <figcaption>
+            <h3>{{ tr('造型特寫') }}</h3>
+            <p>{{ design.caption[locale] }}</p>
+            <details>
+              <summary>{{ tr('概念設定') }}</summary>
+              <p class="product-description">{{ conceptDescription(product.description, product.category) }}</p>
+            </details>
+          </figcaption>
+        </figure>
+        <p v-else class="product-description">{{ conceptDescription(product.description, product.category) || tr('尚無商品介紹。') }}</p>
         <div class="spec-block">
           <h3 id="spec-title">{{ tr("商品規格") }}</h3>
           <table aria-labelledby="spec-title" data-testid="spec-table">
@@ -322,6 +347,19 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
 .desc { margin-top: 24px; padding: 24px; }
 .desc h2 { font-size: 20px; margin: 0 0 16px; }
 .desc-body { display: flex; flex-wrap: wrap; gap: 32px; }
+.design-line { color:var(--muted); font-size:14px; margin:10px 0 0; }
+.feature { flex:2 1 455px; min-width:0; margin:0; display:flex; flex-wrap:wrap; align-items:flex-start; gap:20px; }
+.detail-toggle { flex:1 1 200px; padding:0; background:var(--bg); position:relative; min-width:0; border:none; cursor:zoom-in; border-radius:12px; }
+.detail-toggle.magnified { cursor:zoom-out; }
+.detail-toggle span { position:absolute; bottom:10px; right:10px; padding:6px 10px; border-radius:8px; background:#12162cde; color:white; font-size:13px; }
+.detail-toggle :deep(img) { transform-origin:var(--focus); }
+.detail-toggle.magnified :deep(img) { transform:scale(2); }
+@media (prefers-reduced-motion:no-preference) { .detail-toggle :deep(img) { transition:transform .22s; } }
+.feature figcaption { flex:1 1 208px; min-width:0; }
+.feature h3 { font-weight:700; font-size:18px; margin:0 0 10px; }
+.feature p { line-height:1.85; text-wrap:pretty; }
+.feature summary { color:var(--blue); cursor:pointer; padding:10px 0; }
+.feature .product-description { font-size:14px; }
 .product-description { flex: 2 1 420px; white-space: pre-wrap; margin: 0; color: #2b2e38; }
 .engage-row { margin: 8px 0 0; }
 .spec-block { flex: 1 1 320px; min-width: 0; }
@@ -335,7 +373,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
 .a-IN_STOCK { background: #e7f6ec; color: #166534; } .a-PREORDER { background: #fff1e8; color: #9a3412; } .a-SOLD_OUT { background: #eceef4; color: #4b5060; } .a-limited { background: #fef3c7; color: #92400e; }
 .ai-tag { background: #f3f0ff; color: #4c1d95; }
 .desc table { flex: 1 1 260px; border-collapse: collapse; font-size: 14px; align-self: flex-start; }
-.desc th { text-align: left; font-weight: 500; color: #4b5060; padding: 10px 16px 10px 0; width: 64px; }
+.desc th { text-align: left; font-weight: 500; color: #4b5060; padding: 10px 12px 10px 0; width: min(40%, 10em); }
 .desc tr { border-bottom: 1px solid #eceef4; }
 .related { margin-top: 24px; }
 .rec { display: grid; gap: 6px; align-content: start; }

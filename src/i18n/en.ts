@@ -3739,5 +3739,16 @@ export default {
   "m3740": "New arrivals will appear here.",
   "m3741": "Explore figures, statues and prizes in stock and for preorder",
   "m3742": "Show results",
-  "m3743": "Search this category"
+  "m3743": "Search this category",
+  "m3744": "Painted ABS",
+  "m3745": "Hand-painted resin",
+  "m3746": "Matte vinyl",
+  "m3747": "Painted PVC",
+  "m3748": "Design detail",
+  "m3749": "Show full figure",
+  "m3750": "Show detail",
+  "m3751": "Concept height",
+  "m3752": "About {cm} cm",
+  "m3753": "Concept design",
+  "m3754": "Approx. {cm} cm"
 }

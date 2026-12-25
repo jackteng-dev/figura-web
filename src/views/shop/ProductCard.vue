@@ -6,12 +6,14 @@ import TranslationNotice from '@/components/TranslationNotice.vue'
 import { computed } from 'vue'
 import FavoriteButton from './FavoriteButton.vue'
 import { deadlineText } from '@/utils/preorderStore'
+import { collectible, focusOrigin } from '@/utils/collectibleDisplay'
 import ProductCover from './ProductCover.vue'
 import { money, type PublicProduct } from '@/api/catalog'
 import { buyState, minPrice, shortDate } from './useCatalog'
 // compact：商品頁「相關商品」使用，不顯示狀態文字，避免與主商品的款式庫存文字重複。
 const props = defineProps<{ product: PublicProduct; compact?: boolean }>()
 // 預購商品看配額與截單日，不顯示現貨庫存；只有現貨才顯示「有庫存／暫無庫存」。
+const design = computed(() => props.compact ? undefined : collectible(props.product))
 const state = computed(() => buyState(props.product))
 const countdown = computed(() => {
   const s = state.value
@@ -35,13 +37,14 @@ const price = computed(() => {
 <template>
   <article class="product-tile">
   <router-link :to="'/shop/products/' + product.id" class="product-card">
-    <div class="art">
+    <div class="art" :class="{ designed: design }" :style="design && { '--focus': focusOrigin(design) }">
       <ProductCover :image="product.image" :category="product.category" />
       <span v-if="badge.cls === 'out'" class="dim"></span>
       <span class="badge" :class="badge.cls">{{ tr(badge.text) }}</span>
     </div>
     <span class="meta">{{ product.brand }}<template v-if="product.work">{{ tr('・{work}', { work: toDisplayString(product.work) }) }}</template></span>
     <span class="title">{{ product.title }}</span>
+    <span v-if="design" class="measure">{{ tr('概念設定') }} · {{ tr('約 {cm} cm', { cm: design.cm }) }}</span>
     <strong class="price">{{ price }}</strong>
     <ReferencePrice :twd="state.kind === 'pre' || state.kind === 'pre-full' ? state.batch.priceTwd : minPrice(product)" />
     <TranslationNotice :content="product" :fields="{title: product.title, brand: product.brand, work: product.work}" />
@@ -67,6 +70,11 @@ const price = computed(() => {
 .badge.pre { background: #c2410c; } .badge.stock { background: #1d4ed8; } .badge.out { background: #4b5060; }
 .meta { font-size: 12px; color: #6b7080; overflow-wrap: anywhere; }
 .title { font-size: 16px; line-height: 1.5; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 24px; }
+.measure { font-size:12px; color:var(--muted); }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .designed :deep(img) { transform-origin:var(--focus); transition:transform .26s ease; }
+  .product-card:is(:hover,:focus-visible) .designed :deep(img) { transform:scale(1.16); }
+}
 .price { margin-top:auto; font-size: 18px; font-weight: 900; color: #c2410c; }
 .state { font-size: 12px; color: #4b5060; }
 .state .ok { color: #1e3a8a; } .state .none { color: #6b7080; } .state .pre { color: #9a3412; font-weight: 700; }
