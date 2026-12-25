@@ -37,7 +37,10 @@ export function stateText(b: PublicBatch, now: number) {
 }
 export function closingText(b: PublicBatch, now: number) {
   if (!canOrder(b, now)) return ''
-  const days = (Date.parse(taipeiDay(Date.parse(b.deadlineAt))) - Date.parse(taipeiDay(now))) / 86400000
+  return deadlineText(b.deadlineAt, now)
+}
+export function deadlineText(deadlineAt: string, now: number) {
+  const days = (Date.parse(taipeiDay(Date.parse(deadlineAt))) - Date.parse(taipeiDay(now))) / 86400000
   if (days === 0) return tr('今天截止')
   if (days === 1) return tr('明天截止')
   return days <= 7 ? tr('剩 {deadlineAt} 天', { deadlineAt: days }) : ''

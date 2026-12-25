@@ -30,7 +30,7 @@ async function search(event: Event) {
 onBeforeUnmount(() => { controller?.abort(); if (input.value) input.value.value = '' })
 </script>
 <template><section class="shop-panel">
-  <p><router-link to="/shop/products">{{ tr('← 回商品列表') }}</router-link></p><h1>{{ tr('以圖搜圖（實驗）') }}</h1>
+  <p><router-link to="/shop/products">{{ tr('← 回商品列表') }}</router-link></p><h1>{{ tr('以圖搜圖') }}</h1>
   <p>{{ note || tr(AI_IMAGE_NOTE) }}</p><p>{{ tr('選擇 PNG／JPEG，大小不超過 5 MB。圖片只用於本次比對。') }}</p>
   <label v-if="!imageSearchDisabled" for="ai-image">{{ tr('選擇圖片') }}<input id="ai-image" ref="input" type="file" accept="image/png,image/jpeg" :disabled="busy" @change="search"></label>
   <p v-else role="status">{{ tr('以圖搜圖尚未開放') }}</p>

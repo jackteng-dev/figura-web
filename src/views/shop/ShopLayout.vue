@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { tr } from '@/i18n'
 import CurrencySelector from '@/components/CurrencySelector.vue'
-import TranslationNotice from '@/components/TranslationNotice.vue'
+import CatalogNav from './CatalogNav.vue'
+import { semanticDisabled, imageSearchDisabled } from './aiAvailability'
 import { locale } from '@/i18n'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -13,7 +14,7 @@ import { getCart } from '@/api/shopping'
 import { guestCount, serverCount, countOf, rememberReturn } from './guestCart'
 import NotificationBell from './NotificationBell.vue'
 import { refreshUnread, clearUnread } from './useNotices'
-const route = useRoute(), router = useRouter(), customer = useCustomerStore(), { categories, load } = useCatalog()
+const route = useRoute(), router = useRouter(), customer = useCustomerStore(), { load } = useCatalog()
 const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
 watch(() => route.query.q, q => { keyword.value = typeof q === 'string' ? q : '' })
 watch(() => route.fullPath, () => { if (customer.profile) void refreshUnread() })
@@ -21,8 +22,10 @@ watch(() => route.fullPath, () => { if (customer.profile) void refreshUnread() }
 const cartCount = computed(() => customer.profile ? (serverCount.value ?? 0) : guestCount.value)
 // 從頁首點登入：登入後回到目前頁面
 const loginFromHere = () => rememberReturn(route.fullPath)
-watch(locale, () => { void load(true) })
-const navCategories = computed(() => categories.value.slice(0, 6))
+watch(locale, () => { if (!route.meta.catalog) void load(true) })
+const smart = ref(route.query.smart === '1')
+watch(() => route.fullPath, () => { smart.value = route.query.smart === '1' })
+const scoped = computed(() => !!route.params.department || route.path === '/shop/products/in-stock')
 // 暱稱與帳號名稱已停用：登入後一律顯示「我的帳號」
 const memberName = computed(() => customer.profile ? tr('我的帳號') : '')
 const mobilePanel = ref<'menu' | 'search' | null>(null)
@@ -45,12 +48,15 @@ watch(() => route.fullPath, () => { mobilePanel.value = null })
 function search() {
   closePanel()
   const q = keyword.value.trim()
-  router.push({ path: '/shop/products', query: q ? { q } : {} })
+  const useSmart = q && smart.value && !semanticDisabled.value
+  if (scoped.value && !useSmart) {
+    router.push({ path: route.path, query: { ...route.query, q: q || undefined, smart: undefined, page: undefined, sort: undefined } })
+  } else {
+    router.push({ path: '/shop/products', query: q ? { q, smart: useSmart ? '1' : undefined } : {} })
+  }
 }
-const isActive = (query: Record<string, string>) => route.path === '/shop/products' && Object.entries(query).every(([k, v]) => route.query[k] === v) && Object.keys(route.query).filter(k => k !== 'page' && k !== 'lang').length === Object.keys(query).length
 // 靜默讀取登入狀態，只用於頁首顯示會員名稱；未登入時忽略錯誤。
 onMounted(() => {
-  load()
   const loadCount = () => getCart().then(c => { serverCount.value = countOf(c) }).catch(() => {})
   // The callback owns profile restoration; a parallel pre-login read could overwrite its new session.
   if (!customer.profile && !/^\/shop\/oidc\/[^/]+\/callback$/.test(route.path)) getCustomer().then(p => { customer.profile = p }).catch(() => {})
@@ -78,28 +84,26 @@ onMounted(() => {
         </button>
         <form id="store-search" class="shop-search" role="search" @submit.prevent="search">
           <label for="shop-search-input" class="visually-hidden">{{ tr("搜尋商品") }}</label>
-          <input id="shop-search-input" v-model="keyword" type="search" :placeholder='tr("輸入角色、作品、品牌")' autocomplete="off">
+          <input id="shop-search-input" v-model="keyword" type="search" maxlength="200" :placeholder="scoped && (!smart || semanticDisabled) ? tr('搜尋此分類') : tr('輸入角色、作品、品牌')" autocomplete="off">
+          <button v-if="!semanticDisabled" type="button" class="search-tool" :aria-label="tr('智慧搜尋')" :title="tr('智慧搜尋')" :aria-pressed="smart" @click="smart = !smart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4 12.6 11 19 13.5 12.6 16 10 23 7.5 16 1 13.5 7.5 11Z M19 1v7m-3.5-3.5h7"/></svg>
+          </button>
+          <router-link v-if="!imageSearchDisabled" class="search-tool" to="/shop/image-search" :aria-label="tr('以圖搜圖')" :title="tr('以圖搜圖')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+          </router-link>
           <button type="submit">{{ tr("搜尋") }}</button>
         </form>
         <div id="store-options"><LanguageSwitcher /><CurrencySelector /></div>
         <nav id="store-member" class="shop-member" :aria-label='tr("會員")'>
           <router-link v-if="memberName" to="/shop/account" class="member-link">{{ memberName }}</router-link>
           <router-link v-else to="/shop/login" class="member-link" @click="loginFromHere">{{ tr("登入 / 註冊") }}</router-link>
-          <router-link to="/shop/promotions" class="member-link">{{ tr("優惠活動") }}</router-link><router-link v-if="customer.profile" to="/shop/coupons" class="member-link hide-sm">{{ tr("優惠券") }}</router-link><router-link to="/shop/favorites" class="member-link hide-sm">{{ tr("收藏") }}</router-link>
+          <router-link v-if="customer.profile" to="/shop/coupons" class="member-link hide-sm">{{ tr("優惠券") }}</router-link><router-link to="/shop/favorites" class="member-link hide-sm">{{ tr("收藏") }}</router-link>
           <router-link to="/shop/my-orders" class="member-link hide-sm">{{ tr("我的訂單") }}</router-link>
         </nav>
         <NotificationBell v-if="customer.profile" :key="customer.profile.id" @open="mobilePanel = null" />
         <router-link to="/shop/cart" class="cart-link">{{ tr("購物車") }}<span v-if="cartCount" class="cart-count"><span class="visually-hidden">{{ tr('，') }}</span>{{ cartCount > 99 ? '99+' : cartCount }}<span class="visually-hidden"> {{ tr("件") }}</span></span></router-link>
       </div>
-      <nav class="shop-cats" :aria-label='tr("商品分類")'>
-        <div class="shop-cats-row">
-          <router-link to="/shop/preorders" :class="{ on: route.path.startsWith('/shop/preorders') }">{{ tr("預購情報") }}</router-link>
-          <router-link to="/shop/calendar" :class="{ on: route.path.startsWith('/shop/calendar') }">{{ tr("發售行事曆") }}</router-link>
-          <router-link :to="{ path: '/shop/products', query: { type: 'stock' } }" :class="{ on: isActive({ type: 'stock' }) }">{{ tr("現貨商品") }}</router-link>
-          <router-link to="/shop/products" :class="{ on: isActive({}) }">{{ tr("所有商品") }}</router-link>
-          <router-link v-for="c in navCategories" :key="c.name" :to="{ path: '/shop/products', query: { category: c.name } }" :class="{ on: isActive({ category: c.name }) }">{{ c.name }}<TranslationNotice :content="c" :fields="{name: c.name}" /></router-link>
-        </div>
-      </nav>
+      <CatalogNav />
     </header>
 
     <main id="shop-main" class="shop-main" :class="{ 'account-area': ['/shop/account', '/shop/member', '/shop/favorites', '/shop/coupons'].includes(route.path) }" @click="mobilePanel = null"><router-view /></main>
@@ -124,7 +128,7 @@ onMounted(() => {
 
     <nav class="shop-tabbar" :aria-label='tr("快速導覽")'>
       <router-link to="/shop" :class="{ on: route.path === '/shop' }"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></svg>{{ tr("首頁") }}</router-link>
-      <router-link to="/shop/products" :class="{ on: route.path.startsWith('/shop/products') }"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" /><rect x="13" y="4" width="7" height="7" /><rect x="4" y="13" width="7" height="7" /><rect x="13" y="13" width="7" height="7" /></svg>{{ tr("商品") }}</router-link>
+      <router-link to="/shop/products" :class="{ on: route.meta.catalog || route.path.startsWith('/shop/products/') }"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" /><rect x="13" y="4" width="7" height="7" /><rect x="4" y="13" width="7" height="7" /><rect x="13" y="13" width="7" height="7" /></svg>{{ tr("商品") }}</router-link>
       <router-link to="/shop/my-orders" :class="{ on: ['/shop/my-orders','/shop/orders','/shop/preorder-orders'].some(p => route.path.startsWith(p)) }"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>{{ tr("我的訂單") }}</router-link>
       <router-link to="/shop/account" :class="{ on: route.path.startsWith('/shop/account') }"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>{{ tr("會員") }}</router-link>
     </nav>
@@ -158,7 +162,12 @@ onMounted(() => {
 .shop-logo-text span { color: var(--orange); }
 .shop-search { flex: 1 1 320px; display: flex; min-width: 0; }
 .shop-shell .shop-search input { flex: 1; min-width: 0; width: auto; border: 2px solid var(--navy); border-right: 0; border-radius: 10px 0 0 10px; padding: 10px 14px; font: inherit; background: #fff; color: var(--ink); margin: 0; }
-.shop-search button { background: var(--navy); color: #fff; border: 0; border-radius: 0 10px 10px 0; padding: 0 22px; font: inherit; font-weight: 700; cursor: pointer; }
+.shop-shell .shop-search .search-tool { display:grid; place-items:center; flex:none; width:40px; padding:0; border:0; background:white; color:var(--navy); cursor:pointer; border-block:1px solid #d4d7e2; }
+.shop-search .search-tool svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
+.shop-shell .shop-search .search-tool:is(:hover,[aria-pressed=true]) { background:var(--blue-soft); color:var(--blue); }
+.shop-shell .shop-search .search-tool[aria-pressed=true] svg { fill:currentColor; }
+.shop-shell .shop-header .shop-search input[type=search] { border:1px solid #d4d7e2; border-right:0; border-radius:10px 0 0 10px; }
+.shop-search button[type=submit] { background: var(--navy); color: #fff; border: 0; border-radius: 0 10px 10px 0; padding: 0 22px; font: inherit; font-weight: 700; cursor: pointer; }
 .shop-member { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .shop-shell .member-link { color: var(--ink); font-size: 14px; padding: 10px 10px; border-radius: 8px; }
 .shop-shell .member-link:hover { background: var(--bg); color: var(--ink); }
@@ -248,6 +257,7 @@ onMounted(() => {
   .shop-header-row { padding: 8px 12px; gap: 5px; }
   .shop-logo-mark { width: 34px; height: 34px; font-size: 17px; }
   .shop-logo-text { font-size: 20px; }
+  .shop-search button[type=submit] { padding-inline:12px; }
   .shop-search { order: 3; flex-basis: 100%; }
   .shop-member { margin-left: auto; }
   .shop-shell .hide-sm { display: none; }

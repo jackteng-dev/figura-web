@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { categoryLink, categoryName, conceptDescription } from '@/utils/shopCategories'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
@@ -32,7 +33,7 @@ const specRows = computed(() => {
   const s = p.specs
   const release = s?.releaseDate || s?.releaseMonth || ''
   const rows: [string, string | null | undefined][] = [
-    [tr('角色'), s?.characterName], [tr('作品／系列'), p.work], [tr('品牌'), p.brand], [tr('製造商'), s?.manufacturer], [tr('分類'), p.category],
+    [tr('角色'), s?.characterName], [tr('作品／系列'), p.work], [tr('品牌'), p.brand], [tr('製造商'), s?.manufacturer], [tr('分類'), categoryName(p.category)],
     [tr('商品類型'), s?.productType ? tr(TYPE_LABELS[s.productType] || s.productType) : null], [tr('比例'), s?.scale ? tr(scaleLabel(s.scale)) : null],
     [tr('全高'), s?.heightMm ? tr('約 {amount}', {amount: s.heightMm + ' mm'}) : null], [tr('尺寸'), s?.dimensions],
     [tr('材質'), s?.materials?.length ? s.materials.map(m => tr(MATERIAL_LABELS[m] || m)).join('、') : null],
@@ -139,7 +140,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
 <template>
   <nav class="shop-crumbs" :aria-label='tr("麵包屑")'>
     <router-link to="/shop">{{ tr("首頁") }}</router-link> {{ tr('／') }} <router-link to="/shop/products">{{ tr("所有商品") }}</router-link>
-    <template v-if="product"> {{ tr('／') }} <router-link :to="{ path: '/shop/products', query: { category: product.category } }">{{ product.category }}</router-link></template>
+    <template v-if="product"> {{ tr('／') }} <router-link :to="categoryLink(product.category)">{{ categoryName(product.category) }}</router-link></template>
   </nav>
   <LoadingSkeleton v-if="loading" />
   <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load">{{ tr("重新載入") }}</button> <router-link to="/shop/products">{{ tr("← 返回商品列表") }}</router-link></div>
@@ -154,7 +155,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
           <div class="tags eyebrow">
             <router-link :to="{ path: '/shop/products', query: { brand: product.brand } }">{{ product.brand }}</router-link>
             <router-link v-if="product.work" :to="{ path: '/shop/products', query: { work: product.work } }">{{ product.work }}</router-link>
-            <router-link :to="{ path: '/shop/products', query: { category: product.category } }">{{ product.category }}</router-link>
+            <router-link :to="categoryLink(product.category)">{{ categoryName(product.category) }}</router-link>
           </div>
           <h1>{{ product.title }}</h1>
           <TranslationNotice :content="product" :fields="{title: product.title, description: product.description, brand: product.brand, category: product.category, work: product.work, specNote: product.specs?.specNote}" />
@@ -232,7 +233,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
     <section class="shop-card desc" aria-labelledby="desc-title">
       <h2 id="desc-title">{{ tr("商品介紹") }}</h2>
       <div class="desc-body">
-        <p class="product-description">{{ product.description || tr('尚無商品介紹。') }}</p>
+        <p class="product-description">{{ conceptDescription(product.description, product.category) || tr('尚無商品介紹。') }}</p>
         <div class="spec-block">
           <h3 id="spec-title">{{ tr("商品規格") }}</h3>
           <table aria-labelledby="spec-title" data-testid="spec-table">

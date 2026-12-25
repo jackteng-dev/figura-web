@@ -165,9 +165,11 @@ try {
   for (const s of semantic) {
     await step(`智慧搜尋：「${s.q}」第一名是${s.expect}商品`, page, cp, async () => {
       await page.goto(base + '/shop/products?q=' + encodeURIComponent(s.q)); await page.waitForLoadState('load')
-      const box = page.getByLabel('智慧搜尋（實驗）')
+      const box = page.getByRole('button', { name: '智慧搜尋', exact: true })
+      if (!await box.isVisible()) await page.locator('.mobile-control.find').click()
       const response = page.waitForResponse(r => r.url().includes('/api/catalog/semantic-search'))
-      if (!await box.isChecked()) await box.check()
+      if (await box.getAttribute('aria-pressed') !== 'true') await box.click()
+      await page.locator('#store-search button[type=submit]').click()
       const data = (await (await response).json()).data
       samples.push({ kind: 'semantic', q: s.q, mode: data.mode, fallbackReason: data.fallbackReason, top: data.items.slice(0, 3).map(i => i.title) })
       if (data.mode !== 'SEMANTIC') throw Error(`回退為 ${data.mode}/${data.fallbackReason}`)

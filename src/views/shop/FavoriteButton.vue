@@ -2,7 +2,7 @@
 import { tr } from '@/i18n'
 import { computed, ref } from 'vue'
 import { useFavorites } from './useFavorites'
-const props = defineProps<{ productId: string; title: string }>()
+const props = defineProps<{ productId: string; title: string; icon?: boolean }>()
 const fav = useFavorites()
 const on = computed(() => fav.has(props.productId))
 const error = ref('')
@@ -12,18 +12,20 @@ async function click() {
 }
 </script>
 <template>
-  <span class="fav-wrap">
+  <span class="fav-wrap" :class="{ icon }">
     <button type="button" class="fav" :class="{ on }" :aria-pressed="on" :disabled="fav.pending.value.has(productId)" :aria-label="on ? tr('取消收藏 {title}', { title }) : tr('收藏 {title}', { title })" @click="click">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.8 3.6 4.5 7 4.5c2 0 3.6 1.1 5 2.9 1.4-1.8 3-2.9 5-2.9 3.4 0 5.6 3.3 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" /></svg>
-      {{ on ? tr('已收藏') : tr('收藏') }}
+      <template v-if="!icon">{{ on ? tr('已收藏') : tr('收藏') }}</template>
     </button>
-    <small v-if="on && fav.guest.value" class="muted">{{ tr("（暫存在這台裝置，登入後會合併）") }}</small>
+    <small v-if="!icon && on && fav.guest.value" class="muted">{{ tr("（暫存在這台裝置，登入後會合併）") }}</small>
     <small v-if="error" class="shop-error" role="alert">{{ error }}</small>
   </span>
 </template>
 <style scoped>
 .fav-wrap { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fav { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d4d7e2; background: #fff; color: #2b2e38; border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 14px; cursor: pointer; min-height: 40px; }
+.icon .fav { min-width:40px; padding:0; justify-content:center; box-shadow:0 2px 6px #1112; border:none; }
+.icon small { position:absolute; right:0; top:100%; width:135px; padding:6px; }
 .fav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
 .fav.on { border-color: #be123c; color: #be123c; background: #fff1f2; }
 .fav.on svg { fill: currentColor; }

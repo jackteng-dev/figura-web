@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { categoryName } from '@/utils/shopCategories'
 import { tr } from '@/i18n'
 import { computed, ref, watch } from 'vue'
 import type { ProductImage } from '@/api/catalog'
@@ -13,7 +14,7 @@ watch(() => props.image?.url, () => failed.value = false)
     <img v-if="image && !failed" :key="image.id" :src="image.url" :srcset="srcset" :sizes="sizes || '(max-width: 600px) 45vw, 300px'" :width="image.width" :height="image.height" :alt="alt" :loading="eager ? 'eager' : 'lazy'" :fetchpriority="priority ? 'high' : 'auto'" decoding="async" @error="failed = true">
     <div v-else class="cover-empty" aria-hidden="false">
       <span class="mark" aria-hidden="true">F</span>
-      <small>{{ failed ? tr('商品圖片暫時無法載入') : (category ? tr('{category}・圖片準備中', { category }) : tr('圖片準備中')) }}</small>
+      <small>{{ failed ? tr('商品圖片暫時無法載入') : (category ? tr('{category}・圖片準備中', { category: categoryName(category) }) : tr('圖片準備中')) }}</small>
     </div>
   </div>
 </template>

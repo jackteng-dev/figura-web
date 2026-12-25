@@ -24,7 +24,17 @@ const RoleListVue = () => import('@/views/role/RoleList.vue')
 const PermissionListVue = () => import('@/views/role/PermissionList.vue')
 const router = createRouter({ history: createWebHistory(),
   scrollBehavior(to, from, saved) {
+    // Wait for the rows to mount before restoring a deep position from a product.
+    if (saved && saved.top && to.meta.catalog && !document.querySelector('[data-catalog-ready]')) {
+      return new Promise<typeof saved>(resolve => {
+        const done = () => { observer.disconnect(); clearTimeout(timer); resolve(saved) }
+        const observer = new MutationObserver(() => { if (document.querySelector('[data-catalog-ready]')) done() })
+        const timer = setTimeout(done, 4000)
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-catalog-ready'] })
+      })
+    }
     if (saved) return saved
+    if (to.meta.catalog && (to.query.page !== from.query.page || to.query.q !== from.query.q)) return { top: 0 }
     if (to.hash) {
       const el = document.getElementById(to.hash.slice(1))
       if (el) return { el, top: document.querySelector('.shop-header, .fg-topbar')?.clientHeight ?? 0 }
@@ -39,7 +49,9 @@ const router = createRouter({ history: createWebHistory(),
     { path: 'preorders/:id/checkout', redirect: to => ({ path: '/shop/checkout', query: { batch: String(to.params.id), qty: '1' } }) },
     { path: 'preorder-orders', component: () => import('@/views/shop/CustomerPreorders.vue') },
     { path: 'preorders/:id', component: () => import('@/views/shop/Preorders.vue'), meta: { public: true } },
-    { path: 'products', component: () => import('@/views/shop/ProductList.vue'), meta: { public: true } },
+    ...['products', 'products/in-stock', 'category/:department(pvc|action-figures|gk|prize)'].map(path => ({
+      path, component: () => import('@/views/shop/ProductList.vue'), meta: { public: true, catalog: true }
+    })),
     { path: 'image-search', component: () => import('@/views/shop/ImageSearch.vue'), meta: { public: true } },
     { path: 'products/:id', component: () => import('@/views/shop/ProductDetail.vue'), meta: { public: true } },
     { path: 'login', component: () => import('@/views/shop/CustomerLogin.vue'), meta: { public: true } },

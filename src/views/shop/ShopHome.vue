@@ -63,7 +63,7 @@ onMounted(() => load())
 <template>
   <div class="home">
     <header class="home-intro">
-      <h1 class="home-title">{{ tr('讓喜歡的角色，走進你的日常') }}<span>{{ tr('PVC・GK・可動模型與景品，現貨與預購一次看齊') }}</span></h1>
+      <h1 class="home-title">{{ tr('讓喜歡的角色，走進你的日常') }}<span>{{ tr('靜態公仔、可動公仔、收藏雕像與景品，現貨預購一次看') }}</span></h1>
       <p v-if="hasGeneratedProducts" class="catalog-notice">
         <strong>{{ tr('AI 生成商品') }}</strong>
         <span v-if="isGeneratedCatalog">{{ tr('本站商品名稱、系列與圖片皆由 AI 生成。圖片為公仔示意圖，價格與庫存僅供展示。') }}</span>
@@ -79,7 +79,7 @@ onMounted(() => load())
         <div class="hero-copy">
           <span class="pill">{{ tr('Figura 公仔收藏') }}</span>
           <span class="hero-title">{{ tr('新商品準備中') }}</span>
-          <span class="hero-sub">{{ tr('PVC 完成品、GK 雕像、可動模型與景品，上架後會第一時間出現在這裡。') }}</span>
+          <span class="hero-sub">{{ tr('新商品上架後會顯示在這裡。') }}</span>
         </div>
       </div>
 
@@ -97,7 +97,7 @@ onMounted(() => load())
           <span class="side-title">{{ tr('目前沒有開放中的預購') }}</span>
           <span>{{ tr('查看所有批次 →') }}</span>
         </router-link>
-        <router-link class="side-card outline" :to="{ path: '/shop/products', query: { type: 'stock' } }">
+        <router-link class="side-card outline" to="/shop/products/in-stock">
           <span class="side-label blue">{{ tr('現貨商品') }}</span>
           <span class="side-title">{{ tr('目前有庫存') }}<br>{{ tr('{stockCount} 款', { stockCount: toDisplayString(stockCount) }) }}</span>
           <span class="blue">{{ tr('下單保留 30 分鐘 →') }}</span>
@@ -117,7 +117,7 @@ onMounted(() => load())
       <LoadingSkeleton v-if="loading && !products.length" cards :rows="4" />
       <div v-else-if="latest.length" class="shop-grid"><ProductCard v-for="p in latest" :key="p.id" :product="p" /></div>
       <EmptyState v-else compact>{{ tr('這個分類目前沒有商品。') }}</EmptyState>
-      <div class="more"><router-link class="shop-button ghost" :to="{ path: '/shop/products', query: tab === 'all' ? {} : { type: tab } }">{{ tr('看更多商品') }}</router-link></div>
+      <div class="more"><router-link class="shop-button ghost" :to="tab === 'stock' ? '/shop/products/in-stock' : { path: '/shop/products', query: tab === 'all' ? {} : { type: tab } }">{{ tr('看更多商品') }}</router-link></div>
     </section>
 
     <div class="two-col">

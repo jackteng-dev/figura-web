@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { categoryName } from '@/utils/shopCategories'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { tr, locale } from '@/i18n'
@@ -112,7 +113,7 @@ onBeforeUnmount(() => { generation++; clearInterval(timer) })
           <span v-if="hint" class="urgent">{{ hint }}</span>
           <span v-if="product?.contentOrigin === 'AI_CONCEPT'">{{ tr('AI 概念圖') }}</span>
         </div>
-        <p v-if="product" class="meta">{{ [product.brand, product.work, product.category].filter(Boolean).join(' · ') }}</p>
+        <p v-if="product" class="meta">{{ [product.brand, product.work, categoryName(product.category)].filter(Boolean).join(' · ') }}</p>
         <h1>{{ batch.productTitle }}</h1>
         <p class="sku">{{ batch.skuLabel }}</p>
         <strong class="price">{{ money(batch.priceTwd) }}</strong>

@@ -3729,5 +3729,15 @@ export default {
   "m3730": "No preorders match these filters.",
   "m3731": "No preorders available right now.",
   "m3732": "See all preorders",
-  "m3733": "{count} preorders"
+  "m3733": "{count} preorders",
+  "m3734": "Static figures",
+  "m3735": "Collectible statues",
+  "m3736": "Prize figures & blind boxes",
+  "m3737": "Brands",
+  "m3738": "Series",
+  "m3739": "Featured series",
+  "m3740": "New arrivals will appear here.",
+  "m3741": "Explore figures, statues and prizes in stock and for preorder",
+  "m3742": "Show results",
+  "m3743": "Search this category"
 }
