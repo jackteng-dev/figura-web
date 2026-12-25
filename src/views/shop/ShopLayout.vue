@@ -76,7 +76,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="shop-shell" :class="{ 'home-page': route.path === '/shop' }">
+  <div class="shop-shell" :class="{ 'home-page': route.path === '/shop' || route.path === '/shop/' }">
     <a class="skip-link" href="#shop-main">{{ tr("跳到主要內容") }}</a>
     <div class="shop-notice">{{ tr("現貨下單保留庫存 30 分鐘・預購截單前保留配額") }}<span class="hide-sm">{{ tr("・本站付款與配送為模擬演練，不會實際收款") }}</span></div>
 

@@ -188,7 +188,7 @@ onBeforeUnmount(() => clearInterval(timer))
               <strong class="closing-title">{{ b.productTitle }}</strong>
               <span class="closing-meta">{{
                 tr('{deadlineAt} 截單・配額剩 {availableQuota} 件・{priceTwd}', {
-                  deadlineAt: shortDate(b.deadlineAt),
+                  deadlineAt: shortDate(b.deadlineAt) ?? '',
                   availableQuota: b.availableQuota,
                   priceTwd: money(b.priceTwd),
                 })

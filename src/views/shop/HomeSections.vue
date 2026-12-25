@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import ProductCover from './ProductCover.vue'
 import type { PublicProduct } from '@/api/catalog'
-import { tr } from '@/i18n'
-import { locale } from '@/i18n'
+import { tr, locale } from '@/i18n'
 import TranslationNotice from '@/components/TranslationNotice.vue'
 import { watch, ref } from 'vue'
 import { homeSections, type HomeSections } from '@/api/reviews'

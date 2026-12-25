@@ -70,16 +70,17 @@ async function load() {
   finally { if (generation === request) loading.value = false }
   catalog.load()
 }
+const cartSuccess = ref(0)
 async function add(){
   if(adding.value||uncertain.value||!selected.value)return;adding.value=true;message.value='';addError.value=''
   const skuId=selected.value,amount=quantity.value
   if(!Number.isInteger(amount)||amount<1||amount>99){addError.value=tr('數量需為 1–99 的整數。');adding.value=false;return}
   try{
     // 未登入：放進這台裝置的訪客購物車，結帳時再登入
-    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,skuId,amount);message.value=tr('已加入購物車。');return}throw e}
+    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,skuId,amount);message.value=tr('已加入購物車。');cartSuccess.value++;return}throw e}
     const cart=await getCart();const old=cart.items.find(i=>i.skuId===skuId);const total=(old?.quantity||0)+amount
     if(!Number.isInteger(total)||total<1||total>99)throw new Error(tr('同款式最多 99 件，請核對購物車數量。'))
-    serverCount.value=countOf(await setCartItem(skuId,total,cart.version));message.value=tr('已加入購物車。')
+    serverCount.value=countOf(await setCartItem(skuId,total,cart.version));message.value=tr('已加入購物車。');cartSuccess.value++
   }catch(e){if(e instanceof CustomerApiError&&e.status===401){addError.value=tr('登入狀態已失效，請重新加入或先登入。')}else if(e instanceof TypeError||e instanceof SyntaxError||(e instanceof CustomerApiError&&e.status>=500)){uncertain.value=true;addError.value=tr('回應未確認，請先到購物車核對，再決定是否加入。')}else addError.value=e instanceof Error?e.message:tr('操作失敗，請核對購物車。')}finally{adding.value=false}
 }
 /**
@@ -88,8 +89,8 @@ async function add(){
  */
 const preBusy=ref(''),preMessage=ref<Record<string,string>>({}),preError=ref<Record<string,string>>({}),preUncertain=ref(false)
 // Observe confirmed outcomes only. Animation failures cannot affect cart writes.
-watch([message,preMessage], ([stock,pre],_,onCleanup)=>{
- if((!stock&&!Object.keys(pre).length)||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+watch(cartSuccess, (_count,_previous,onCleanup)=>{
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const image=document.querySelector<HTMLImageElement>('.product-gallery .expand img')
  const cart=document.querySelector('.shop-header .cart-link')
  if(!image?.naturalWidth||!cart||!image.animate)return
@@ -107,10 +108,10 @@ watch([message,preMessage], ([stock,pre],_,onCleanup)=>{
 async function addPreorder(b:{id:string;skuLabel:string;availableQuota:number}){
   if(preBusy.value||preUncertain.value)return;preBusy.value=b.id;preMessage.value={};preError.value={}
   try{
-    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,product.value!.skus.find(s=>s.label===b.skuLabel)?.id||'',1,b.id);preMessage.value={[b.id]:tr('已加入購物車。')};return}throw e}
+    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,product.value!.skus.find(s=>s.label===b.skuLabel)?.id||'',1,b.id);preMessage.value={[b.id]:tr('已加入購物車。')};cartSuccess.value++;return}throw e}
     const cart=await getCart();const old=(cart.preorders||[]).find(p=>p.batchId===b.id);const total=(old?.quantity||0)+1
     if(total>MAX_PRE_QTY)throw new Error(tr('同一批次最多 {max} 件，請核對購物車數量。', {max: MAX_PRE_QTY}))
-    serverCount.value=countOf(await setCartPreorder(b.id,total,cart.version));preMessage.value={[b.id]:tr('已加入購物車。')}
+    serverCount.value=countOf(await setCartPreorder(b.id,total,cart.version));preMessage.value={[b.id]:tr('已加入購物車。')};cartSuccess.value++
   }catch(e){
     if(e instanceof TypeError||e instanceof SyntaxError||(e instanceof CustomerApiError&&e.status>=500)){preUncertain.value=true;preError.value={[b.id]:tr('回應未確認，請先到購物車核對，再決定是否加入。')}}
     else preError.value={[b.id]:e instanceof Error?e.message:tr('無法加入購物車')}

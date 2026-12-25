@@ -1,9 +1,9 @@
 # ELPSY Shop Vue 網站交接
 ## 2026-12-25 首頁收藏特寫
 
-ShopHome、HomeSections、ShopLayout 改為寬版首頁、分類捷徑、最新上架、截單倒數、熱銷排行與作品圖卡。CollectionHero 動態讀取 collectionStage.js，以 Three.js 呈現提燈、羅盤和砂鐘，提供拆解、拖曳、滑桿、鍵盤、場景操作與桌面捲動。featuredPieces.ts 依既有設計與當次商品配對，不寫死 ID。只展示配件概念，無法載入 3D 時顯示商品圖，沒有配對則用既有輪播。ProductCard、FavoriteButton、ProductGallery、ProductDetail 增加卡片傾斜、收藏回饋、指標放大鏡與購物車成功動畫。保留點擊放大、原交易及驗證。未調整後端、package-lock.json、src/assets/ 或正式資料。
+ShopHome、HomeSections、ShopLayout 改為寬版首頁、分類捷徑、最新上架、截單倒數、熱銷排行與作品圖卡。CollectionHero 動態讀取 collectionStage.js，以 Three.js 呈現提燈、羅盤和砂鐘，提供拆解、拖曳、滑桿、鍵盤、場景操作與桌面捲動。featuredPieces.ts 依既有設計與當次商品配對，不寫死 ID。只展示配件概念，無法載入 3D 時顯示商品圖，沒有配對則用既有輪播。ProductCard、FavoriteButton、ProductGallery、ProductDetail 增加卡片傾斜、收藏回饋、指標放大鏡與購物車成功動畫。購物車動畫以每筆已成功的加入動作獨立觸發，避免交替操作預購與現貨時沿用上一筆成功狀態。保留點擊放大、原交易及驗證。未調整後端、package-lock.json、src/assets/ 或正式資料。
 
-npm test 通過 147 項，包含多語配對、錯配和倒數邊界。npm run build 成功，保留 SimpleBar 及分包大小提示，3D 模組獨立下載，gzip 約 138 kB。語系檢查模板無遺漏，腳本列出 29 個字串（新增三個為對照用商品原名）。Windows Chrome 可見獨立設定檔載入本機 dist 與展示站公開 API，測桌面及模擬手機，三個場景切換、展開組合、燈光／指針／翻轉、減少動態、分類頁籤、訪客收藏、商品圖放大、現貨及預購加入訪客車。桌面另測指標、鍵盤、滾動與阻擋 3D 分包時的圖片備援。繁中、英文、日文，檢查 320 至 2560 多種寬度。未下單、未驗真機或低階行動 GPU。下一步為獨立審查、同版驗證、主線自動發布和上線複驗。
+npm test 通過 147 項，包含多語配對、錯配和倒數邊界。npm run build 成功，保留 SimpleBar 及分包大小提示，3D 模組獨立下載，gzip 約 138 kB。語系檢查模板無遺漏，腳本列出 29 個字串（新增三個為對照用商品原名）。Windows Chrome 可見獨立設定檔載入本機 dist 與展示站公開 API，測桌面及模擬手機，三個場景切換、展開組合、燈光／指針／翻轉、減少動態、分類頁籤、訪客收藏、商品圖放大、現貨及預購加入訪客車。另驗證訪客重複加入現貨成功各一次動畫、預購成功一次動畫、本機攔截模擬 503 不播放動畫，抽查分類、作品、排行榜與預購批次連結。桌面另測指標、鍵盤、滾動與阻擋 3D 分包時的圖片備援。繁中、英文、日文，檢查 320 至 2560 多種寬度。未下單、未驗真機或低階行動 GPU。下一步為獨立審查、同版驗證、主線自動發布和上線複驗。
 
 ## 2026-12-25 複合欄位焦點
 

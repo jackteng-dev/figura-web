@@ -9,7 +9,7 @@ const burst=ref(false)
 const error = ref('')
 async function click() {
   error.value = ''
-  try { await fav.toggle(props.productId); burst.value=on.value } catch (e) { error.value = e instanceof Error ? e.message : tr('收藏失敗，請稍後再試') }
+  try { await fav.toggle(props.productId); burst.value=on.value && !matchMedia('(prefers-reduced-motion: reduce)').matches } catch (e) { error.value = e instanceof Error ? e.message : tr('收藏失敗，請稍後再試') }
 }
 </script>
 <template>
