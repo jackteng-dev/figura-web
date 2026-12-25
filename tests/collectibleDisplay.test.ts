@@ -22,7 +22,8 @@ test('reviewed covers have three captions and a compatible concept design in eve
   }
 })
 test('real items, changed metadata and explicit specs keep their own copy', () => {
-  const d = designs[2]
+  const d = designs.find(item => item.group === 'action-figures')
+  assert.ok(d)
   const p = { title:d.title['zh-Hant'], image:{alt:d.alt}, category:'可動模型', contentOrigin:'AI_CONCEPT' }
   assert.equal(collectible(p), d)
   for (const patch of [{contentOrigin:'REAL'}, {title:'Another'}, {category:'景品'}, {image:null}, {image:{alt:'another'}},

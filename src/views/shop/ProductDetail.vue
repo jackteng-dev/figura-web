@@ -252,7 +252,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
           <figcaption>
             <h3>{{ tr('造型特寫') }}</h3>
             <p>{{ design.caption[locale] }}</p>
-            <details>
+            <details v-if="product.description?.trim()">
               <summary>{{ tr('概念設定') }}</summary>
               <p class="product-description">{{ conceptDescription(product.description, product.category) }}</p>
             </details>
