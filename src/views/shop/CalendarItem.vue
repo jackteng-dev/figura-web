@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { CalendarEvent } from '@/api/reviews'
 import { tr, uiLocale } from '@/i18n'
 import { deadlineHint, shortTitle } from '@/utils/releaseCalendar'
 import { EVENT_LABELS, lastDay } from '@/utils/reviews'
+import { observeThumbnail } from '@/utils/calendarThumbnails'
 import TranslationNotice from '@/components/TranslationNotice.vue'
 
 const props = defineProps<{ entry: CalendarEvent; now: number }>()
@@ -14,6 +15,13 @@ const url = computed(() => {
   const src = e.thumbnailUrl
   return src && e.productId && src.startsWith('/api/catalog/products/' + encodeURIComponent(e.productId) + '/image/') ? src : ''
 })
+const cover = ref<HTMLElement>()
+const ready = ref('')
+watch([cover, url], ([el, src], _, cleanup) => {
+  ready.value = ''
+  broken.value = ''
+  if (el && src) cleanup(observeThumbnail(el, () => { ready.value = src }))
+}, { flush: 'post' })
 const timing = computed(() => {
   const e = props.entry
   if (!e.start || e.monthOnly) return tr('日期未定')
@@ -32,8 +40,8 @@ const hint = computed(() => deadlineHint(props.entry, props.now))
 <template>
   <component :is="entry.productId ? 'router-link' : 'article'" class="event-card"
     :to="entry.productId ? '/shop/products/' + entry.productId : undefined" :data-kind="entry.type">
-    <span class="cover">
-      <img v-if="url && broken !== url" :src="url" alt="" width="72" height="72" loading="lazy"
+    <span ref="cover" class="cover">
+      <img v-if="url && ready === url && broken !== url" :src="url" alt="" width="72" height="72" loading="lazy"
         decoding="async" @error="broken = url">
       <i v-else class="bi bi-box-seam" aria-hidden="true"></i>
     </span>
