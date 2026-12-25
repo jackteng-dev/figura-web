@@ -19,6 +19,7 @@ export interface RatingSummary { average: number | null; stars: Record<string, n
 export interface Applied { id: string; status: ReviewStatus; version: number; replayed: boolean }
 export interface Card extends LocalizedContent { productId: string; title: string; reason: RecommendationReason }
 export interface CalendarEvent extends LocalizedContent {
+  thumbnailUrl?: string
   type: 'RELEASE' | 'PREORDER_DEADLINE' | 'PREORDER_ARRIVAL' | string; id: string; productId: string | null; title: string
   start: string | null; end: string | null; allDay: boolean; monthOnly: boolean; month: string | null; estimated: boolean
 }
