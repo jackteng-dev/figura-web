@@ -15,10 +15,20 @@ function step(delta:number){if(images.value.length>1)index.value=(index.value+de
 function touchStart(e:TouchEvent){startX=e.changedTouches[0]!.clientX;startY=e.changedTouches[0]!.clientY}
 function touchEnd(e:TouchEvent){const x=e.changedTouches[0]!.clientX-startX,y=e.changedTouches[0]!.clientY-startY;if(Math.abs(x)>50&&Math.abs(x)>Math.abs(y)*1.5)step(x<0?1:-1)}
 function close(){dialog.value?.close();opener.value?.focus()}
+const lens=ref(false)
+function magnify(e:PointerEvent){
+ const node=opener.value
+ if(!node||e.pointerType!=='mouse'||!current.value||matchMedia('(prefers-reduced-motion: reduce)').matches||!node.querySelector('img'))return
+ const r=node.getBoundingClientRect()
+ node.style.setProperty('--mx', (e.clientX-r.left)*100/r.width+'%')
+ node.style.setProperty('--my', (e.clientY-r.top)*100/r.height+'%')
+ lens.value=true
+}
+watch(current,()=>lens.value=false)
 </script>
 <template>
  <section class="product-gallery" :aria-label='tr("商品展示圖片")' @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
-  <button ref="opener" class="expand" :disabled="!current" :aria-label='tr("放大商品圖片")' @click="dialog?.showModal()" @touchstart.passive="touchStart" @touchend.passive="touchEnd"><ProductCover :image="current" :category="category" eager priority sizes="(max-width: 800px) 94vw, 560px"/><span v-if="current">{{ tr("點擊放大") }}</span></button>
+  <button ref="opener" class="expand" @pointermove="magnify" @pointerleave="lens=false" @pointercancel="lens=false" :disabled="!current" :aria-label='tr("放大商品圖片")' @click="lens=false;dialog?.showModal()" @touchstart.passive="touchStart" @touchend.passive="touchEnd"><ProductCover :image="current" :category="category" eager priority sizes="(max-width: 800px) 94vw, 560px"/><div v-if="lens && current" class="lens" aria-hidden="true"><img :src="current.url" alt=""></div><span v-if="current">{{ tr("點擊放大") }}</span></button>
   <p v-if="error" class="gallery-note" role="status">{{ tr("{value} 目前仍可查看主圖。", { value: toDisplayString(error) }) }}</p>
   <p v-if="includesAi" class="gallery-note">{{ tr("AI 生成示意圖，非實物攝影。") }}</p>
   <div v-if="images.length>1" class="thumbnails" :aria-label='tr("選擇圖片")'>
@@ -34,4 +44,7 @@ function close(){dialog.value?.close();opener.value?.focus()}
 </template>
 <style scoped>
 .product-gallery{min-width:0}.expand{display:block;width:100%;padding:0;border:0;background:transparent;position:relative;cursor:zoom-in;touch-action:pan-y}.expand>span{position:absolute;right:12px;bottom:12px;background:#fffdf5e8;color:#172d4a;padding:5px 10px;border-radius:7px;font-size:12px}.thumbnails{display:flex;gap:10px;overflow-x:auto;padding:12px 2px}.thumbnails button{flex:0 0 86px;padding:4px;border:2px solid transparent;border-radius:10px;background:white;color:#263750}.thumbnails button[aria-pressed=true]{border-color:#e9a320}.thumbnails small{display:block;font-size:11px;margin-top:5px}.gallery-note{font-size:12px;color:#667085;margin:8px 0}.product-gallery button:focus-visible{outline:3px solid #efb83f;outline-offset:3px}dialog{width:min(94vw,960px);max-height:94dvh;overflow:auto;padding:16px;border:0;border-radius:14px;background:#fff;box-sizing:border-box}dialog::backdrop{background:#0b1425d9}dialog :deep(.cover){max-height:76dvh;aspect-ratio:1;max-width:76dvh;margin:auto}dialog :deep(img){object-fit:contain}.close{display:block;margin:0 0 12px auto}.dialog-controls{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.dialog-controls button,.close{border:1px solid #c4cbd5;border-radius:6px;background:#fff;padding:9px 15px;color:#172d4a}
+.lens{pointer-events:none;position:absolute;inset:0;overflow:hidden;clip-path:circle(18% at var(--mx) var(--my))}
+.lens img{width:100%;height:100%;object-fit:contain;transform:scale(2.2);transform-origin:var(--mx) var(--my)}
+.lens:after{content:'';position:absolute;left:var(--mx);top:var(--my);transform:translate(-50%,-50%);width:36%;aspect-ratio:1;border-radius:50%;border:2px solid white;box-sizing:border-box}
 </style>

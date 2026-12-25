@@ -87,6 +87,23 @@ async function add(){
  * 結果未確認時不自動重送，請先到購物車核對。
  */
 const preBusy=ref(''),preMessage=ref<Record<string,string>>({}),preError=ref<Record<string,string>>({}),preUncertain=ref(false)
+// Observe confirmed outcomes only. Animation failures cannot affect cart writes.
+watch([message,preMessage], ([stock,pre],_,onCleanup)=>{
+ if((!stock&&!Object.keys(pre).length)||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const image=document.querySelector<HTMLImageElement>('.product-gallery .expand img')
+ const cart=document.querySelector('.shop-header .cart-link')
+ if(!image?.naturalWidth||!cart||!image.animate)return
+ const from=image.getBoundingClientRect(),to=cart.getBoundingClientRect()
+ const x=from.left+from.width/2,y=Math.max(to.bottom+65,Math.min(innerHeight-50,from.top+from.height/2))
+ const copy=document.createElement('img')
+ copy.src=image.currentSrc
+ copy.alt=''
+ copy.style.cssText='position:fixed;pointer-events:none;z-index:9999;border-radius:18px;width:92px;height:92px;object-fit:cover;left:'+(x-46)+'px;top:'+(y-46)+'px'
+ const animation=copy.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate('+(to.left+to.width/2-x)+'px,'+(to.top+to.height/2-y)+'px) scale(.2)',opacity:.35}],{duration:560,easing:'cubic-bezier(.4,0,.55,1)'})
+ animation.onfinish=animation.oncancel=()=>copy.remove()
+ onCleanup(()=>{animation.cancel();copy.remove()})
+ document.body.append(copy)
+},{flush:'post'})
 async function addPreorder(b:{id:string;skuLabel:string;availableQuota:number}){
   if(preBusy.value||preUncertain.value)return;preBusy.value=b.id;preMessage.value={};preError.value={}
   try{

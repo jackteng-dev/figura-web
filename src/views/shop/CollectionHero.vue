@@ -1,0 +1,672 @@
+<script setup lang="ts">
+import { computed, onMounted, onBeforeUnmount, watch, ref } from 'vue'
+import { tr } from '@/i18n'
+import type { Stage, SceneKind } from './collectionStage.js'
+import type { PublicProduct } from '@/api/catalog'
+import ProductCover from './ProductCover.vue'
+
+const props = defineProps<{ pieces: { kind: SceneKind; product: PublicProduct }[] }>()
+const idx = ref(0)
+const current = computed(() => props.pieces[idx.value] || props.pieces[0])
+const kind = computed(() => current.value.kind)
+const story = computed(
+  () =>
+    ({
+      lamp: tr('入夜後，牠靠尾巴上的一盞杏燈，把最後一封信送到山的另一頭。'),
+      compass: tr('霧氣遮住了燈塔。跟著引水員胸前的金色羅盤，尋找回港的方向。'),
+      glass: tr('風砂車站的末班車快到了。翻轉小駝背上的砂鐘，等最後一粒沙落下。'),
+    })[kind.value],
+)
+const name = computed(() => ({ lamp: tr('提燈'), compass: tr('羅盤'), glass: tr('砂鐘') })[kind.value])
+const host = ref<HTMLElement>(),
+  canvas = ref<HTMLCanvasElement>(),
+  back = ref<HTMLCanvasElement>()
+let stage: Stage | undefined,
+  observer: ResizeObserver | undefined,
+  dead = false
+const ready = ref(false),
+  failed = ref(false),
+  lit = ref(true),
+  split = ref(0),
+  span = ref(7),
+  angle = ref(0)
+const parts = computed(
+  () =>
+    [
+      [tr('吊環'), 0.48, 2.29],
+      [tr('杏紋燈罩'), -1.76, 1.19],
+      [tr('燈芯'), 0, 1],
+      [tr('燈座'), 0.81, -1.59],
+      [tr('流蘇'), -0.31, -2.58],
+    ] as const,
+)
+const labels = computed(() =>
+  kind.value === 'lamp'
+    ? parts.value.map((p) => p[0]).join(' · ')
+    : kind.value === 'compass'
+      ? tr('外殼 · 刻度盤 · 磁針 · 金環')
+      : tr('頂蓋 · 支柱 · 玻璃罩 · 底座'),
+)
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+let frame = 0,
+  scrollFrame = 0,
+  manual = false,
+  fx = 0,
+  drag: number | undefined
+let repaint = () => {}
+function fallback() {
+  failed.value = true
+  ready.value = false
+  stage?.dispose()
+  stage = undefined
+}
+function draw() {
+  if (!stage || dead) return
+  try {
+    span.value = stage.draw(kind.value, split.value, angle.value, lit.value, fx) || 7
+  } catch {
+    fallback()
+  }
+}
+function stop() {
+  manual = true
+  cancelAnimationFrame(frame)
+  cancelAnimationFrame(scrollFrame)
+}
+function tween(ms: number, step: (p: number) => void) {
+  stop()
+  const start = performance.now()
+  function tick(time: number) {
+    const f = motion.matches ? 1 : Math.min(1, Math.max(0, (time - start) / ms))
+    step(f * f * (3 - 2 * f))
+    draw()
+    if (f < 1) frame = requestAnimationFrame(tick)
+  }
+  tick(start)
+}
+function toggle() {
+  const from = split.value,
+    to = from < 0.5 ? 1 : 0,
+    a = angle.value % (Math.PI * 2)
+  tween(900, (p) => {
+    split.value = from + (to - from) * p
+    angle.value = (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a) * (1 - p)
+  })
+}
+function action() {
+  if (kind.value === 'lamp') {
+    lit.value = !lit.value
+    draw()
+    return
+  }
+  const start = fx,
+    end = fx < 0.5 ? 1 : 0
+  tween(850, (p) => (fx = start + (end - start) * p))
+}
+function scrub(e: Event) {
+  stop()
+  split.value = Number((e.target as HTMLInputElement).value) / 100
+  draw()
+}
+function rotate(d: number) {
+  stop()
+  angle.value += d
+  draw()
+}
+function down(e: PointerEvent) {
+  if (!e.isPrimary || !ready.value) return
+  stop()
+  drag = e.clientX
+  canvas.value?.setPointerCapture(e.pointerId)
+}
+function move(e: PointerEvent) {
+  if (e.isPrimary && drag != null) {
+    rotate((e.clientX - drag) * 0.012)
+    drag = e.clientX
+  }
+}
+function reset() {
+  stop()
+  angle.value = 0
+  fx = 0
+  lit.value = true
+  draw()
+}
+function scroll() {
+  if (manual || !ready.value || motion.matches || innerWidth < 900 || scrollFrame) return
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0
+    const rect = host.value?.getBoundingClientRect()
+    if (!rect || rect.bottom <= 0) return
+    const t = Math.min(1, Math.max(0, (115 - rect.top) / (rect.height * 0.43)))
+    if (t !== split.value) {
+      split.value = t
+      draw()
+    }
+  })
+}
+watch(kind, () => {
+  split.value = 0
+  reset()
+  repaint()
+})
+onMounted(async () => {
+  try {
+    const mod = await import('./collectionStage.js')
+    if (dead) return
+    repaint = () => {
+      if (back.value) mod.sky(back.value, kind.value)
+    }
+    stage = mod.createStage(canvas.value!, fallback)
+    observer = new ResizeObserver(() => {
+      repaint()
+      draw()
+    })
+    observer.observe(canvas.value!)
+    observer.observe(host.value!)
+    window.addEventListener('scroll', scroll, { passive: true })
+    ready.value = true
+    draw()
+  } catch {
+    fallback()
+  }
+})
+onBeforeUnmount(() => {
+  dead = true
+  stop()
+  observer?.disconnect()
+  window.removeEventListener('scroll', scroll)
+  stage?.dispose()
+})
+</script>
+<template>
+  <section ref="host" class="showcase" :class="kind" :aria-label="tr('收藏特寫')">
+    <canvas class="sky" ref="back" aria-hidden="true" />
+    <div class="intro" :key="kind">
+      <div class="eyebrow">{{ current.product.work }} <span> / </span> {{ tr('收藏特寫') }}</div>
+      <h1>{{ current.product.title }}</h1>
+      <p>{{ story }}</p>
+      <router-link class="go" :to="'/shop/products/' + current.product.id"
+        >{{ tr('查看完整公仔') }} <span aria-hidden="true">↗</span></router-link
+      >
+    </div>
+    <div class="switch" :aria-label="tr('切換展示商品')" role="group">
+      <button
+        v-for="(piece, i) in pieces"
+        :key="piece.kind"
+        :aria-pressed="kind === piece.kind"
+        :aria-label="piece.product.title"
+        :title="piece.product.title"
+        @click="idx = i"
+      >
+        <ProductCover :image="piece.product.image" eager sizes="100px" />
+      </button>
+    </div>
+    <div class="panel">
+      <div class="stage">
+        <canvas
+          v-show="!failed"
+          ref="canvas"
+          class="model"
+          :class="{ visible: ready }"
+          :tabindex="ready ? 0 : -1"
+          :aria-label="tr('{name}，使用左右方向鍵旋轉', { name })"
+          role="group"
+          @keydown.left.prevent="rotate(-0.2)"
+          @keydown.right.prevent="rotate(0.2)"
+          @keydown.home="reset"
+          @pointerdown="down"
+          @pointermove="move"
+          @lostpointercapture="drag = undefined"
+          @pointercancel="drag = undefined"
+          @pointerup="drag = undefined"
+        />
+        <ProductCover
+          v-if="!ready"
+          class="poster"
+          :image="current.product.image"
+          eager
+          priority
+          sizes="360px"
+        />
+        <div
+          v-if="ready && kind === 'lamp' && split > 0.91 && Math.abs(Math.sin(angle)) < 0.18"
+          class="tags"
+          aria-hidden="true"
+        >
+          <span
+            v-for="[text, x, y] in parts"
+            :key="text"
+            :class="{ rev: x < 0, mid: x === 0 }"
+            :style="{
+              left: 'calc(50% + ' + (100 * x) / span + 'cqh)',
+              top: 50 - (100 * (y + 0.25)) / span + '%',
+            }"
+            >{{ text }}</span
+          >
+        </div>
+      </div>
+      <template v-if="ready">
+        <div class="buttons">
+          <button class="gold" @click="toggle">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
+            >{{ split < 0.5 ? tr('拆解{name}', { name }) : tr('組合{name}', { name }) }}
+          </button>
+          <button class="act" @click="action">
+            {{
+              kind === 'lamp'
+                ? lit
+                  ? tr('熄燈')
+                  : tr('點燈')
+                : kind === 'glass'
+                  ? tr('翻轉砂鐘')
+                  : tr('轉動磁針')
+            }}
+          </button>
+        </div>
+        <div class="controls">
+          <button :aria-label="tr('向左旋轉')" @click="rotate(-0.38)">↶</button>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            :aria-label="tr('拆解程度')"
+            :aria-valuetext="Math.round(split * 100) + '%'"
+            :value="Math.round(split * 100)"
+            @input="scrub"
+          />
+          <button :aria-label="tr('向右旋轉')" @click="rotate(0.38)">↷</button>
+        </div>
+        <div class="tip">
+          <span aria-live="polite">{{ split === 1 ? labels : tr('左右拖曳旋轉 · 滑動拆解') }}</span
+          ><button @click="reset">{{ tr('重設視角') }}</button>
+        </div>
+      </template>
+      <span v-else-if="failed">{{ tr('3D 暫時無法載入，請先欣賞商品圖片。') }}</span>
+    </div>
+    <div class="notice">{{ tr('配件為概念設計，拆解動畫僅供展示。') }}</div>
+  </section>
+</template>
+<style scoped>
+.showcase {
+  --accent: #ffcf88;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  display: grid;
+  grid-template-columns: 43% 57%;
+  grid-template-rows: auto auto auto;
+  padding: 20px 4%;
+  background:
+    radial-gradient(ellipse at 70% 45%, #654044, #302945 32%, transparent 62%),
+    linear-gradient(#0a122c, #182440 59%, #986656 90%, #13172b);
+  color: #fff6e3;
+}
+.showcase.compass {
+  background:
+    radial-gradient(ellipse at 70% 45%, #357d83, transparent 60%),
+    linear-gradient(#071933, #103f59 60%, #83aeb0 88%, #082c42);
+}
+.showcase.glass {
+  background:
+    radial-gradient(ellipse at 70% 45%, #9c513c, transparent 60%),
+    linear-gradient(#211532, #502640 56%, #e49354 88%, #301d38);
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.intro,
+.switch,
+.notice {
+  grid-column: 1;
+  margin-left: 8%;
+}
+.intro {
+  align-self: end;
+  min-width: 0;
+  padding-top: 14px;
+}
+.eyebrow {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  font-size: 15px;
+}
+.eyebrow span {
+  opacity: 0.5;
+  margin: 0 8px;
+}
+.showcase h1 {
+  font:
+    700 clamp(40px, 4.4vw, 78px) / 1.14 Georgia,
+    'PMingLiU',
+    serif;
+  letter-spacing: 0.04em;
+  color: inherit;
+  overflow-wrap: anywhere;
+  margin: 18px 0;
+}
+@media (min-width: 821px) {
+  .showcase h1:lang(en), .showcase h1:lang(ja) {
+    font-size: clamp(34px, 3vw, 54px);
+    text-wrap: balance;
+  }
+}
+.intro p {
+  text-wrap: balance;
+  font-size: clamp(16px, 1.16vw, 21px);
+  max-width: 21em;
+  letter-spacing: 0.04em;
+  line-height: 1.85;
+  margin: 0 0 20px;
+  color: #f8ecdf;
+}
+.showcase .go {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 17px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid #ffd47a80;
+}
+.showcase .go:hover {
+  color: white;
+}
+.switch {
+  display: flex;
+  gap: 16px;
+  margin-top: 20px;
+  align-items: flex-start;
+}
+.showcase button {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.switch button {
+  width: clamp(76px, 7vw, 112px);
+  border-radius: 16px;
+  padding: 4px;
+  border: 2px solid transparent;
+  background: #ffffff29;
+}
+.switch button:is([aria-pressed='true'], :hover) {
+  border-color: var(--accent);
+}
+.showcase :is(button, a, input, .model):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.panel {
+  grid-column: 2;
+  grid-row: 1/4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: clamp(462px, min(39vw, 59vh), 660px);
+  position: relative;
+}
+.stage {
+  position: relative;
+  width: 100%;
+  height: clamp(320px, min(29vw, 45vh), 520px);
+  container-type: size;
+  user-select: none;
+}
+.model {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: pan-y;
+  opacity: 0;
+}
+.model.visible {
+  opacity: 1;
+}
+.model:active {
+  cursor: grabbing;
+}
+.poster {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(75%, 82cqh);
+  border-radius: 22px;
+}
+.tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tags span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  position: absolute;
+  transform: translateY(-50%);
+  color: #fff3ce;
+  font-size: 14px;
+  text-shadow: 0 1px 3px #000;
+}
+.tags .rev {
+  flex-direction: row-reverse;
+  transform: translate(-100%, -50%);
+}
+.tags .mid {
+  transform: translate(-50%, -50%);
+}
+.tags span:not(.mid):before {
+  content: '';
+  width: 5cqh;
+  height: 1px;
+  background: #ffd997;
+}
+.buttons,
+.controls,
+.tip,
+.gold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.buttons {
+  margin: 4px auto 10px;
+  flex-wrap: wrap;
+}
+.buttons button {
+  border-radius: 30px;
+  border: 1px solid #ffe1af88;
+  padding: 0 22px;
+  background: #11172c88;
+  font-weight: 700;
+}
+.buttons .gold {
+  color: #231531;
+  background: linear-gradient(120deg, #ffe39b, #ffb859);
+  box-shadow: 0 4px 24px #ff9b3020;
+}
+.gold svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.controls {
+  border: 1px solid #ffffff40;
+  border-radius: 27px;
+  background: #0c1225bb;
+  max-width: 100%;
+}
+.controls button {
+  font-size: 24px;
+  width: 46px;
+  border-radius: 50%;
+}
+.controls input {
+  width: clamp(105px, 13vw, 238px);
+  min-width: 0;
+  height: 32px;
+  accent-color: #ffcb6b;
+  cursor: pointer;
+}
+.controls button:hover,
+.buttons .act:hover {
+  background: #383248;
+}
+.buttons .gold:hover {
+  background: #ffe5b6;
+}
+.tip,
+.notice {
+  font-size: 13px;
+  color: #fff2dc;
+  text-shadow: 0 1px 4px #110a23;
+}
+.tip button {
+  color: var(--accent);
+  text-decoration: underline;
+  white-space: nowrap;
+  text-underline-offset: 4px;
+}
+.notice {
+  align-self: end;
+  grid-row: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intro {
+    animation: arrive 0.48s ease-out;
+  }
+  .model,
+  .switch button {
+    transition:
+      opacity 0.35s,
+      transform 0.3s;
+  }
+  .switch button:hover {
+    transform: translateY(-4px);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (max-width: 950px) {
+  .intro,
+  .switch,
+  .notice {
+    margin-left: 0;
+  }
+  .switch {
+    gap: 8px;
+  }
+  .showcase h1 {
+    font-size: 36px;
+  }
+  .buttons button {
+    padding: 0 14px;
+  }
+  .tags span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 820px) {
+  .showcase {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 12px 12px;
+    text-align: center;
+    border-radius: 18px;
+  }
+  .intro {
+    align-self: center;
+    padding: 0;
+  }
+  .eyebrow {
+    font-size: 12px;
+  }
+  .showcase h1 {
+    font-size: clamp(28px, 8vw, 43px);
+    margin: 6px 0;
+  }
+  .intro p {
+    font-size: 14px;
+    line-height: 1.65;
+    margin: 0 auto;
+  }
+  .showcase .go {
+    font-size: 14px;
+    min-height: 37px;
+  }
+  .panel {
+    width: 100%;
+    min-height: 0;
+  }
+  .stage {
+    height: clamp(218px, 62vw, 335px);
+  }
+  .switch {
+    margin: 9px auto 0;
+    gap: 12px;
+  }
+  .switch button {
+    width: 58px;
+    padding: 2px;
+  }
+  .tags span {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .tags span:not(.mid):before {
+    width: 10px;
+  }
+  .notice {
+    align-self: center;
+    font-size: 11px;
+  }
+  .tip {
+    font-size: 12px;
+    gap: 8px;
+  }
+  .buttons {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .buttons button {
+    padding: 0 11px;
+  }
+  .gold {
+    gap: 5px;
+  }
+  .controls input {
+    width: min(37vw, 206px);
+  }
+}
+@media(max-width:820px) {
+ .tags span:lang(ja) {font-size:10px;letter-spacing:-.07em}
+ .tags .rev:lang(ja) {max-width:20%;white-space:normal;line-height:1.15}
+ .showcase button {scroll-margin-block:154px 80px}
+ .showcase .controls input {scroll-margin-block:154px 80px}
+}
+</style>

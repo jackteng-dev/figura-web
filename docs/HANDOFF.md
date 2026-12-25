@@ -1,4 +1,10 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-25 首頁收藏特寫
+
+ShopHome、HomeSections、ShopLayout 改為寬版首頁、分類捷徑、最新上架、截單倒數、熱銷排行與作品圖卡。CollectionHero 動態讀取 collectionStage.js，以 Three.js 呈現提燈、羅盤和砂鐘，提供拆解、拖曳、滑桿、鍵盤、場景操作與桌面捲動。featuredPieces.ts 依既有設計與當次商品配對，不寫死 ID。只展示配件概念，無法載入 3D 時顯示商品圖，沒有配對則用既有輪播。ProductCard、FavoriteButton、ProductGallery、ProductDetail 增加卡片傾斜、收藏回饋、指標放大鏡與購物車成功動畫。保留點擊放大、原交易及驗證。未調整後端、package-lock.json、src/assets/ 或正式資料。
+
+npm test 通過 147 項，包含多語配對、錯配和倒數邊界。npm run build 成功，保留 SimpleBar 及分包大小提示，3D 模組獨立下載，gzip 約 138 kB。語系檢查模板無遺漏，腳本列出 29 個字串（新增三個為對照用商品原名）。Windows Chrome 可見獨立設定檔載入本機 dist 與展示站公開 API，測桌面及模擬手機，三個場景切換、展開組合、燈光／指針／翻轉、減少動態、分類頁籤、訪客收藏、商品圖放大、現貨及預購加入訪客車。桌面另測指標、鍵盤、滾動與阻擋 3D 分包時的圖片備援。繁中、英文、日文，檢查 320 至 2560 多種寬度。未下單、未驗真機或低階行動 GPU。下一步為獨立審查、同版驗證、主線自動發布和上線複驗。
+
 ## 2026-12-25 複合欄位焦點
 
 ShopLayout 的 .search-row 包住搜尋輸入、智慧搜尋、以圖搜圖與送出按鈕。提示在框外。src/brand/field-focus.css 由 main.ts 載入，PasswordField 以及 ProductDetail、CustomerCart、CustomerCheckout 的數量控制共用 :focus-within 外框。按鈕保留 Tab 內框，最低價、最高價和驗證碼各自高亮。直接購買的數量控制原本會被撐到約 886px，已收至按鈕實際寬度。未修改 API、驗證流程、鎖檔或原始素材。

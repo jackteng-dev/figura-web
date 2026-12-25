@@ -11,7 +11,7 @@ import ProductCover from './ProductCover.vue'
 import { money, type PublicProduct } from '@/api/catalog'
 import { buyState, minPrice, shortDate } from './useCatalog'
 // compact：商品頁「相關商品」使用，不顯示狀態文字，避免與主商品的款式庫存文字重複。
-const props = defineProps<{ product: PublicProduct; compact?: boolean }>()
+const props = defineProps<{ product: PublicProduct; compact?: boolean; interactive?: boolean }>()
 // 預購商品看配額與截單日，不顯示現貨庫存；只有現貨才顯示「有庫存／暫無庫存」。
 const design = computed(() => props.compact ? undefined : collectible(props.product))
 const state = computed(() => buyState(props.product))
@@ -33,11 +33,24 @@ const price = computed(() => {
   const min = minPrice(props.product), multi = new Set(props.product.skus.map(x => x.priceTwd)).size > 1
   return multi ? tr('{price} 起', { price: money(min) }) : money(min)
 })
+function tilt(e:PointerEvent) {
+  if(!props.interactive || e.pointerType!=='mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const art = e.currentTarget as HTMLElement
+  const box = art.getBoundingClientRect()
+  const x=(e.clientX-box.left)/box.width, y=(e.clientY-box.top)/box.height
+  art.style.setProperty('--tilt', 'perspective(700px) rotateX('+(0.5-y)*10+'deg) rotateY('+(x-0.5)*10+'deg)')
+  art.style.setProperty('--shine', (x*100)+'% '+(y*100)+'%')
+}
+function clearTilt(e:PointerEvent) {
+  const art = e.currentTarget as HTMLElement
+  art.style.removeProperty('--tilt')
+  art.style.removeProperty('--shine')
+}
 </script>
 <template>
   <article class="product-tile">
   <router-link :to="'/shop/products/' + product.id" class="product-card">
-    <div class="art" :class="{ designed: design }" :style="design && { '--focus': focusOrigin(design) }">
+    <div class="art" :class="{ designed: design, interactive }" @pointermove="tilt" @pointerleave="clearTilt" @pointercancel="clearTilt" :style="design && { '--focus': focusOrigin(design) }">
       <ProductCover :image="product.image" :category="product.category" />
       <span v-if="badge.cls === 'out'" class="dim"></span>
       <span class="badge" :class="badge.cls">{{ tr(badge.text) }}</span>
@@ -72,8 +85,11 @@ const price = computed(() => {
 .title { font-size: 16px; line-height: 1.5; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 24px; }
 .measure { font-size:12px; color:var(--muted); }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .interactive { transition:transform .15s ease-out; transform:var(--tilt,none); }
+  .interactive:hover::after { content:''; pointer-events:none; position:absolute; inset:0; border-radius:12px; background:radial-gradient(circle at var(--shine,50% 50%),#ffffff42,transparent 52%); }
   .designed :deep(img) { transform-origin:var(--focus); transition:transform .26s ease; }
   .product-card:is(:hover,:focus-visible) .designed :deep(img) { transform:scale(1.16); }
+  .product-card:is(:hover,:focus-visible) .interactive.designed :deep(img) { transform:scale(1.09); }
 }
 .price { margin-top:auto; font-size: 18px; font-weight: 900; color: #c2410c; }
 .state { font-size: 12px; color: #4b5060; }
@@ -83,4 +99,5 @@ const price = computed(() => {
   .heart { right:12px; top:12px; }
   .title { font-size:15px; }
 }
+@media(prefers-reduced-motion:reduce){.product-card:hover{transform:none;transition:none}}
 </style>
