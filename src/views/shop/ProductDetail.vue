@@ -202,7 +202,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
           <form class="add-form" @submit.prevent="add()">
             <div class="qty-row">
               <label for="purchase-quantity">{{ tr("加入數量") }}</label>
-              <div class="stepper">
+              <div class="stepper fg-focus-group">
                 <button type="button" :aria-label='tr("減少數量")' :disabled="adding||uncertain||!selected||quantity<=1" @click="step(-1)">−</button>
                 <input id="purchase-quantity" v-model.number="quantity" type="number" min="1" max="99" step="1" required :disabled="adding||uncertain||!selected">
                 <button type="button" :aria-label='tr("增加數量")' :disabled="adding||uncertain||!selected||quantity>=99" @click="step(1)">+</button>

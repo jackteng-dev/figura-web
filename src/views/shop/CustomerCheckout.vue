@@ -417,7 +417,7 @@ onMounted(() => { catalog.load(); void load() })
        <p class="group-total">{{ tr("這張訂單") }} {{ money(g.totalTwd) }}<template v-if="g.payLaterTwd"> {{ tr("· 現在付 {value}，之後付 {value1}", { value: toDisplayString(money(g.payNowTwd)), value1: toDisplayString(money(g.payLaterTwd)) }) }}</template></p>
       </div>
      </template>
-     <div v-if="kind === 'direct' && !unknown" class="qty-step" role="group" :aria-label='tr("購買數量")'>
+     <div v-if="kind === 'direct' && !unknown" class="qty-step fg-focus-group" role="group" :aria-label='tr("購買數量")'>
       <button type="button" :aria-label='tr("減少數量")' :disabled="busy || quantity <= 1" @click="bump(-1)">−</button><input v-model.number="quantity" :aria-label='tr("數量")' type="number" inputmode="numeric" min="1" max="99" step="1" :disabled="busy"><button type="button" :aria-label='tr("增加數量")' :disabled="busy || quantity >= 99" @click="bump(1)">+</button>
      </div>
      <p v-if="kind === 'direct'" class="fine">{{ tr("只購買這一款，不會改動購物車。") }}</p>
@@ -531,9 +531,9 @@ onMounted(() => { catalog.load(); void load() })
 .thumb{display:block;width:72px}.thumb :deep(.cover-empty small){display:none}
 .line-info h3{font-size:15px;margin:0 0 4px;line-height:1.45}.shop-shell .line-info p{margin:0;font-size:13px}
 .qty-text{font-size:15px;color:#4b5060;white-space:nowrap}.line-total{font-size:16px;white-space:nowrap}
-.qty-step{display:inline-flex;align-items:stretch;border:1px solid #d6d9e2;border-radius:10px;overflow:hidden;background:#fff;height:40px}
+.qty-step{display:inline-flex;width:max-content;align-items:stretch;border:1px solid #d6d9e2;border-radius:10px;overflow:hidden;background:#fff;height:40px}
 .qty-step button{width:38px;border:0;background:#f3f4f8;color:#15161a;font:inherit;font-size:18px;line-height:1;cursor:pointer}.qty-step button:hover:not(:disabled){background:#e6e8ef}.qty-step button:disabled{color:#b5b8c4;cursor:not-allowed}
-.shop-shell .qty-step input{width:48px;border:0;border-left:1px solid #d6d9e2;border-right:1px solid #d6d9e2;border-radius:0;padding:0;margin:0;text-align:center;font-size:15px;font-weight:700;appearance:textfield;-moz-appearance:textfield}.qty-step input::-webkit-inner-spin-button,.qty-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.shop-shell .qty-step input{width:48px;min-height:0;border:0;border-left:1px solid #d6d9e2;border-right:1px solid #d6d9e2;border-radius:0;padding:0;margin:0;text-align:center;font-size:15px;font-weight:700;appearance:textfield;-moz-appearance:textfield}.qty-step input::-webkit-inner-spin-button,.qty-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .card label{font-size:14px;font-weight:700}.card select{padding:10px;border:1px solid #d5d8e0;border-radius:8px;font:inherit;max-width:100%}
 .ship-to{background:#f3f4f8;border-radius:10px;padding:12px 14px;font-size:14px}.shop-shell .ship-to p{margin:0 0 4px}
 .no-address{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0}

@@ -94,14 +94,16 @@ onMounted(() => {
         </button>
         <form id="store-search" class="shop-search" :class="{ intelligent: smartOn }" role="search" @submit.prevent="search">
           <label for="shop-search-input" class="visually-hidden">{{ tr("搜尋商品") }}</label>
-          <input id="shop-search-input" ref="searchField" :aria-describedby="smartOn ? 'smart-tip' : undefined" v-model="keyword" type="search" maxlength="200" :placeholder="smartOn ? tr('描述你想找的公仔') : scoped ? tr('搜尋此分類') : tr('輸入角色、作品、品牌')" autocomplete="off">
-          <button v-if="!semanticDisabled" type="button" class="search-tool" :aria-label="tr('智慧搜尋')" :title="tr('智慧搜尋')" :aria-pressed="smart" @click="toggleSmart">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4 12.6 11 19 13.5 12.6 16 10 23 7.5 16 1 13.5 7.5 11Z M19 1v7m-3.5-3.5h7"/></svg>
-          </button>
-          <button v-if="!imageSearchDisabled" type="button" class="search-tool image-tool" aria-haspopup="dialog" @click="openImage" :aria-label="tr('以圖搜圖')" :title="tr('以圖搜圖')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
-          </button>
-          <button type="submit">{{ tr("搜尋") }}</button>
+          <div class="search-row fg-focus-group">
+            <input id="shop-search-input" ref="searchField" :aria-describedby="smartOn ? 'smart-tip' : undefined" v-model="keyword" type="search" maxlength="200" :placeholder="smartOn ? tr('描述你想找的公仔') : scoped ? tr('搜尋此分類') : tr('輸入角色、作品、品牌')" autocomplete="off">
+            <button v-if="!semanticDisabled" type="button" class="search-tool" :aria-label="tr('智慧搜尋')" :title="tr('智慧搜尋')" :aria-pressed="smart" @click="toggleSmart">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4 12.6 11 19 13.5 12.6 16 10 23 7.5 16 1 13.5 7.5 11Z M19 1v7m-3.5-3.5h7"/></svg>
+            </button>
+            <button v-if="!imageSearchDisabled" type="button" class="search-tool image-tool" aria-haspopup="dialog" @click="openImage" :aria-label="tr('以圖搜圖')" :title="tr('以圖搜圖')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+            </button>
+            <button type="submit">{{ tr("搜尋") }}</button>
+          </div>
           <span v-if="smartOn" id="smart-tip" :class="{ submitted: route.query.smart === '1' }" role="status">
             <b>{{ tr('智慧搜尋') }}</b>{{ tr('搜尋全站商品，例如「提著燈籠的黑貓」') }}
           </span>
@@ -174,18 +176,17 @@ onMounted(() => {
 .shop-logo-mark { width: 40px; height: 40px; background: var(--navy); color: var(--yellow); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; }
 .shop-logo-text { font-weight: 900; font-size: 24px; letter-spacing: .5px; }
 .shop-logo-text span { color: var(--orange); }
-.shop-search.intelligent { flex-wrap:wrap; }
 .shop-search.intelligent button[type=submit] { background:var(--blue); }
-#smart-tip { flex:0 0 100%; display:flex; align-items:baseline; gap:8px; font-size:13px; line-height:1.5; color:var(--muted); padding-top:6px; }
+#smart-tip { display:flex; align-items:baseline; gap:8px; font-size:13px; line-height:1.5; color:var(--muted); padding-top:6px; }
 #smart-tip.submitted { display:none; }
 #smart-tip b { color:var(--blue); flex:none; }
-.shop-search { flex: 1 1 320px; display: flex; min-width: 0; }
-.shop-shell .shop-search input { flex: 1; min-width: 0; width: auto; border: 2px solid var(--navy); border-right: 0; border-radius: 10px 0 0 10px; padding: 10px 14px; font: inherit; background: #fff; color: var(--ink); margin: 0; }
+.shop-search { flex: 1 1 320px; min-width: 0; }
+.search-row { display: flex; border-radius: 10px; }
+.shop-shell .shop-header .shop-search input[type=search] { flex: 1; min-width: 0; width: auto; border: 1px solid #d4d7e2; border-right: 0; border-radius: 10px 0 0 10px; margin: 0; }
 .shop-shell .shop-search .search-tool { display:grid; place-items:center; flex:none; width:40px; padding:0; border:0; background:white; color:var(--navy); cursor:pointer; border-block:1px solid #d4d7e2; }
 .shop-search .search-tool svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
 .shop-shell .shop-search .search-tool:is(:hover,[aria-pressed=true]) { background:var(--blue-soft); color:var(--blue); }
 .shop-shell .shop-search .search-tool[aria-pressed=true] svg { fill:currentColor; }
-.shop-shell .shop-header .shop-search input[type=search] { border:1px solid #d4d7e2; border-right:0; border-radius:10px 0 0 10px; }
 .shop-search button[type=submit] { background: var(--navy); color: #fff; border: 0; border-radius: 0 10px 10px 0; padding: 0 22px; font: inherit; font-weight: 700; cursor: pointer; }
 .shop-member { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .shop-shell .member-link { color: var(--ink); font-size: 14px; padding: 10px 10px; border-radius: 8px; }

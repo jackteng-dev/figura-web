@@ -1,4 +1,10 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-25 複合欄位焦點
+
+ShopLayout 的 .search-row 包住搜尋輸入、智慧搜尋、以圖搜圖與送出按鈕。提示在框外。src/brand/field-focus.css 由 main.ts 載入，PasswordField 以及 ProductDetail、CustomerCart、CustomerCheckout 的數量控制共用 :focus-within 外框。按鈕保留 Tab 內框，最低價、最高價和驗證碼各自高亮。直接購買的數量控制原本會被撐到約 886px，已收至按鈕實際寬度。未修改 API、驗證流程、鎖檔或原始素材。
+
+npm test 144 項與 npm run build 通過，保留 simplebar 和分包提示。語系檢查模板無遺漏，腳本 26 字串。使用 Windows 本機 Chrome 可見暫時設定檔，桌面 1440 及模擬手機 375 驗收一般／智慧搜尋、工具按鈕鍵盤巡覽與圖片視窗、價格兩欄、前後台密碼及顯示切換、商品、訪客購物車、展示帳號直接購買的數量框。前後台 MFA 輸入畫面使用本機攔截模擬 challenge，未測實際驗證、未下單、未驗真機。待獨立審查、同版驗證及發布後線上複測。
+
 ## 2026-12-25 以圖搜圖與智慧搜尋
 
 ShopLayout 相機按鈕開啟原生 dialog，保留 /shop/image-search 獨立入口。ImagePicker、useImagePreview 支援拖放、貼上、選圖與手機拍照入口，本機檢查 JPG／PNG、5 MiB、檔頭及解碼。確認才送出既有 multipart 請求，使用共用無文字骨架遮罩。imageSession 僅在記憶體保留本次結果和縮圖，清除、離開或重整後不還原。ProductList 區分語意排序及關鍵字篩選，切回關鍵字才顯示對應數量及排序。未改後端、演算法、資料、鎖檔或 src/assets。

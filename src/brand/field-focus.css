@@ -1,0 +1,33 @@
+/* A composite control owns one outer ring. Distinct values keep individual rings. */
+.fg-focus-group:focus-within,
+.shop-shell .price-range input:focus,
+:is(.shop-shell, .fg-admin) input[autocomplete="one-time-code"]:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px rgb(37 99 235 / 16%);
+}
+
+:is(.shop-shell, .fg-admin) .fg-focus-group > input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Inset indicators stay inside clipped steppers and identify the active action. */
+:is(.shop-shell, .fg-admin) .fg-focus-group > button:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: -4px;
+}
+.shop-shell .fg-focus-group > button[type="submit"]:focus-visible {
+  outline-color: white;
+}
+
+@media (forced-colors: active) {
+  .fg-focus-group:focus-within,
+  .shop-shell .price-range input:focus,
+  :is(.shop-shell, .fg-admin) input[autocomplete="one-time-code"]:focus,
+  :is(.shop-shell, .fg-admin) .fg-focus-group > button:focus-visible,
+  .shop-shell .fg-focus-group > button[type="submit"]:focus-visible {
+    outline-color: Highlight;
+    box-shadow: none;
+  }
+}
