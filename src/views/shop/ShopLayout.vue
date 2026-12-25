@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { tr } from '@/i18n'
 import CurrencySelector from '@/components/CurrencySelector.vue'
+import ImageSearchDialog from './ImageSearchDialog.vue'
+import { provideImageSession } from './imageSession'
 import CatalogNav from './CatalogNav.vue'
 import { semanticDisabled, imageSearchDisabled } from './aiAvailability'
 import { locale } from '@/i18n'
@@ -23,6 +25,7 @@ const cartCount = computed(() => customer.profile ? (serverCount.value ?? 0) : g
 // 從頁首點登入：登入後回到目前頁面
 const loginFromHere = () => rememberReturn(route.fullPath)
 watch(locale, () => { if (!route.meta.catalog) void load(true) })
+const { modal: imageModal, open: openImage } = provideImageSession()
 const smart = ref(route.query.smart === '1')
 watch(() => route.fullPath, () => { smart.value = route.query.smart === '1' })
 const scoped = computed(() => !!route.params.department || route.path === '/shop/products/in-stock')
@@ -45,10 +48,17 @@ async function togglePanel(panel: 'menu' | 'search') {
   }
 }
 watch(() => route.fullPath, () => { mobilePanel.value = null })
+const smartOn = computed(() => smart.value && !semanticDisabled.value)
+const searchField = ref<HTMLInputElement>()
+function toggleSmart() {
+  smart.value = !smart.value
+  searchField.value?.focus()
+}
 function search() {
-  closePanel()
   const q = keyword.value.trim()
-  const useSmart = q && smart.value && !semanticDisabled.value
+  if (smartOn.value && !q) { searchField.value?.focus(); return }
+  closePanel()
+  const useSmart = q && smartOn.value
   if (scoped.value && !useSmart) {
     router.push({ path: route.path, query: { ...route.query, q: q || undefined, smart: undefined, page: undefined, sort: undefined } })
   } else {
@@ -82,16 +92,19 @@ onMounted(() => {
         <button ref="menuButton" type="button" class="mobile-control" :aria-label="tr('會員與設定')" :aria-expanded="mobilePanel === 'menu'" aria-controls="store-options store-member" @click="togglePanel('menu')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
         </button>
-        <form id="store-search" class="shop-search" role="search" @submit.prevent="search">
+        <form id="store-search" class="shop-search" :class="{ intelligent: smartOn }" role="search" @submit.prevent="search">
           <label for="shop-search-input" class="visually-hidden">{{ tr("搜尋商品") }}</label>
-          <input id="shop-search-input" v-model="keyword" type="search" maxlength="200" :placeholder="scoped && (!smart || semanticDisabled) ? tr('搜尋此分類') : tr('輸入角色、作品、品牌')" autocomplete="off">
-          <button v-if="!semanticDisabled" type="button" class="search-tool" :aria-label="tr('智慧搜尋')" :title="tr('智慧搜尋')" :aria-pressed="smart" @click="smart = !smart">
+          <input id="shop-search-input" ref="searchField" :aria-describedby="smartOn ? 'smart-tip' : undefined" v-model="keyword" type="search" maxlength="200" :placeholder="smartOn ? tr('描述你想找的公仔') : scoped ? tr('搜尋此分類') : tr('輸入角色、作品、品牌')" autocomplete="off">
+          <button v-if="!semanticDisabled" type="button" class="search-tool" :aria-label="tr('智慧搜尋')" :title="tr('智慧搜尋')" :aria-pressed="smart" @click="toggleSmart">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4 12.6 11 19 13.5 12.6 16 10 23 7.5 16 1 13.5 7.5 11Z M19 1v7m-3.5-3.5h7"/></svg>
           </button>
-          <router-link v-if="!imageSearchDisabled" class="search-tool" to="/shop/image-search" :aria-label="tr('以圖搜圖')" :title="tr('以圖搜圖')">
+          <button v-if="!imageSearchDisabled" type="button" class="search-tool image-tool" aria-haspopup="dialog" @click="openImage" :aria-label="tr('以圖搜圖')" :title="tr('以圖搜圖')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
-          </router-link>
+          </button>
           <button type="submit">{{ tr("搜尋") }}</button>
+          <span v-if="smartOn" id="smart-tip" :class="{ submitted: route.query.smart === '1' }" role="status">
+            <b>{{ tr('智慧搜尋') }}</b>{{ tr('搜尋全站商品，例如「提著燈籠的黑貓」') }}
+          </span>
         </form>
         <div id="store-options"><LanguageSwitcher /><CurrencySelector /></div>
         <nav id="store-member" class="shop-member" :aria-label='tr("會員")'>
@@ -106,6 +119,7 @@ onMounted(() => {
       <CatalogNav />
     </header>
 
+    <ImageSearchDialog v-if="imageModal" />
     <main id="shop-main" class="shop-main" :class="{ 'account-area': ['/shop/account', '/shop/member', '/shop/favorites', '/shop/coupons'].includes(route.path) }" @click="mobilePanel = null"><router-view /></main>
 
     <section class="shop-trust" :aria-label='tr("購物保障")'>
@@ -160,6 +174,11 @@ onMounted(() => {
 .shop-logo-mark { width: 40px; height: 40px; background: var(--navy); color: var(--yellow); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; }
 .shop-logo-text { font-weight: 900; font-size: 24px; letter-spacing: .5px; }
 .shop-logo-text span { color: var(--orange); }
+.shop-search.intelligent { flex-wrap:wrap; }
+.shop-search.intelligent button[type=submit] { background:var(--blue); }
+#smart-tip { flex:0 0 100%; display:flex; align-items:baseline; gap:8px; font-size:13px; line-height:1.5; color:var(--muted); padding-top:6px; }
+#smart-tip.submitted { display:none; }
+#smart-tip b { color:var(--blue); flex:none; }
 .shop-search { flex: 1 1 320px; display: flex; min-width: 0; }
 .shop-shell .shop-search input { flex: 1; min-width: 0; width: auto; border: 2px solid var(--navy); border-right: 0; border-radius: 10px 0 0 10px; padding: 10px 14px; font: inherit; background: #fff; color: var(--ink); margin: 0; }
 .shop-shell .shop-search .search-tool { display:grid; place-items:center; flex:none; width:40px; padding:0; border:0; background:white; color:var(--navy); cursor:pointer; border-block:1px solid #d4d7e2; }

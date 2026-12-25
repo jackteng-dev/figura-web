@@ -1,4 +1,10 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-25 以圖搜圖與智慧搜尋
+
+ShopLayout 相機按鈕開啟原生 dialog，保留 /shop/image-search 獨立入口。ImagePicker、useImagePreview 支援拖放、貼上、選圖與手機拍照入口，本機檢查 JPG／PNG、5 MiB、檔頭及解碼。確認才送出既有 multipart 請求，使用共用無文字骨架遮罩。imageSession 僅在記憶體保留本次結果和縮圖，清除、離開或重整後不還原。ProductList 區分語意排序及關鍵字篩選，切回關鍵字才顯示對應數量及排序。未改後端、演算法、資料、鎖檔或 src/assets。
+
+npm test 全部 144 項及 npm run build 通過，保留既有 simplebar 與分包提示。語系模板 0 遺漏，腳本保留 26 字串。已更新 v3_ai_e2e.mjs 確認步驟並檢查語法，未跑整套模型評測。本機 Windows Chrome 可見視窗 1440、模擬手機 375 使用本機編譯與公開搜尋 API，杏燈巡夜貓主圖回 7 件且原商品第一，智慧搜尋「提著燈籠的黑貓」回 SEMANTIC 24 件、該商品第三。桌面以合成事件測貼上與拖曳，模擬 404、429、空結果、取消及關鍵字回退。待同版獨立審查、分支驗證與自動部署後線上複測。手機實際拍照及裝置選檔器待真機確認。
+
 ## 2026-12-25 展示商品造型與概念資料
 
 src/brand/collectibles.json 記錄 95 款公開展示品各自主圖的特寫位置、三語圖說、設定高度與設計分組。現有四類圖稿均有設計資料，原圖可見關節、配件、底座和紋理，維持 5 張圖庫，不重繪。來源為本機 figura-api 工作目錄的原始 designs.json、公開型錄和展示站三語商品名稱，95 張 MAIN 指紋均符合主機 seed。collectibleDisplay.ts 限已知 AI_CONCEPT 主圖替代文字、品名與分類配對，已有材質或高度資料時沿用原值。重建後不依賴舊 UUID。ProductCard 顯示概念高度，ProductDetail 可切換特寫與全貌。這些是前台展示設定，不代表製造規格。未改價格、配額、資料庫、原圖、鎖檔或舊素材。

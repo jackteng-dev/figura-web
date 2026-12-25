@@ -218,6 +218,7 @@ try {
     await page.goto(base + '/shop/image-search'); await page.waitForLoadState('load')
     const response = page.waitForResponse(r => r.url().includes('/api/catalog/image-search'))
     await page.locator('#ai-image').setInputFiles(file)
+    await page.locator('.run-image').click()
     const r = await response; const data = (await r.json()).data
     const ours = (data?.items || []).filter(i => fixtures.products.some(p => p.title === i.title)).map(i => i.title)
     samples.push({ kind: 'image', status: r.status(), top: ours })

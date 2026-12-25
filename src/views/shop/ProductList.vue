@@ -53,6 +53,8 @@ function setQuery(patch: Record<string, string | undefined>) {
   const next: LocationQueryRaw = { ...route.query, ...patch }
   for (const k of Object.keys(next)) if (next[k] === '' || next[k] === undefined) delete next[k]
   if (!('page' in patch)) delete next.page
+  // Changing filters, sort or the query chip exits semantic ranking.
+  if (Object.keys(patch).some(k => k !== 'page')) delete next.smart
   router.push({ path: route.path, query: next })
 }
 /** 多選代碼（比例、材質、類型、版本）以逗號存在網址。 */
@@ -79,12 +81,13 @@ async function run() {
       try {
         const result = await semanticSearch(q.value, 24, signal)
         if (signal.aborted) return
-        if (result.mode === 'KEYWORD' && result.fallbackReason === 'DISABLED') { disableSemantic() }
-        else {
+        if (result.mode === 'KEYWORD') {
+          if (result.fallbackReason === 'DISABLED') disableSemantic()
+          aiNote.value = tr('目前以關鍵字搜尋顯示結果')
+        } else {
           products.value = result.items; total.value = result.items.length; aiResults.value = true
-          aiNote.value = semanticFallbackNote(result.mode, result.fallbackReason)
-          // Facet counts still come from the normal search; choosing one uses that path.
-          try { const f = await productFacets({ q: q.value }, signal); if (!signal.aborted) facets.value = f } catch { /* optional counts */ }
+          // Keyword facet counts do not describe the semantic shortlist.
+          facets.value = undefined
           return
         }
       } catch (e) { if (signal.aborted) return; aiNote.value = semanticFallbackNote('KEYWORD', 'UNAVAILABLE') }
@@ -138,6 +141,7 @@ async function run() {
 watch([() => route.fullPath, locale], () => { if (route.meta.catalog) run() }, { immediate: true })
 onBeforeUnmount(() => controller?.abort())
 
+const ranked = computed(() => aiResults.value || (loading.value && smart.value && smartEligible.value))
 const pageCount = computed(() => aiResults.value ? 1 : Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const pages = computed(() => { const n = pageCount.value, c = page.value; const set = new Set([1, n, c - 1, c, c + 1].filter(x => x >= 1 && x <= n)); return [...set].sort((a, b) => a - b) })
 const titleFor = (key: 'brandId' | 'workId') => list(key).length === 1
@@ -190,10 +194,14 @@ const availabilityTabs = computed(() => Object.entries(TYPES).map(([key, value])
     </nav>
     <p v-if="smart && !smartEligible" class="muted">{{ tr("輸入 1–200 字、未選篩選條件且使用相關度排序時可用；目前使用一般搜尋。") }}</p>
     <p v-if="aiNote" class="muted" role="status">{{ aiNote }}</p>
-    <p v-if="aiResults" class="muted">{{ tr("智慧搜尋最多顯示 24 件；選擇篩選或其他排序會使用一般搜尋。") }}</p>
+    <div v-if="aiResults && !loading" class="smart-results">
+      <strong>{{ tr('智慧搜尋') }}</strong>
+      <span>{{ tr('依相關度顯示最多 24 件。切換到關鍵字搜尋可篩選或排序。') }}</span>
+      <router-link :to="{ path: route.path, query: { q, lang: route.query.lang } }">{{ tr('改用關鍵字搜尋') }}</router-link>
+    </div>
 
     <div class="layout">
-      <component :is="narrow ? 'dialog' : 'aside'" id="list-filters" ref="filterPanel" class="filters" :aria-label="tr('篩選條件')" @click.self="closeFilters">
+      <component v-if="!ranked" :is="narrow ? 'dialog' : 'aside'" id="list-filters" ref="filterPanel" class="filters" :aria-label="tr('篩選條件')" @click.self="closeFilters">
         <div class="filter-head">
           <strong>{{ tr('篩選條件') }}</strong>
           <router-link v-if="chips.length" :to="reset" class="clear">{{ tr('清除篩選') }}</router-link>
@@ -242,8 +250,8 @@ const availabilityTabs = computed(() => Object.entries(TYPES).map(([key, value])
         <div v-if="narrow" class="filter-foot"><button class="shop-button" type="button" @click="closeFilters">{{ tr('查看結果') }}<template v-if="!loading && !error"> ({{ total }})</template></button></div>
       </component>
 
-      <div class="results">
-        <div class="toolbar">
+      <div class="results" :class="{ ranked }">
+        <div v-if="!ranked" class="toolbar">
           <button v-if="narrow" type="button" class="shop-button ghost" aria-haspopup="dialog" aria-controls="list-filters" @click="openFilters">{{ tr('篩選') }}{{ chips.length ? ' (' + chips.length + ')' : '' }}</button>
           <div v-if="!stockOnly && availabilityTabs.length" class="availability" role="group" :aria-label="tr('購買方式')">
             <button type="button" :aria-pressed="!type" @click="setQuery({ type: undefined })">{{ tr('全部') }}</button>
@@ -261,7 +269,7 @@ const availabilityTabs = computed(() => Object.entries(TYPES).map(([key, value])
           </select>
         </div>
 
-        <div v-if="chips.length" class="selected">
+        <div v-if="!ranked && chips.length" class="selected">
           <button v-for="c in chips" :key="c.k" type="button" class="chip" :aria-label="tr('移除條件 {label}', { label: c.label })" @click="clearChip(c.k)">{{ c.label }} ×</button>
           <router-link :to="reset" class="clear">{{ tr("清除篩選") }}</router-link>
         </div>
@@ -285,6 +293,8 @@ const availabilityTabs = computed(() => Object.entries(TYPES).map(([key, value])
 </template>
 
 <style scoped>
+.smart-results { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; background:var(--blue-soft); color:var(--blue-ink); border-radius:12px; padding:12px 16px; margin:0 0 16px; font-size:14px; }
+.smart-results a { margin-left:auto; font-weight:700; }
 .list-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; margin-bottom: 16px; }
 .list-head h1 { margin: 0; overflow-wrap: anywhere; }
 .total { color: #4b5060; font-size: 14px; }
@@ -299,8 +309,8 @@ const availabilityTabs = computed(() => Object.entries(TYPES).map(([key, value])
 .filter-head button { background:none; border:0; font-size:24px; width:44px; height:44px; }
 .selected { margin-top:-4px; }
 .clear { padding:6px; }
-.results .shop-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
-@media(min-width:861px) and (max-width:1150px){.results .shop-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+.results:not(.ranked) .shop-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media(min-width:861px) and (max-width:1150px){.results:not(.ranked) .shop-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
 .layout { display: flex; gap: 24px; align-items: flex-start; }
 .filters { flex: 0 0 264px; min-width:0; max-width: 100%; background: #fff; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
 fieldset { border: 0; margin: 0; padding: 0 0 16px; border-bottom:1px solid var(--line); min-width: 0; }
@@ -338,12 +348,12 @@ legend { font-weight: 900; font-size: 15px; margin-bottom: 8px; float: none; wid
   .filter-foot { bottom:0; padding-bottom:max(12px,env(safe-area-inset-bottom)); }
   .filter-foot button { width:100%; }
   .filters fieldset { flex:none; }
-  .results .shop-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .results:not(.ranked) .shop-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .availability { order:3; width:100%; }
   .toolbar .shop-button { padding:8px 14px; }
 }
 @media(max-width:620px){
-  .results .shop-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .results:not(.ranked) .shop-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .departments { margin-bottom:14px; gap:4px; }
   .departments a,.availability button { font-size:13px; padding:8px 11px; min-height:38px; }
   .departments a { flex:auto; justify-content:center; padding:8px 4px; min-height:42px; }
