@@ -56,6 +56,12 @@ async function publicRead<T>(path: string): Promise<T> {
   if (!response.ok || result.code !== 0) throw new Error(response.status === 404 ? tr('找不到預購批次，可能尚未開放或商品已下架。') : tr('預購資料暫時無法載入，請重試。'))
   return result.data
 }
+export interface StoreBatch extends PublicBatch {
+  brand?: string; work?: string | null; thumbnailUrl?: string | null; concept?: boolean
+}
+export interface PreorderOption { id: string; name: string }
+export interface PreorderPage extends Page<StoreBatch> { brands?: PreorderOption[]; works?: PreorderOption[] }
+export const preorderPage = (query: URLSearchParams) => publicRead<PreorderPage>('?' + query.toString())
 export const publicBatches = (page = 1) => publicRead<Page<PublicBatch>>(`?page=${page}&pageSize=12`)
 export const publicBatch = (id: string) => publicRead<PublicBatch>('/' + encodeURIComponent(id))
 export function taipeiTime(value: string) {
