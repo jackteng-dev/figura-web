@@ -1,4 +1,10 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-26 首頁完整公仔拆解
+
+CollectionHero 與 collectionStage 改為預設顯示完整公仔。figureRig 共用網格、分件位移和導引線，catFigure、sealFigure、camelFigure 建立杏燈巡夜貓 10 件、苔航引水員 8 件、砂鐘小駝 12 件。可轉動、切換正背面、放大、逐步拆裝，保留配件特寫及點燈、磁針、翻轉，切換商品時回到組合狀態。同步繁中、英文、日文。這是依商品圖設計的互動概念模型，未推定實體內構、未替其他商品套用通用公仔。無後端、依賴、package-lock.json、src/assets/ 或資料變更。
+
+npm test 通過 150 項，含 tests/figureRig.test.ts 的三款分件數、位移、有限值和組合復位測試。npm run build 成功，SimpleBar 和分包大小提示仍在，3D 動態模組 gzip 約 156 kB。i18n 稽核模板 0 遺漏，腳本仍為 29 筆。Windows Google Chrome 獨立暫存設定檔可見視窗以本機 dist 和公開展示 API 驗收，桌面及模擬手機測三款、拆解、背面、縮放、重設、配件、減少動態及商品導覽，桌面另測拖曳、鍵盤、捲動、3D 模組失敗時的圖片和商品連結。檢查 320–2560 px 多個寬度及切換英日文。未測真機。下一步核對獨立審查和同提交 verify，依既有自動部署流程切換後再驗收公開首頁，任務與畫面記錄留在本機 devflow/local/fig-ui-1224。
+
 ## 2026-12-25 首頁收藏特寫
 
 ShopHome、HomeSections、ShopLayout 改為寬版首頁、分類捷徑、最新上架、截單倒數、熱銷排行與作品圖卡。CollectionHero 動態讀取 collectionStage.js，以 Three.js 呈現提燈、羅盤和砂鐘，提供拆解、拖曳、滑桿、鍵盤、場景操作與桌面捲動。featuredPieces.ts 依既有設計與當次商品配對，不寫死 ID。只展示配件概念，無法載入 3D 時顯示商品圖，沒有配對則用既有輪播。ProductCard、FavoriteButton、ProductGallery、ProductDetail 增加卡片傾斜、收藏回饋、指標放大鏡與購物車成功動畫。購物車動畫以每筆已成功的加入動作獨立觸發，避免交替操作預購與現貨時沿用上一筆成功狀態。保留點擊放大、原交易及驗證。未調整後端、package-lock.json、src/assets/ 或正式資料。

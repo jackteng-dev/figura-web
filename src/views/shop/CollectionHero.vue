@@ -17,6 +17,9 @@ const story = computed(
       glass: tr('風砂車站的末班車快到了。翻轉小駝背上的砂鐘，等最後一粒沙落下。'),
     })[kind.value],
 )
+const detail = ref(false),
+  pitch = ref(0),
+  zoom = ref(1)
 const name = computed(() => ({ lamp: tr('提燈'), compass: tr('羅盤'), glass: tr('砂鐘') })[kind.value])
 const host = ref<HTMLElement>(),
   canvas = ref<HTMLCanvasElement>(),
@@ -30,29 +33,69 @@ const ready = ref(false),
   split = ref(0),
   span = ref(7),
   angle = ref(0)
-const parts = computed(
+// Anchor labels in scene units at the designed front view. Rotating the model
+// hides them so a label never points to the wrong part on the far side.
+const figureLabels = computed(
   () =>
-    [
-      [tr('吊環'), 0.48, 2.29],
-      [tr('杏紋燈罩'), -1.76, 1.19],
-      [tr('燈芯'), 0, 1],
-      [tr('燈座'), 0.81, -1.59],
-      [tr('流蘇'), -0.31, -2.58],
-    ] as const,
+    (
+      ({
+        lamp: [
+          [tr('頭部'), -2.59, 2.17],
+          [tr('披肩'), -1.93, 0.81],
+          [tr('軀幹'), 1.07, -0.3],
+          [tr('前肢'), -2.97, -1.21],
+          [tr('後肢'), 2.99, -1.23],
+          [tr('尾巴'), 2.22, 2.15],
+          [tr('提燈'), 3.37, 0.86],
+          [tr('底座'), 1.68, -3.1],
+        ],
+        compass: [
+          [tr('頭部'), -1.84, 2.7],
+          [tr('皮帶'), 1.04, 1.19],
+          [tr('羅盤'), -2.86, 0.49],
+          [tr('軀幹'), 1.05, 0.17],
+          [tr('尾鰭'), 3.16, -0.26],
+          [tr('前鰭'), -2.95, -1.64],
+          [tr('礁岩'), 1.88, -3.14],
+        ],
+        glass: [
+          [tr('頭部'), -2.72, 2.7],
+          [tr('行李捲'), 2.21, 2.28],
+          [tr('鞍袋'), 1.91, 1.31],
+          [tr('砂鐘'), 3.19, 0.14],
+          [tr('前肢'), -2.85, -1.32],
+          [tr('後肢'), 2.88, -1.38],
+          [tr('底座'), 1.61, -3.14],
+        ],
+      }) as const
+    )[kind.value],
+)
+const parts = computed(() =>
+  !detail.value
+    ? figureLabels.value
+    : ([
+        [tr('吊環'), 0.48, 2.29],
+        [tr('杏紋燈罩'), -1.76, 1.19],
+        [tr('燈芯'), 0, 1],
+        [tr('燈座'), 0.81, -1.59],
+        [tr('流蘇'), -0.31, -2.58],
+      ] as const),
 )
 const labels = computed(() =>
-  kind.value === 'lamp'
-    ? parts.value.map((p) => p[0]).join(' · ')
-    : kind.value === 'compass'
-      ? tr('外殼 · 刻度盤 · 磁針 · 金環')
-      : tr('頂蓋 · 支柱 · 玻璃罩 · 底座'),
+  !detail.value
+    ? tr('已拆解為 {count} 個部件', { count: { lamp: 10, compass: 8, glass: 12 }[kind.value] })
+    : kind.value === 'lamp'
+      ? parts.value.map((p) => p[0]).join(' · ')
+      : kind.value === 'compass'
+        ? tr('外殼 · 刻度盤 · 磁針 · 金環')
+        : tr('頂蓋 · 支柱 · 玻璃罩 · 底座'),
 )
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 let frame = 0,
   scrollFrame = 0,
   manual = false,
   fx = 0,
-  drag: number | undefined
+  drag: { x: number; y: number } | undefined
 let repaint = () => {}
 function fallback() {
   failed.value = true
@@ -63,7 +106,9 @@ function fallback() {
 function draw() {
   if (!stage || dead) return
   try {
-    span.value = stage.draw(kind.value, split.value, angle.value, lit.value, fx) || 7
+    span.value =
+      stage.draw(kind.value, split.value, angle.value, lit.value, fx, detail.value, pitch.value, zoom.value) ||
+      7
   } catch {
     fallback()
   }
@@ -72,6 +117,7 @@ function stop() {
   manual = true
   cancelAnimationFrame(frame)
   cancelAnimationFrame(scrollFrame)
+  scrollFrame = 0
 }
 function tween(ms: number, step: (p: number) => void) {
   stop()
@@ -84,11 +130,31 @@ function tween(ms: number, step: (p: number) => void) {
   }
   tick(start)
 }
+const backView = computed(() => Math.cos(angle.value - 0.86) < -0.7)
+function rear() {
+  const start = angle.value,
+    target = backView.value ? 0 : -1.63
+  const delta = Math.atan2(Math.sin(target - start), Math.cos(target - start))
+  const initial = pitch.value
+  tween(620, (p) => {
+    angle.value = p === 1 ? target : start + p * delta
+    pitch.value = initial * (1 - p)
+  })
+}
+function enlarge() {
+  const from = zoom.value,
+    to = from > 1.05 ? 1 : 1.48
+  tween(340, (p) => (zoom.value = from + (to - from) * p))
+}
 function toggle() {
+  const elevation = pitch.value,
+    magnification = zoom.value
   const from = split.value,
     to = from < 0.5 ? 1 : 0,
     a = angle.value % (Math.PI * 2)
   tween(900, (p) => {
+    pitch.value = elevation * (1 - p)
+    zoom.value = 1 + (magnification - 1) * (1 - p)
     split.value = from + (to - from) * p
     angle.value = (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a) * (1 - p)
   })
@@ -105,10 +171,12 @@ function action() {
 }
 function scrub(e: Event) {
   stop()
+  zoom.value = 1
   split.value = Number((e.target as HTMLInputElement).value) / 100
   draw()
 }
-function rotate(d: number) {
+function rotate(d: number, dy = 0) {
+  if (!detail.value) pitch.value = Math.min(0.95, Math.max(-0.72, pitch.value + dy))
   stop()
   angle.value += d
   draw()
@@ -116,18 +184,26 @@ function rotate(d: number) {
 function down(e: PointerEvent) {
   if (!e.isPrimary || !ready.value) return
   stop()
-  drag = e.clientX
+  drag = { x: e.clientX, y: e.clientY }
   canvas.value?.setPointerCapture(e.pointerId)
 }
 function move(e: PointerEvent) {
   if (e.isPrimary && drag != null) {
-    rotate((e.clientX - drag) * 0.012)
-    drag = e.clientX
+    rotate((e.clientX - drag.x) * 0.012, (e.clientY - drag.y) * 0.008)
+    drag = { x: e.clientX, y: e.clientY }
   }
+}
+function changeMode() {
+  detail.value = !detail.value
+  reset()
 }
 function reset() {
   stop()
   angle.value = 0
+  split.value = 0
+  pitch.value = 0
+  zoom.value = 1
+  drag = undefined
   fx = 0
   lit.value = true
   draw()
@@ -146,7 +222,7 @@ function scroll() {
   })
 }
 watch(kind, () => {
-  split.value = 0
+  detail.value = false
   reset()
   repaint()
 })
@@ -187,7 +263,7 @@ onBeforeUnmount(() => {
       <h1>{{ current.product.title }}</h1>
       <p>{{ story }}</p>
       <router-link class="go" :to="'/shop/products/' + current.product.id"
-        >{{ tr('查看完整公仔') }} <span aria-hidden="true">↗</span></router-link
+        >{{ tr('查看商品') }} <span aria-hidden="true">↗</span></router-link
       >
     </div>
     <div class="switch" :aria-label="tr('切換展示商品')" role="group">
@@ -210,7 +286,9 @@ onBeforeUnmount(() => {
           class="model"
           :class="{ visible: ready }"
           :tabindex="ready ? 0 : -1"
-          :aria-label="tr('{name}，使用左右方向鍵旋轉', { name })"
+          :aria-label="tr('{name}，使用左右方向鍵旋轉', { name: detail ? name : current.product.title })"
+          @keydown.up.prevent="rotate(0, 0.14)"
+          @keydown.down.prevent="rotate(0, -0.14)"
           role="group"
           @keydown.left.prevent="rotate(-0.2)"
           @keydown.right.prevent="rotate(0.2)"
@@ -230,7 +308,14 @@ onBeforeUnmount(() => {
           sizes="360px"
         />
         <div
-          v-if="ready && kind === 'lamp' && split > 0.91 && Math.abs(Math.sin(angle)) < 0.18"
+          v-if="
+            ready &&
+            split > 0.96 &&
+            zoom === 1 &&
+            Math.abs(pitch) < 0.02 &&
+            Math.cos(angle) > 0.995 &&
+            (!detail || kind === 'lamp')
+          "
           class="tags"
           aria-hidden="true"
         >
@@ -240,7 +325,7 @@ onBeforeUnmount(() => {
             :class="{ rev: x < 0, mid: x === 0 }"
             :style="{
               left: 'calc(50% + ' + (100 * x) / span + 'cqh)',
-              top: 50 - (100 * (y + 0.25)) / span + '%',
+              top: 50 - (100 * (y + (detail ? 0.25 : 0))) / span + '%',
             }"
             >{{ text }}</span
           >
@@ -251,7 +336,15 @@ onBeforeUnmount(() => {
           <button class="gold" @click="toggle">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
-            >{{ split < 0.5 ? tr('拆解{name}', { name }) : tr('組合{name}', { name }) }}
+            >{{
+              !detail
+                ? split < 0.5
+                  ? tr('拆解公仔')
+                  : tr('組合公仔')
+                : split < 0.5
+                  ? tr('拆解{name}', { name })
+                  : tr('組合{name}', { name })
+            }}
           </button>
           <button class="act" @click="action">
             {{
@@ -279,13 +372,22 @@ onBeforeUnmount(() => {
           <button :aria-label="tr('向右旋轉')" @click="rotate(0.38)">↷</button>
         </div>
         <div class="tip">
-          <span aria-live="polite">{{ split === 1 ? labels : tr('左右拖曳旋轉 · 滑動拆解') }}</span
-          ><button @click="reset">{{ tr('重設視角') }}</button>
+          <button class="mode" @click="changeMode">
+            {{ detail ? tr('回到公仔') : tr('配件特寫') }}
+          </button>
+          <button v-if="!detail" class="back-view" @click="rear">
+            {{ backView ? tr('看正面') : tr('看背面') }}
+          </button>
+          <button class="zoom" @click="enlarge">{{ zoom > 1.05 ? tr('縮小') : tr('放大') }}</button>
+          <button class="reset" @click="reset">{{ tr('重設') }}</button>
+        </div>
+        <div class="hint">
+          <span aria-live="polite">{{ split === 1 ? labels : tr('左右拖曳旋轉 · 滑動拆解') }}</span>
         </div>
       </template>
       <span v-else-if="failed">{{ tr('3D 暫時無法載入，請先欣賞商品圖片。') }}</span>
     </div>
-    <div class="notice">{{ tr('配件為概念設計，拆解動畫僅供展示。') }}</div>
+    <div class="notice">{{ tr('公仔與配件為 3D 概念模型，拆解僅供示意。') }}</div>
   </section>
 </template>
 <style scoped>
@@ -354,7 +456,8 @@ onBeforeUnmount(() => {
   margin: 18px 0;
 }
 @media (min-width: 821px) {
-  .showcase h1:lang(en), .showcase h1:lang(ja) {
+  .showcase h1:lang(en),
+  .showcase h1:lang(ja) {
     font-size: clamp(34px, 3vw, 54px);
     text-wrap: balance;
   }
@@ -663,10 +766,80 @@ onBeforeUnmount(() => {
     width: min(37vw, 206px);
   }
 }
-@media(max-width:820px) {
- .tags span:lang(ja) {font-size:10px;letter-spacing:-.07em}
- .tags .rev:lang(ja) {max-width:20%;white-space:normal;line-height:1.15}
- .showcase button {scroll-margin-block:154px 80px}
- .showcase .controls input {scroll-margin-block:154px 80px}
+@media (max-width: 820px) {
+  .tags span:lang(ja) {
+    font-size: 10px;
+    letter-spacing: -0.07em;
+  }
+  .tags .rev:lang(ja) {
+    max-width: 20%;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  .showcase button {
+    scroll-margin-block: 154px 80px;
+  }
+  .showcase .controls input {
+    scroll-margin-block: 154px 80px;
+  }
+}
+.hint {
+  font-size: 12px;
+  color: #ffefda;
+  text-align: center;
+  line-height: 1.4;
+}
+.tip {
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.tags span {
+  font-size: 13px;
+  gap: 4px;
+}
+.tags span:not(.mid):before {
+  width: min(3cqh, 18px);
+}
+@media (min-width: 821px) {
+  .stage {
+    height: clamp(335px, min(32vw, 48vh), 547px);
+  }
+  .panel {
+    min-height: clamp(513px, min(42vw, 64vh), 715px);
+  }
+}
+@media (max-width: 820px) {
+  .tags span {
+    font-size: 10px;
+    gap: 2px;
+  }
+  .tags span:not(.mid):before {
+    width: 7px;
+  }
+  .tip {
+    gap: 0 12px;
+  }
+  .stage {
+    height: clamp(236px, 72vw, 370px);
+  }
+  .tip button {
+    font-size: 12px;
+  }
+  .hint {
+    font-size: 11px;
+  }
+}
+@media (max-width: 430px) {
+  .tags span:lang(en),
+  .tags span:lang(ja) {
+    font-size: 9px;
+    letter-spacing: -0.04em;
+  }
+  .tags span:not(.mid):before {
+    width: 4px;
+  }
+  .tip:lang(en) {
+    gap: 0 7px;
+  }
 }
 </style>

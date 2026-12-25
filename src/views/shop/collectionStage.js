@@ -1,3 +1,7 @@
+import { buildFigure, meshKit } from './figureRig.js'
+import { catFigure } from './catFigure.js'
+import { sealFigure } from './sealFigure.js'
+import { camelFigure } from './camelFigure.js'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 const TAU = 2 * Math.PI
@@ -31,49 +35,33 @@ export function createStage(canvas, onLost) {
     scene.environment = env.texture
     room.dispose()
     pmrem.dispose()
-    scene.environmentIntensity = 0.84
+    scene.environmentIntensity = 0.505
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = T.PCFShadowMap
     function light(col, i, x, y, z) {
       const l = new T.DirectionalLight(col, i)
       l.position.set(x, y, z)
       scene.add(l)
+      return l
     }
-    light(0xffdfad, 2.5, 3, 4, 4)
-    light(0xff9046, 3, -2, 1, -3)
-    light(0x999bff, 1.7, -4, 2, 1)
-    const group = (parent) => {
-      const g = new T.Group()
-      parent.add(g)
-      return g
-    }
-    function mat(color, metalness = 0.6, roughness = 0.31) {
-      const m = new T.MeshStandardMaterial({ color, metalness, roughness })
-      owned.add(m)
-      return m
-    }
+    const keylight = light(0xffefdf, 2.24, -3, 6, 4)
+    keylight.castShadow = true
+    Object.assign(keylight.shadow.camera, { left: -4, right: 4, bottom: -4, top: 4, near: 0.1, far: 16 })
+    keylight.shadow.mapSize.set(1024, 1024)
+    keylight.shadow.normalBias = 0.017
+    keylight.shadow.bias = -0.00019
+    keylight.shadow.radius = 2
+    owned.add(keylight.shadow)
+    light(0xffb270, 2.6, 2, 2, -4)
+    light(0xdad3ff, 1.1, 4, 1, 2)
+    light(0xdbe2ff, 1.3, -3, 2, -3)
+    const { mesh, group, mat, ring, lathe } = meshKit(owned)
     const gold = mat(0xe7983e, 0.84, 0.25),
       pale = mat(0xffcf70, 0.8, 0.24),
       bronze = mat(0x874327),
       ink = mat(0x201a30, 0.44),
       rust = mat(0x9d231a, 0.12, 0.52),
       silk = mat(0xd04419, 0.2, 0.42)
-    function mesh(parent, geo, m, x = 0, y = 0, z = 0) {
-      owned.add(geo)
-      owned.add(m)
-      let o = new T.Mesh(geo, m)
-      o.position.set(x, y, z)
-      parent.add(o)
-      return o
-    }
-    const ring = (p, y, r, t, m) => mesh(p, new T.TorusGeometry(r, t, 12, 80), m, 0, y).rotateX(Math.PI / 2)
-    const lathe = (p, a, m) =>
-      mesh(
-        p,
-        new T.LatheGeometry(
-          a.map(([r, y]) => new T.Vector2(r, y)),
-          80,
-        ),
-        m,
-      )
     function gem(p, y, r, m, s = 1) {
       const o = mesh(p, new T.SphereGeometry(r, 32, 20), m, 0, y)
       o.scale.y = s
@@ -81,7 +69,7 @@ export function createStage(canvas, onLost) {
     }
     const teal = mat(0x126575, 0.45),
       red = mat(0xc43221, 0.5)
-    function lantern(root) {
+    function lantern(root, miniature = false) {
       const top = group(root),
         bottom = group(root),
         fringe = group(root),
@@ -295,7 +283,7 @@ export function createStage(canvas, onLost) {
         bulb.color.setHex(on ? 0xffb13c : 0x382434)
         bulb.emissive.setHex(on ? 0xffbd42 : 0x220800)
         bulb.emissiveIntensity = on ? 2 : 0.1
-        lamp.intensity = on ? 4 : 0
+        lamp.intensity = on ? (miniature ? 0.24 : 4) : 0
         lit.value = on ? 1 : 0
         glow.scale.setScalar(4.48 - t * 2.28)
         glow.material.opacity = on ? 0.94 : 0
@@ -511,25 +499,49 @@ export function createStage(canvas, onLost) {
       }
     }
     const size = new T.Vector2()
-    camera.aspect = 0
-    const models = { lamp: lantern, compass, glass },
-      cache = new Map()
-    function draw(kind, t, angle, on, fx) {
+    const accessories = { lamp: lantern, compass, glass }
+    const figures = { lamp: catFigure, compass: sealFigure, glass: camelFigure }
+    const kit = {
+      owned,
+      mesh,
+      group,
+      mat,
+      ring,
+      lathe,
+      gold,
+      bronze,
+      pale,
+      teal,
+      silk,
+      lantern,
+      compass,
+      glass,
+    }
+    const cache = new Map()
+    function draw(kind, t, angle, on, fx, detail, pitch, zoom) {
       if (dead) return
       const w = canvas.clientWidth,
         h = canvas.clientHeight
       if (!w || !h) return
-      if (!cache.has(kind)) {
+      const id = detail ? 'detail-' + kind : kind
+      if (!cache.has(id)) {
         const node = group(root)
-        cache.set(kind, { node, render: models[kind](node) })
+        const render = detail ? accessories[kind](node) : buildFigure(node, figures[kind], kit)
+        cache.set(id, { node, render })
       }
-      for (const [id, obj] of cache) obj.node.visible = id === kind
-      cache.get(kind).render(t, angle, on, fx)
-      const span = Math.max(5.02 + 2.02 * t, ((4.42 + 3.3 * t) * h) / w)
-      if (camera.aspect !== w / h || renderer.getSize(size).height !== h) renderer.setSize(w, h, false)
+      for (const [key, obj] of cache) obj.node.visible = key === id
+      const frame = cache.get(id).render(t, angle, on, fx, pitch) || [5.02, 7.04, 4.42, 7.72]
+      const span =
+        Math.max(T.MathUtils.lerp(frame[0], frame[1], t), (T.MathUtils.lerp(frame[2], frame[3], t) * h) / w) /
+        zoom
+      if (size.x !== w || size.y !== h) {
+        renderer.setSize(w, h, false)
+        size.set(w, h)
+      }
+      camera.fov = detail ? 30 : 21
       camera.aspect = w / h
       camera.updateProjectionMatrix()
-      camera.position.set(0, 0, span / (2 * Math.tan(Math.PI / 12)))
+      camera.position.set(0, 0, span / (2 * Math.tan((Math.PI * camera.fov) / 360)))
       renderer.render(scene, camera)
       return span
     }
