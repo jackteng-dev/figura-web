@@ -50,7 +50,19 @@ watch([history, owner, ready, retry], async (_, __, cleanup) => {
 }, { immediate: true })
 
 // Only read visible public products. Do not treat a temporary failure as a deletion.
-watch([locale, retry, owner], () => { products.value = new Map() })
+// A second tab may update the list repeatedly before the first reads finish.
+const reads = new Map<string, Promise<PublicProduct>>()
+function readOnce(id: string) {
+  const existing = reads.get(id)
+  if (existing) return existing
+  const request = publicProduct(id)
+  reads.set(id, request)
+  return request
+}
+watch([locale, retry, owner], () => {
+  reads.clear()
+  products.value = new Map()
+}, { flush: 'sync' })
 watch([shown, ready, memberList, locale, retry], async (_, __, cleanup) => {
   let stale = false
   cleanup(() => { stale = true })
@@ -59,7 +71,7 @@ watch([shown, ready, memberList, locale, retry], async (_, __, cleanup) => {
   const missing = shown.value.filter(id => !products.value.has(id))
   if (!missing.length) return
   loading.value = true
-  const rows = await Promise.allSettled(missing.map(id => publicProduct(id)))
+  const rows = await Promise.allSettled(missing.map(readOnce))
   if (stale) return
   if (rows.some(r => r.status === 'fulfilled' && r.value.preorder === undefined)) await loadCatalog().catch(() => {})
   if (stale) return
