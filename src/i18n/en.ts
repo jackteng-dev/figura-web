@@ -3884,5 +3884,9 @@ export default {
   "m3885": "Accessories and base are shown for illustration. Package contents are unspecified.",
   "m3886": "Check shipping after selecting a method at checkout. Demo only. No charges or deliveries.",
   "m3887": "Preorder and in-stock items share checkout but create separate orders. Dates may change and terms vary by batch. Check My orders for refund options.",
-  "m3888": "Demo store. Payments, shipping and refunds are simulated."
+  "m3888": "Demo store. Payments, shipping and refunds are simulated.",
+  "m3889": "Recent searches",
+  "m3890": "Explore",
+  "m3891": "A black cat carrying a lantern",
+  "m3892": "A seal wearing a compass"
 }

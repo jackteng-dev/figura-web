@@ -56,14 +56,29 @@ async function togglePanel(panel: 'menu' | 'search') {
 }
 watch(() => route.fullPath, () => { mobilePanel.value = null })
 const smartOn = computed(() => smart.value && !semanticDisabled.value)
+const suggestions = ref(false)
+const recentTerms = ref<string[]>([])
+watch([() => customer.profile?.id, locale], () => { recentTerms.value = []; suggestions.value = false })
+watch(() => route.fullPath, () => { suggestions.value = false })
+function leaveSearch(e:FocusEvent) {
+  if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) suggestions.value=false
+}
+function suggest(term:string, ai=false) {
+  keyword.value=term
+  smart.value=ai
+  search()
+}
 const searchField = ref<HTMLInputElement>()
 function toggleSmart() {
+  suggestions.value=false
   smart.value = !smart.value
   searchField.value?.focus()
 }
 function search() {
   const q = keyword.value.trim()
   if (smartOn.value && !q) { searchField.value?.focus(); return }
+  suggestions.value=false
+  if (q) recentTerms.value=[q,...recentTerms.value.filter(v=>v!==q)].slice(0,5)
   closePanel()
   const useSmart = q && smartOn.value
   if (scoped.value && !useSmart) {
@@ -110,14 +125,14 @@ onMounted(() => {
         <button ref="menuButton" type="button" class="mobile-control" :aria-label="tr('會員與設定')" :aria-expanded="mobilePanel === 'menu'" aria-controls="store-options store-member" @click="togglePanel('menu')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
         </button>
-        <form id="store-search" class="shop-search" :class="{ intelligent: smartOn }" role="search" @submit.prevent="search">
+        <form id="store-search" @focusout="leaveSearch" @keydown.esc="suggestions=false" class="shop-search" :class="{ intelligent: smartOn }" role="search" @submit.prevent="search">
           <label for="shop-search-input" class="visually-hidden">{{ tr("搜尋商品") }}</label>
           <div class="search-row fg-focus-group">
-            <input id="shop-search-input" ref="searchField" :aria-describedby="smartOn ? 'smart-tip' : undefined" v-model="keyword" type="search" maxlength="200" :placeholder="smartOn ? tr('描述你想找的公仔') : scoped ? tr('搜尋此分類') : tr('輸入角色、作品、品牌')" autocomplete="off">
+            <input id="shop-search-input" @focus="suggestions=!keyword" @click="suggestions=!keyword" @input="suggestions=!($event.target as HTMLInputElement).value" :aria-expanded="suggestions" aria-controls="search-ideas" ref="searchField" :aria-describedby="smartOn ? 'smart-tip' : undefined" v-model="keyword" type="search" maxlength="200" :placeholder="smartOn ? tr('描述你想找的公仔') : scoped ? tr('搜尋此分類') : tr('輸入角色、作品、品牌')" autocomplete="off">
             <button v-if="!semanticDisabled" type="button" class="search-tool" :aria-label="tr('智慧搜尋')" :title="tr('智慧搜尋')" :aria-pressed="smart" @click="toggleSmart">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4 12.6 11 19 13.5 12.6 16 10 23 7.5 16 1 13.5 7.5 11Z M19 1v7m-3.5-3.5h7"/></svg>
             </button>
-            <button v-if="!imageSearchDisabled" type="button" class="search-tool image-tool" aria-haspopup="dialog" @click="openImage" :aria-label="tr('以圖搜圖')" :title="tr('以圖搜圖')">
+            <button v-if="!imageSearchDisabled" type="button" class="search-tool image-tool" aria-haspopup="dialog" @click="suggestions=false;openImage()" :aria-label="tr('以圖搜圖')" :title="tr('以圖搜圖')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
             </button>
             <button type="submit">{{ tr("搜尋") }}</button>
@@ -125,6 +140,24 @@ onMounted(() => {
           <span v-if="smartOn" id="smart-tip" :class="{ submitted: route.query.smart === '1' }" role="status">
             <b>{{ tr('智慧搜尋') }}</b>{{ tr('搜尋全站商品，例如「提著燈籠的黑貓」') }}
           </span>
+          <div v-show="suggestions" id="search-ideas" @mousedown.prevent @keydown.esc.stop="searchField?.focus();suggestions=false">
+            <div v-if="recentTerms.length" class="idea-row">
+              <strong>{{ tr('最近搜尋') }}</strong>
+              <button type="button" class="erase" @click="recentTerms=[]">{{ tr('清除紀錄') }}</button>
+              <button v-for="term in recentTerms" :key="term" type="button" @click="suggest(term)">{{ term }}</button>
+            </div>
+            <div v-if="!scoped" class="idea-row">
+              <strong>{{ tr('探索商品') }}</strong>
+              <router-link to="/shop/products?models=1">{{ tr('3D 互動') }}</router-link>
+              <router-link to="/shop/products/in-stock">{{ tr('現貨商品') }}</router-link>
+              <router-link to="/shop/preorders?tab=ending">{{ tr('即將截止') }}</router-link>
+            </div>
+            <div v-if="!semanticDisabled" class="idea-row">
+              <strong>✧ {{ tr('智慧搜尋') }}</strong>
+              <button v-for="term in [tr('提著燈籠的黑貓'),tr('戴著羅盤的海豹')]" :key="term" type="button" @click="suggest(term,true)">{{ term }}</button>
+            </div>
+            <button v-if="!imageSearchDisabled" class="idea-image" type="button" @click="suggestions=false;openImage()"><i class="bi bi-camera" aria-hidden="true"></i> {{ tr('以圖搜圖') }}</button>
+          </div>
         </form>
         <div id="store-options"><LanguageSwitcher /><CurrencySelector /></div>
         <nav id="store-member" class="shop-member" :aria-label='tr("會員")'>
@@ -294,7 +327,7 @@ html:has(.shop-shell) { scrollbar-gutter: stable; }
   .shop-shell .member-link { padding-inline: 6px; }
 }
 @media (max-width: 1279px) {
-  .shop-header:is(.show-search, .show-menu) { max-height:calc(100dvh - 75px); overflow-y:auto; }
+  .shop-header.show-menu { max-height:calc(100dvh - 75px); overflow-y:auto; }
   .mobile-control {
     display:inline-flex; align-items:center; justify-content:center; position:relative;
     width:44px; height:44px; padding:0; border:0; background:white; color:var(--navy); border-radius:10px;
@@ -366,5 +399,17 @@ html:has(.shop-shell) { scrollbar-gutter: stable; }
 @media(max-width:385px) {
   .shop-logo-text { display:none; }
   .shop-header-row:has(.bell) :is(.saved-link,.mobile-control,.bell-trigger) { width:37px; }
+}
+#store-search { position:relative; z-index:5 }
+.shop-header.show-search { overflow:visible }
+#search-ideas { position:absolute; inset:calc(100% + 8px) 0 auto; border-radius:16px; border:1px solid var(--line); background:white; padding:16px; box-shadow:0 14px 38px #10193521; max-height:min(52dvh,430px); overflow:auto; display:grid; gap:14px }
+.idea-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.idea-row strong { flex:1 0 100%; color:var(--navy); font-size:14px }
+#search-ideas :is(button,a) { display:inline-flex; align-items:center; gap:8px; font:inherit; font-size:14px; line-height:1.4; padding:9px 12px; border-radius:10px; color:var(--navy); border:0; background:#f1f4f9; text-align:start; overflow-wrap:anywhere; cursor:pointer }
+#search-ideas :is(button,a):hover { background:#fff2cd }
+#search-ideas .idea-image { justify-content:center; color:white; background:var(--navy) }
+#search-ideas .erase { background:transparent; color:var(--muted); padding:6px }
+@media(max-width:768px) {
+  #search-ideas { max-height: min(52dvh, calc(100dvh - 260px)); min-height:115px; padding:12px; gap:10px }
 }
 </style>

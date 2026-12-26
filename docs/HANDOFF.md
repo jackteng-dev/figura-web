@@ -1,4 +1,8 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-27 探索與智慧搜尋入口
+
+ShopLayout 在空白搜尋欄顯示 3D、現貨、即將截止、智慧搜尋範例與圖搜，最近五次輸入只留在元件記憶體，帳號與語系切換時清空。桌面及模擬手機測選單底端可點、3D 入口、智慧範例導航、清除搜尋與開關圖搜，未上傳檔案或量測 AI 排序品質。 未改後端、package-lock.json 或 src/assets/。npm test 162 項及 npm run build 通過，仍有大分包提示。Chrome 使用 Windows 本機可見獨立設定檔、dist 搭配展示 API，未送單、未測真機。下一步核對同 SHA 審查與 verify，快轉後等自動部署複驗。
+
 ## 2026-12-27 商品資訊與尺寸導覽
 
 ProductDetail 增加商品介紹、規格、購買須知定位、高度尺、系列及最近瀏覽入口。ProductGallery 改背面標籤，CollectionHero 在內嵌模型拆解後加零件圖例。桌面與模擬手機 375px 測規格定位，另於 360、768px 測拆解標籤、付款與預購說明、夜貓 16 公分與拆解。未提供底座尺寸或配件清單時不推測。 未改後端、package-lock.json 或 src/assets/。npm test 162 項及 npm run build 通過，仍有大分包提示。Chrome 使用 Windows 本機可見獨立設定檔、dist 搭配展示 API，未送單、未測真機。下一步核對同 SHA 審查與 verify，快轉後等自動部署複驗。
