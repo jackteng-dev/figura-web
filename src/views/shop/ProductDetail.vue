@@ -39,6 +39,7 @@ const heightCm = computed(() => {
   const mm = product.value?.specs?.heightMm
   return mm && mm > 0 ? mm / 10 : design.value?.cm
 })
+const scaleStep = computed(() => Math.max(10, Math.ceil((heightCm.value ?? 0)/30)*10))
 const specRows = computed(() => {
   const p = product.value; if (!p) return [] as { k: string; v: string }[]
   const s = p.specs
@@ -352,11 +353,11 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
         <div class="spec-block">
           <h3 id="spec-title" tabindex="-1">{{ tr("商品規格") }}</h3>
           <figure v-if="heightCm" class="height-guide">
-            <figcaption>{{ design ? tr('設定高度') : tr('全高') }} <strong>{{ tr('約 {cm} 公分', {cm:heightCm}) }}</strong></figcaption>
-            <div class="scale-track" aria-hidden="true"><span :style="{ width: (100*heightCm/Math.max(30,Math.ceil(heightCm/10)*10))+'%' }"></span></div>
-            <div class="marks" aria-hidden="true"><span v-for="i in 4" :key="i">{{ +((i-1)*Math.max(30,Math.ceil(heightCm/10)*10)/3).toFixed(1) }} cm</span></div>
+            <figcaption>{{ isAiConcept ? tr('設定高度') : tr('全高') }} <strong>{{ tr('約 {cm} 公分', {cm:heightCm}) }}</strong></figcaption>
+            <div class="scale-track" aria-hidden="true"><span :style="{ width: (100*heightCm/(scaleStep*3))+'%' }"></span></div>
+            <div class="marks" aria-hidden="true"><span v-for="i in 4" :key="i" :style="{left:(i-1)*100/3+'%'}">{{ (i-1)*scaleStep }} cm</span></div>
           </figure>
-          <table aria-labelledby="spec-title"  data-testid="spec-table">
+          <table aria-labelledby="spec-title" data-testid="spec-table">
             <tbody>
               <tr v-for="r in specRows" :key="r.k"><th scope="row">{{ r.k }}</th><td>{{ r.v }}</td></tr>
             </tbody>
@@ -366,7 +367,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <ul class="accessories"><li v-for="a in product.specs.accessories" :key="a">{{ a }}</li></ul>
           </template>
           <p v-if="isAiConcept && !product.specs?.accessories?.length" class="muted">{{ tr('圖中的配件和底座為造型示意，未提供包裝清單。') }}</p>
-          <p v-if="product.specs?.specNote"  class="spec-note">{{ product.specs.specNote }}</p>
+          <p v-if="product.specs?.specNote" class="spec-note">{{ product.specs.specNote }}</p>
           <p v-if="isAiConcept" class="ai-note" role="note">{{ tr("圖片與規格為 AI 生成的概念設計，僅供展示。") }}</p>
           <p v-else-if="specRows.length < 6" class="muted spec-missing">{{ tr("未列出的規格目前尚未提供。") }}</p>
         </div>
@@ -401,10 +402,10 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
       <div class="shop-section-head"><h2 id="related-title">{{ product.work ? tr('同作品・同品牌商品') : tr('同品牌商品') }}</h2></div>
       <div class="shop-grid"><ProductCard v-for="p in related" :key="p.id" :product="p" compact /></div>
     </section>
-    <section class="related">
+    <section v-if="product.work || recentlySeen.length" class="related">
       <div class="shop-section-head">
         <router-link v-if="product.work" :to="{path:'/shop/products',query:{work:product.work}}">{{ tr('逛完整系列') }} · {{ product.work }} →</router-link>
-        <router-link to="/shop/favorites?view=recent">{{ tr('最近瀏覽') }} →</router-link>
+        <router-link v-if="recentlySeen.length || !saved.guest.value" to="/shop/favorites?view=recent">{{ tr('最近瀏覽') }} →</router-link>
       </div>
       <div v-if="recentlySeen.length" class="shop-grid"><ProductCard v-for="item in recentlySeen" :key="item.id" :product="item" compact /></div>
     </section>
@@ -524,13 +525,13 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
 .height-guide strong { color:var(--navy); padding-left:8px }
 .scale-track { margin:16px 0 6px; background:repeating-linear-gradient(to right,#b4bfd6 0 1px,transparent 1px 3.3333%); height:15px; border-right:1px solid #b4bfd6 }
 .scale-track span { display:block; height:100%; background:#222c56; border-right:3px solid #f9b54f }
-.marks { display:flex; justify-content:space-between; font-size:12px }
+.marks { position:relative; height:18px; font-size:12px }
+.marks span { position:absolute; transform:translateX(-50%); white-space:nowrap }
+.marks span:first-child { transform:none }
+.marks span:last-child { transform:translateX(-100%) }
 .terms { margin-top:24px }
 .terms details { border-top:1px solid var(--line); margin-top:12px; padding-top:12px; line-height:1.75 }
 .terms summary { cursor:pointer; font-weight:700; padding:6px 0 }
 .terms p { max-width:52em }
-@media(max-width:768px){
-  .info h1 { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%) }
-  .buy:has(.actions.purchase-dock) .price-row .price { display:none }
-}
+
 </style>
