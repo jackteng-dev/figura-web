@@ -16,7 +16,7 @@ import ProductGallery from './ProductGallery.vue'
 import ProductMedia from './ProductMedia.vue'
 import {publicGallery,type GalleryImage} from '@/api/gallery'
 import ProductCard from './ProductCard.vue'
-import { recordGuestView } from './useFavorites'
+import { recordGuestView, useFavorites } from './useFavorites'
 import ProductReviews from './ProductReviews.vue'
 import { recommendations, recordBrowsing, type Card } from '@/api/reviews'
 import { recommendationLabel } from '@/utils/reviews'
@@ -35,6 +35,10 @@ const galleryImages=ref<GalleryImage[]>([]),galleryError=ref('')
 const isAiConcept = computed(() => product.value?.contentOrigin === 'AI_CONCEPT' || !!product.value?.description.startsWith('AI 生成概念圖｜展示商品'))
 const design = computed(() => product.value && collectible(product.value))
 const showWhole = ref(false)
+const heightCm = computed(() => {
+  const mm = product.value?.specs?.heightMm
+  return mm && mm > 0 ? mm / 10 : design.value?.cm
+})
 const specRows = computed(() => {
   const p = product.value; if (!p) return [] as { k: string; v: string }[]
   const s = p.specs
@@ -176,6 +180,11 @@ const preorderPrice = computed(() => {
   const prices = batches.value.map(b => b.priceTwd)
   return prices.length ? (new Set(prices).size > 1 ? tr('{price} 起', { price: money(Math.min(...prices)) }) : money(Math.min(...prices))) : ''
 })
+function jumpTo(id:string) {
+  const target = document.getElementById(id)
+  target?.focus({preventScroll:true})
+  target?.scrollIntoView({block:'start'})
+}
 function showOptions() {
   const options = document.getElementById('purchase-options')
   options?.focus({ preventScroll: true })
@@ -189,6 +198,12 @@ watch([message, addError, preMessage, preError], (_, __, cleanup) => {
 })
 const singleBatch = computed(() => preorderOnly.value && batches.value.length === 1 ? batches.value[0] : undefined)
 const singleStock = computed(() => !batches.value.length && product.value?.skus.length === 1 && selectedSku.value?.available)
+const saved = useFavorites()
+const recentlySeen = computed(() => {
+  if (!saved.ready.value || !saved.guest.value) return []
+  const byId = new Map(catalog.products.value.map(p => [p.id,p]))
+  return saved.recent.value.filter(id => id!==product.value?.id && byId.has(id)).slice(0,5).map(id=>byId.get(id)!)
+})
 const related = computed(() => {
   const p = product.value
   if (!p) return []
@@ -245,6 +260,11 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
           <div class="price-row"><span class="price">{{ preorderOnly ? preorderPrice : displayPrice }}</span><span class="muted" data-testid="shipping-rule">{{ tr("含稅・運費依配送方式於結帳時計算") }}</span></div>
           <ReferencePrice :twd="preorderOnly ? Math.min(...batches.map(b => b.priceTwd)) : selectedSku?.priceTwd ?? Math.min(...product.skus.map(s => s.priceTwd))" notice />
           <div class="engage-row"><FavoriteButton :product-id="product.id" :title="product.title" /></div>
+          <nav class="detail-jumps" :aria-label="tr('商品介紹')">
+            <a href="#desc-title" @click.prevent="jumpTo('desc-title')">{{ tr('商品介紹') }}</a>
+            <a href="#spec-title" @click.prevent="jumpTo('spec-title')">{{ tr('商品規格') }}</a>
+            <a href="#terms-title" @click.prevent="jumpTo('terms-title')">{{ tr('購買須知') }}</a>
+          </nav>
           <ProductAlertPanel :product-id="product.id" />
 
           <template v-if="preorderOnly">
@@ -311,7 +331,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
     </article>
 
     <section class="shop-card desc" aria-labelledby="desc-title">
-      <h2 id="desc-title">{{ tr("商品介紹") }}</h2>
+      <h2 id="desc-title" tabindex="-1">{{ tr("商品介紹") }}</h2>
       <div class="desc-body">
         <figure v-if="design" class="feature">
           <button type="button" class="detail-toggle" :class="{ magnified: !showWhole }"
@@ -330,8 +350,13 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
         </figure>
         <p v-else class="product-description">{{ conceptDescription(product.description, product.category) || tr('尚無商品介紹。') }}</p>
         <div class="spec-block">
-          <h3 id="spec-title">{{ tr("商品規格") }}</h3>
-          <table aria-labelledby="spec-title" data-testid="spec-table">
+          <h3 id="spec-title" tabindex="-1">{{ tr("商品規格") }}</h3>
+          <figure v-if="heightCm" class="height-guide">
+            <figcaption>{{ design ? tr('設定高度') : tr('全高') }} <strong>{{ tr('約 {cm} 公分', {cm:heightCm}) }}</strong></figcaption>
+            <div class="scale-track" aria-hidden="true"><span :style="{ width: (100*heightCm/Math.max(30,Math.ceil(heightCm/10)*10))+'%' }"></span></div>
+            <div class="marks" aria-hidden="true"><span v-for="i in 4" :key="i">{{ +((i-1)*Math.max(30,Math.ceil(heightCm/10)*10)/3).toFixed(1) }} cm</span></div>
+          </figure>
+          <table aria-labelledby="spec-title"  data-testid="spec-table">
             <tbody>
               <tr v-for="r in specRows" :key="r.k"><th scope="row">{{ r.k }}</th><td>{{ r.v }}</td></tr>
             </tbody>
@@ -340,13 +365,27 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <h3>{{ tr("配件與附屬品") }}</h3>
             <ul class="accessories"><li v-for="a in product.specs.accessories" :key="a">{{ a }}</li></ul>
           </template>
-          <p v-if="product.specs?.specNote" class="spec-note">{{ product.specs.specNote }}</p>
+          <p v-if="isAiConcept && !product.specs?.accessories?.length" class="muted">{{ tr('圖中的配件和底座為造型示意，未提供包裝清單。') }}</p>
+          <p v-if="product.specs?.specNote"  class="spec-note">{{ product.specs.specNote }}</p>
           <p v-if="isAiConcept" class="ai-note" role="note">{{ tr("圖片與規格為 AI 生成的概念設計，僅供展示。") }}</p>
           <p v-else-if="specRows.length < 6" class="muted spec-missing">{{ tr("未列出的規格目前尚未提供。") }}</p>
         </div>
       </div>
     </section>
 
+    <section class="shop-card terms" aria-labelledby="terms-title">
+      <h2 id="terms-title" tabindex="-1">{{ tr('購買須知') }}</h2>
+      <details>
+        <summary>{{ tr('付款與配送') }}</summary>
+        <p>{{ tr('選擇配送方式後可在結帳頁確認運費。展示站只模擬付款與配送，不會實際收款或寄送商品。') }}</p>
+        <router-link to="/shop/guides/shopping">{{ tr('購物流程與常見問題') }} →</router-link>
+      </details>
+      <details v-if="batches.length">
+        <summary>{{ tr('預購、分單與退款') }}</summary>
+        <p>{{ tr('預購與現貨可一起結帳，系統會分開建單。預計到貨時間可能調整，付款條件依各批次為準。退款請至我的訂單查看可用操作。') }}</p>
+        <router-link to="/shop/guides/preorder">{{ tr('預購怎麼運作') }} →</router-link>
+      </details>
+    </section>
     <ProductReviews v-if="!isAiConcept || product.ratingSummary?.total" :product-id="product.id" :summary="product.ratingSummary" :ai-concept="isAiConcept" />
     <section v-if="recommended.length" class="related" aria-labelledby="recommend-title">
       <div class="shop-section-head"><h2 id="recommend-title">{{ tr("推薦商品") }}</h2></div>
@@ -361,6 +400,13 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
     <section v-else-if="related.length" class="related" aria-labelledby="related-title">
       <div class="shop-section-head"><h2 id="related-title">{{ product.work ? tr('同作品・同品牌商品') : tr('同品牌商品') }}</h2></div>
       <div class="shop-grid"><ProductCard v-for="p in related" :key="p.id" :product="p" compact /></div>
+    </section>
+    <section class="related">
+      <div class="shop-section-head">
+        <router-link v-if="product.work" :to="{path:'/shop/products',query:{work:product.work}}">{{ tr('逛完整系列') }} · {{ product.work }} →</router-link>
+        <router-link to="/shop/favorites?view=recent">{{ tr('最近瀏覽') }} →</router-link>
+      </div>
+      <div v-if="recentlySeen.length" class="shop-grid"><ProductCard v-for="item in recentlySeen" :key="item.id" :product="item" compact /></div>
     </section>
   </template>
 </template>
@@ -470,5 +516,21 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
   .feedback .info:has(.add-form .purchase-dock) > :is(.shop-success,.shop-error), .feedback .purchase-dock ~ :is(.shop-success,.shop-error) {
     position:fixed; z-index:31; bottom:calc(72px + env(safe-area-inset-bottom)); left:12px; right:12px; margin:0; box-shadow:0 3px 16px #1626421c;
   }
+}
+.detail-jumps { display:flex; flex-wrap:wrap; gap:12px 18px; font-size:14px }
+.detail-jumps a { padding:8px 0; border-bottom:1px solid var(--line) }
+#desc-title,#spec-title,#terms-title { scroll-margin-top:150px }
+.height-guide { padding:16px; border-radius:12px; margin:12px 0; background:#f3f6fb }
+.height-guide strong { color:var(--navy); padding-left:8px }
+.scale-track { margin:16px 0 6px; background:repeating-linear-gradient(to right,#b4bfd6 0 1px,transparent 1px 3.3333%); height:15px; border-right:1px solid #b4bfd6 }
+.scale-track span { display:block; height:100%; background:#222c56; border-right:3px solid #f9b54f }
+.marks { display:flex; justify-content:space-between; font-size:12px }
+.terms { margin-top:24px }
+.terms details { border-top:1px solid var(--line); margin-top:12px; padding-top:12px; line-height:1.75 }
+.terms summary { cursor:pointer; font-weight:700; padding:6px 0 }
+.terms p { max-width:52em }
+@media(max-width:768px){
+  .info h1 { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%) }
+  .buy:has(.actions.purchase-dock) .price-row .price { display:none }
 }
 </style>

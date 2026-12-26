@@ -397,6 +397,7 @@ onBeforeUnmount(() => {
           <button class="reset" @click="reset">{{ tr('重設') }}</button>
         </div>
         <div class="hint">
+          <span v-if="embedded && split===1 && !detail" class="parts-list">{{ figureLabels.map(p=>p[0]).join(' · ') }}</span>
           <span aria-live="polite">{{ split === 1 ? labels : tr('左右拖曳旋轉 · 滑動拆解') }}</span>
         </div>
       </template>
@@ -883,4 +884,6 @@ onBeforeUnmount(() => {
   .embedded .tip { font-size:12px; column-gap:10px; }
   .embedded .hint { font-size:11px; }
 }
+.embedded .hint:has(.parts-list) { display:grid; height:auto; gap:4px; white-space:normal }
+.parts-list { font-weight:700; color:#ffe0a5; line-height:1.6 }
 </style>

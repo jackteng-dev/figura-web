@@ -32,7 +32,7 @@ watch(current,()=>lens.value=false)
   <p v-if="error" class="gallery-note" role="status">{{ tr("{value} 目前仍可查看主圖。", { value: toDisplayString(error) }) }}</p>
   <p v-if="includesAi" class="gallery-note">{{ tr("AI 生成示意圖，非實物攝影。") }}</p>
   <div v-if="images.length>1" class="thumbnails" :aria-label='tr("選擇圖片")'>
-   <button v-for="(image,i) in images" :key="image.id" :aria-label="tr('商品圖片 {index}', {index: i+1})" :aria-pressed="index===i" @click="index=i"><ProductCover :image="image" sizes="80px"/><small>{{ tr(imageTypeLabel[image.type]) }}</small></button>
+   <button v-for="(image,i) in images" :key="image.id" :aria-label="tr('商品圖片 {index}', {index: i+1})" :aria-pressed="index===i" @click="index=i"><ProductCover :image="image" sizes="80px"/><small>{{ image.type==='REAR' ? tr('背面細節') : tr(imageTypeLabel[image.type]) }}</small></button>
   </div>
   <p v-if="images.length>1" class="gallery-note" aria-live="polite">{{ tr('第 {value}／{length} 張 · 可使用左右方向鍵或滑動切換', { value: toDisplayString(index+1), length: toDisplayString(images.length) }) }}</p>
   <dialog ref="dialog" :aria-label='tr("放大商品圖片")' @click="e=>{if(e.target===dialog)close()}" @close="opener?.focus()">

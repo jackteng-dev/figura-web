@@ -3876,5 +3876,12 @@ export default {
   "m3877": "Ends this week",
   "m3878": "Available to order",
   "m3879": "Please narrow your filters.",
-  "m3880": "Catalog updated. Please reload."
+  "m3880": "Catalog updated. Please reload.",
+  "m3881": "Rear detail",
+  "m3882": "Before ordering",
+  "m3883": "Payment and delivery",
+  "m3884": "Preorders, separate orders and refunds",
+  "m3885": "Accessories and base are shown for illustration. Package contents are unspecified.",
+  "m3886": "Check shipping after selecting a method at checkout. Demo only. No charges or deliveries.",
+  "m3887": "Preorder and in-stock items share checkout but create separate orders. Dates may change and terms vary by batch. Check My orders for refund options."
 }
