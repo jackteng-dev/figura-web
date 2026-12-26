@@ -13,6 +13,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { departments, categoryName, department, scopedIds } from '@/utils/shopCategories'
 import { loadDirectory, directory } from './catalogDirectory'
+import SeriesShowcase from './SeriesShowcase.vue'
 import ProductCard from './ProductCard.vue'
 import { semanticSearch } from '@/api/ai'
 import { semanticEligible, semanticFallbackNote } from '@/utils/ai'
@@ -201,8 +202,10 @@ const availabilityTabs = computed(() => Object.entries(TYPES).map(([key, value])
 <template>
   <section class="list-page" :data-catalog-ready="!loading || undefined">
     <nav class="shop-crumbs" :aria-label='tr("麵包屑")'><router-link to="/shop">{{ tr("首頁") }}</router-link> {{ tr('／') }} <template v-if="scope || stockOnly"><router-link to="/shop/products">{{ tr('所有商品') }}</router-link> ／ </template><span aria-current="page">{{ heading }}</span></nav>
+    <SeriesShowcase v-if="!loading && !error && !scope && !stockOnly && pageCount===1 && list('workId').length===1 && chips.length===1 && products.length" :items="products"/>
     <div class="list-head">
       <h1>{{ heading }}</h1>
+      <strong class="series-label">{{ tr('系列商品') }}</strong>
       <LoadingSkeleton v-if="loading" inline />
       <span v-else-if="!error" class="total" role="status">{{tr('共 {count} 件商品', {count: total})}}</span>
     </div>
@@ -320,6 +323,9 @@ const availabilityTabs = computed(() => Object.entries(TYPES).map(([key, value])
 .smart-results a { margin-left:auto; font-weight:700; }
 .list-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; margin-bottom: 16px; }
 .list-head h1 { margin: 0; overflow-wrap: anywhere; }
+.series-label { display:none }
+.series-show + .list-head .series-label { display:block; font-size:20px }
+.series-show + .list-head h1 { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
 .total { color: #4b5060; font-size: 14px; }
 .departments, .availability, .selected { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .departments { margin-bottom:22px; }

@@ -1,0 +1,74 @@
+{
+  "月丘果園郵隊": {
+    "story": {
+      "zh-Hant": "每當月亮爬過梨樹，郵隊就沿著果香出發。最後一封信，總由提燈的黑貓送往山的另一頭。",
+      "en": "When the moon clears the pear trees, the couriers set out. A lantern cat carries the last letter over the hill.",
+      "ja": "月が梨の木を越えると郵便隊が出発する。最後の一通は提灯の黒猫が丘の向こうへ届ける。"
+    },
+    "base": "#392952",
+    "accent": "#ffcd79"
+  },
+  "霧礁信標": {
+    "story": {
+      "zh-Hant": "霧吞沒了航道，海豹胸前的羅盤卻還在轉。跟著礁石間接力亮起的小燈，迷航的船又找到了港口。",
+      "en": "A compass turns in the fog. One by one, reef lights guide the lost ships home.",
+      "ja": "霧の中でアザラシの羅針盤が回る。岩礁の灯が次々とともり、船を港へ導く。"
+    },
+    "base": "#124353",
+    "accent": "#8fe8df"
+  },
+  "風砂車站": {
+    "story": {
+      "zh-Hant": "沙丘每天都在移動，車站也跟著搬家。小駝背上的砂鐘流盡時，下一班車就會穿過風沙。",
+      "en": "The station moves with the dunes. The next train arrives as the last grain falls in the camel’s hourglass.",
+      "ja": "砂丘とともに駅も移動する。ラクダの砂時計が尽きる頃、次の列車が砂煙を抜けてくる。"
+    },
+    "base": "#713929",
+    "accent": "#ffd598"
+  },
+  "玻璃林苔社": {
+    "story": {
+      "zh-Hant": "清晨，苔社的夥伴收集玻璃樹葉上的露水。第一滴送往苗圃，最後一滴留給迷路的小蟲。",
+      "en": "At dawn the grove gathers dew from glass leaves. The last drop is saved for a lost beetle.",
+      "ja": "夜明けにガラスの葉から露を集め、最後の一滴は迷子の虫に残しておく。"
+    },
+    "base": "#16483b",
+    "accent": "#cfeb95"
+  },
+  "冬炭修理廳": {
+    "story": {
+      "zh-Hant": "雪封住街道之前，修理廳會點起最後一座暖爐。帶著壞掉的小物來，烤暖手的工夫就修好了。",
+      "en": "Before snow closes the street, the last stove is lit. Warm your hands while the repair crew works.",
+      "ja": "雪が道を閉ざす前に最後のストーブを灯す。手を温めている間に壊れた小物が直る。"
+    },
+    "base": "#4f3744",
+    "accent": "#ffcb8e"
+  },
+  "銅雨鐘城": {
+    "story": {
+      "zh-Hant": "銅色屋簷把雨聲傳進鐘塔。守鐘人聽著雨滴校準齒輪，讓全城在同一秒醒來。",
+      "en": "Rain on copper roofs sets the tempo. Clock keepers tune the gears until the entire city wakes at once.",
+      "ja": "銅の屋根を打つ雨に合わせて時計守が歯車を調整し、街が一斉に目を覚ます。"
+    },
+    "base": "#374551",
+    "accent": "#fbd2a5"
+  },
+  "折雲天文部": {
+    "story": {
+      "zh-Hant": "觀測員把雲摺成一張張星圖。夜空若少了一顆星，就派出小小的觀測犬去尋找。",
+      "en": "Observers fold clouds into star maps. When a star goes missing, a little sky dog sets out to find it.",
+      "ja": "雲を折って星図を作る観測員たち。星がひとつ消えると、小さな観測犬が探しに行く。"
+    },
+    "base": "#283168",
+    "accent": "#b1dcff"
+  },
+  "虹藥街小集": {
+    "story": {
+      "zh-Hant": "街角的攤位只在雨後出現。糖盒、奶泡和薄荷瓶排成一列，替客人調出各自喜歡的彩虹顏色。",
+      "en": "After rain, market stalls appear. Sugar, milk foam and mint are mixed into every shade of the rainbow.",
+      "ja": "雨上がりに現れる屋台で、砂糖とミルクの泡とミントを混ぜて虹色を作る。"
+    },
+    "base": "#73354a",
+    "accent": "#ffc5d4"
+  }
+}

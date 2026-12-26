@@ -3888,5 +3888,7 @@ export default {
   "m3889": "Recent searches",
   "m3890": "Explore",
   "m3891": "A black cat carrying a lantern",
-  "m3892": "A seal wearing a compass"
+  "m3892": "A seal wearing a compass",
+  "m3893": "Character guide",
+  "m3894": "Collection"
 }

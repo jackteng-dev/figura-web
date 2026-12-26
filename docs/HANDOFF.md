@@ -1,4 +1,8 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-27 作品系列角色圖鑑
+
+ProductList 在單一完整作品清單嵌入 SeriesShowcase，seriesStories.json 新增八篇原創短故事、主題色與英日文。沿用收藏狀態，僅顯示符合原創設計且全部在一頁的系列。桌面 Chrome 八系列核對角色數、選角，模擬手機測兩系列，測收藏進度與詳情跳轉。 未改後端、package-lock.json 或 src/assets/。npm test 162 項及 npm run build 通過，仍有大分包提示。Chrome 使用 Windows 本機可見獨立設定檔、dist 搭配展示 API，未送單、未測真機。下一步核對同 SHA 審查與 verify，快轉後等自動部署複驗。
+
 ## 2026-12-27 探索與智慧搜尋入口
 
 ShopLayout 在空白搜尋欄顯示 3D、現貨、即將截止、智慧搜尋範例與圖搜，最近五次輸入只留在元件記憶體，帳號與語系切換時清空。桌面及模擬手機測選單底端可點、3D 入口、智慧範例導航、清除搜尋與開關圖搜，未上傳檔案或量測 AI 排序品質。 未改後端、package-lock.json 或 src/assets/。npm test 162 項及 npm run build 通過，仍有大分包提示。Chrome 使用 Windows 本機可見獨立設定檔、dist 搭配展示 API，未送單、未測真機。下一步核對同 SHA 審查與 verify，快轉後等自動部署複驗。
