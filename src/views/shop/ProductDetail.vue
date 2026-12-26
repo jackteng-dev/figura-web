@@ -67,7 +67,11 @@ watch(() => [product.value?.id, customerStore.profile?.id, customerStore.session
 })
 async function load() {
   const id = String(route.params.id), previousProductId = selectionProductId
-  if (id !== selectionProductId) selected.value = ''
+  if (id !== selectionProductId) {
+    selected.value = ''
+    quantity.value = 1
+    message.value = addError.value = ''
+  }
   selectionProductId = id
   const generation = ++request; loading.value = true; error.value = ''; product.value = undefined; galleryImages.value=[];galleryError.value='';recs.value=[]
   const catalogReady = catalog.load()
@@ -91,11 +95,11 @@ async function load() {
 const cartSuccess = ref(0)
 async function add(){
   if(adding.value||uncertain.value||!selected.value)return;adding.value=true;message.value='';addError.value=''
-  const skuId=selected.value,amount=quantity.value
+  const skuId=selected.value,amount=quantity.value,ownerProduct=product.value!.id
   if(!Number.isInteger(amount)||amount<1||amount>99){addError.value=tr('數量需為 1–99 的整數。');adding.value=false;return}
   try{
     // 未登入：放進這台裝置的訪客購物車，結帳時再登入
-    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,skuId,amount);message.value=tr('已加入購物車。');cartSuccess.value++;return}throw e}
+    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(ownerProduct,skuId,amount);message.value=tr('已加入購物車。');cartSuccess.value++;return}throw e}
     const cart=await getCart();const old=cart.items.find(i=>i.skuId===skuId);const total=(old?.quantity||0)+amount
     if(!Number.isInteger(total)||total<1||total>99)throw new Error(tr('同款式最多 99 件，請核對購物車數量。'))
     serverCount.value=countOf(await setCartItem(skuId,total,cart.version));message.value=tr('已加入購物車。');cartSuccess.value++
@@ -124,9 +128,11 @@ watch(cartSuccess, (_count,_previous,onCleanup)=>{
  document.body.append(copy)
 },{flush:'post'})
 async function addPreorder(b:{id:string;skuLabel:string;availableQuota:number}){
+  const item = product.value
+  if (!item || b.availableQuota < 1) return
   if(preBusy.value||preUncertain.value)return;preBusy.value=b.id;preMessage.value={};preError.value={}
   try{
-    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(product.value!.id,product.value!.skus.find(s=>s.label===b.skuLabel)?.id||'',1,b.id);preMessage.value={[b.id]:tr('已加入購物車。')};cartSuccess.value++;return}throw e}
+    try{await getCustomer()}catch(e){if(e instanceof CustomerApiError&&e.status===401){addGuest(item.id,item.skus.find(s=>s.label===b.skuLabel)?.id||'',1,b.id);preMessage.value={[b.id]:tr('已加入購物車。')};cartSuccess.value++;return}throw e}
     const cart=await getCart();const old=(cart.preorders||[]).find(p=>p.batchId===b.id);const total=(old?.quantity||0)+1
     if(total>MAX_PRE_QTY)throw new Error(tr('同一批次最多 {max} 件，請核對購物車數量。', {max: MAX_PRE_QTY}))
     serverCount.value=countOf(await setCartPreorder(b.id,total,cart.version));preMessage.value={[b.id]:tr('已加入購物車。')};cartSuccess.value++
@@ -170,6 +176,19 @@ const preorderPrice = computed(() => {
   const prices = batches.value.map(b => b.priceTwd)
   return prices.length ? (new Set(prices).size > 1 ? tr('{price} 起', { price: money(Math.min(...prices)) }) : money(Math.min(...prices))) : ''
 })
+function showOptions() {
+  const options = document.getElementById('purchase-options')
+  options?.focus({ preventScroll: true })
+  options?.scrollIntoView({ block: 'start' })
+}
+const showFeedback = ref(false)
+watch([message, addError, preMessage, preError], (_, __, cleanup) => {
+  showFeedback.value = true
+  const timer = window.setTimeout(() => { showFeedback.value = false }, 4000)
+  cleanup(() => window.clearTimeout(timer))
+})
+const singleBatch = computed(() => preorderOnly.value && batches.value.length === 1 ? batches.value[0] : undefined)
+const singleStock = computed(() => !batches.value.length && product.value?.skus.length === 1 && selectedSku.value?.available)
 const related = computed(() => {
   const p = product.value
   if (!p) return []
@@ -189,13 +208,24 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
   <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load">{{ tr("重新載入") }}</button> <router-link to="/shop/products">{{ tr("← 返回商品列表") }}</router-link></div>
   <template v-else-if="product">
     <article class="product-detail">
+      <header class="mobile-summary">
+        <div><strong>{{ product.title }}</strong>
+          <span v-if="product.availability" class="avail" :class="'a-' + product.availability">{{ tr(AVAILABILITY_LABELS[product.availability]) }}</span>
+        </div>
+        <b>{{ preorderOnly ? preorderPrice : displayPrice }}</b>
+        <small v-if="singleBatch">{{ shortDate(singleBatch.deadlineAt) }} {{ tr('截單') }} · {{ tr('預計到貨') }} {{ singleBatch.arrivalFrom }} ～ {{ singleBatch.arrivalTo }}</small>
+      </header>
       <div class="gallery">
         <ProductMedia :key="product.id" :product="product">
           <ProductGallery :product-id="product.id" :image="product.image" :category="product.category" :images="galleryImages" :error="galleryError" />
         </ProductMedia>
       </div>
 
-      <div class="buy">
+      <div id="purchase-options" class="buy" :class="{ feedback: showFeedback }" tabindex="-1">
+        <div v-if="!singleBatch && !singleStock" class="purchase-dock options-link">
+          <FavoriteButton icon :product-id="product.id" :title="product.title" />
+          <button type="button" class="shop-button primary" @click="showOptions">{{ preorderOnly ? tr('選擇預購批次 ↓') : selectedSku ? tr('選擇款式') : tr('🔔 到貨／開賣提醒') }}</button>
+        </div>
         <section class="shop-card info">
           <div class="tags eyebrow">
             <router-link :to="{ path: '/shop/products', query: { brand: product.brand } }">{{ product.brand }}</router-link>
@@ -245,7 +275,8 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
                 <button type="button" :aria-label='tr("增加數量")' :disabled="adding||uncertain||!selected||quantity>=99" @click="step(1)">+</button>
               </div>
             </div>
-            <div class="actions">
+            <div class="actions" :class="{ 'purchase-dock': singleStock }">
+              <FavoriteButton v-if="singleStock" class="dock-fav" icon :product-id="product.id" :title="product.title" />
               <button class="shop-button ghost" :disabled="adding||uncertain||!selected">{{ tr("加入購物車") }}</button>
               <button type="button" class="shop-button primary" data-testid="buy-now" :disabled="adding||uncertain||!selected" @click="buyNow">{{ tr("直接購買") }}</button>
             </div>
@@ -267,9 +298,11 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <div><dt>{{ tr("剩餘配額") }}</dt><dd>{{ tr("{availableQuota} 件", { availableQuota: toDisplayString(b.availableQuota) }) }}</dd></div>
           </dl>
           <p class="pre-note">{{ tr("可與現貨一起結帳，系統會分開建單。下單後保留配額，請於期限內付款，到貨前可整筆退款。") }}</p>
-          <div class="actions">
+          <div class="actions" :class="{ 'purchase-dock': singleBatch }">
+            <FavoriteButton v-if="singleBatch" class="dock-fav" icon :product-id="product.id" :title="product.title" />
             <button type="button" class="shop-button ghost" :data-testid="'pre-add-' + b.id" :disabled="!!preBusy || preUncertain || b.availableQuota < 1" @click="addPreorder(b)">{{ preBusy === b.id ? tr('加入中…') : tr('加入購物車') }}</button>
-            <router-link class="shop-button primary" :to="'/shop/preorders/' + b.id + '/checkout'">{{ tr("直接預購下單") }}</router-link>
+            <router-link v-if="b.availableQuota > 0 && !preBusy && !preUncertain" class="shop-button primary" :to="'/shop/preorders/' + b.id + '/checkout'">{{ tr("直接預購下單") }}</router-link>
+            <button v-else disabled class="shop-button primary" type="button">{{ tr("直接預購下單") }}</button>
           </div>
           <p v-if="preMessage[b.id]" role="status" class="shop-success">{{ tr(preMessage[b.id]) }} <router-link to="/shop/cart">{{ tr("查看購物車 →") }}</router-link></p>
           <p v-if="preError[b.id]" role="alert" class="shop-error">{{ tr(preError[b.id]) }}</p>
@@ -420,5 +453,22 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
   .info { padding: 18px; }
   .price { font-size: 26px; }
   .pre-grid { grid-template-columns: 1fr 1fr; }
+}
+.mobile-summary, .actions .dock-fav, .options-link { display:none }
+@media(max-width:768px) {
+  .shop-crumbs, .engage-row { display:none }
+  .product-detail { gap:12px }
+  .mobile-summary { display:grid; gap:4px; flex:1 0 100%; min-width:0 }
+  .mobile-summary div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:20px }
+  .mobile-summary b { color:#b64109; font-size:20px }
+  .mobile-summary small { font-size:12px; color:var(--muted) }
+  .buy { scroll-margin-top:125px }
+  .purchase-dock { position:fixed; inset:auto 0 0; z-index:30; display:flex; flex-wrap:nowrap; align-items:center; gap:6px; background:white; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); box-shadow:0 -3px 18px #131f3815; border-top:1px solid var(--line) }
+  .purchase-dock .shop-button { flex:1; padding:8px 3px; min-width:0; min-height:46px; font-size:14px; text-align:center; line-height:1.25 }
+  .purchase-dock .fav-wrap { display:flex; flex:0 0 44px; position:relative; padding:0 }
+  .purchase-dock :deep(.fav-wrap small) { left:0; top:auto; bottom:100%; width:220px }
+  .feedback .info:has(.add-form .purchase-dock) > :is(.shop-success,.shop-error), .feedback .purchase-dock ~ :is(.shop-success,.shop-error) {
+    position:fixed; z-index:31; bottom:calc(72px + env(safe-area-inset-bottom)); left:12px; right:12px; margin:0; box-shadow:0 3px 16px #1626421c;
+  }
 }
 </style>

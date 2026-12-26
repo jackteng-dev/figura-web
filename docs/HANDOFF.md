@@ -1,4 +1,8 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-27 手機商品頁購買列
+
+ProductDetail 與 ShopLayout 將品名、狀態、售價和單批預購時程提前，底部依商品切換收藏與購買或選擇入口。桌面與模擬手機 320／375／430px 驗證預購、現貨加量後加入訪客購物車，手機另測收藏、導覽恢復。多批次未實測。 未改後端、package-lock.json 或 src/assets/。npm test 157 項及 npm run build 通過，仍有大分包提示。Chrome 使用 Windows 本機可見獨立設定檔、dist 搭配展示 API，未送單、未測真機。下一步核對同 SHA 審查與 verify，快轉後等自動部署複驗。
+
 ## 2026-12-26 首頁主題選物與活動入口
 
 CollectionHero、HomeSections、ProductCard 共用 useCatalog.productPrice。首頁三款主打同步帶出價格、預購日期或供貨狀態。ShopHome 只展示已開始、未結束且未額滿的公開活動，失敗省略。ThemeShelf 與 homePicks 按 src/brand/homePicks.json 的設計清單挑選星空、森林、冬日與甜點，每組同作品四款才顯示，使用目錄快照，最終庫存、配額和價格仍以訂單確認為準。主題由網址 theme 記錄，沒有新增個人追蹤。保留 3D、快速預覽與原有交易。未更動後端、package-lock.json、src/assets/。

@@ -333,7 +333,9 @@ html:has(.shop-shell) { scrollbar-gutter: stable; }
   .shop-shell h1 { font-size: 24px; }
   .shop-panel { padding: 24px 18px; }
   .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .shop-footer { padding-bottom: 96px; }
+  .shop-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .shop-shell:has(.purchase-dock) .shop-tabbar { display:none }
+  .shop-shell:has(.purchase-dock) .shop-main :focus { scroll-margin-bottom:110px }
   .shop-tabbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--line); padding: 4px 0 calc(6px + env(safe-area-inset-bottom)); }
   .shop-shell .shop-tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font-size: 11px; padding: 6px 0; min-height: 44px; }
   .shop-shell .shop-tabbar a.on { color: var(--navy); font-weight: 700; }
