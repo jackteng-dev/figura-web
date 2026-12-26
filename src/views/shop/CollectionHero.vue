@@ -4,10 +4,19 @@ import { tr } from '@/i18n'
 import type { Stage, SceneKind } from './collectionStage.js'
 import type { PublicProduct } from '@/api/catalog'
 import ProductCover from './ProductCover.vue'
+import { buyState, productPrice, shortDate } from './useCatalog'
 
 const props = defineProps<{ pieces: { kind: SceneKind; product: PublicProduct }[]; embedded?: boolean }>()
 const idx = ref(0)
 const current = computed(() => props.pieces[idx.value] || props.pieces[0])
+const offer = computed(() => buyState(current.value.product))
+const status = computed(() => {
+  const state = offer.value
+  if (state.kind === 'pre') return tr('開放預購・{value} 截單', { value: shortDate(state.batch.deadlineAt) })
+  if (state.kind === 'pre-full') return tr('預購額滿')
+  if (state.kind === 'out') return tr('暫無庫存')
+  return tr('現貨供應中')
+})
 const kind = computed(() => current.value.kind)
 const story = computed(
   () =>
@@ -262,9 +271,15 @@ onBeforeUnmount(() => {
       <div class="eyebrow">{{ current.product.work }} <span> / </span> {{ tr('收藏特寫') }}</div>
       <h1>{{ current.product.title }}</h1>
       <p>{{ story }}</p>
-      <router-link class="go" :to="'/shop/products/' + current.product.id"
-        >{{ tr('查看商品') }} <span aria-hidden="true">↗</span></router-link
-      >
+      <div class="offer">
+        <div class="terms" aria-live="polite">
+          <strong>{{ productPrice(current.product, offer) }}</strong>
+          <span>{{ status }}</span>
+        </div>
+        <router-link class="go" :to="'/shop/products/' + current.product.id">
+          {{ tr('查看商品') }} <span aria-hidden="true">↗</span>
+        </router-link>
+      </div>
     </div>
     <div v-if="!embedded" class="switch" :aria-label="tr('切換展示商品')" role="group">
       <button
@@ -471,18 +486,24 @@ onBeforeUnmount(() => {
   margin: 0 0 20px;
   color: #f8ecdf;
 }
+.offer { display:flex; align-items:center; gap:14px 24px; flex-wrap:wrap; }
+.terms { display:grid; gap:2px; font-size:14px; text-align:left; }
+.terms strong { color:var(--accent); font-size:clamp(21px,1.8vw,30px); line-height:1.2; }
 .showcase .go {
-  color: var(--accent);
+  color: #26182a;
+  background:linear-gradient(110deg,#ffe7af,#ffc55c);
+  border-radius:999px;
+  padding:0 22px;
   font-weight: 700;
   font-size: 17px;
   display: inline-flex;
   align-items: center;
   gap: 12px;
   min-height: 44px;
-  border-bottom: 1px solid #ffd47a80;
 }
 .showcase .go:hover {
-  color: white;
+  background:#ffe4ae;
+  color:#26182a;
 }
 .switch {
   display: flex;
@@ -718,10 +739,9 @@ onBeforeUnmount(() => {
     line-height: 1.65;
     margin: 0 auto;
   }
-  .showcase .go {
-    font-size: 14px;
-    min-height: 37px;
-  }
+  .offer { justify-content:center; margin-top:12px; gap:8px 14px; }
+  .terms { font-size:12px; }
+  .showcase .go { padding:0 16px; font-size:14px; min-height:42px; }
   .panel {
     width: 100%;
     min-height: 0;

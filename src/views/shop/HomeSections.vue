@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { productPrice } from './useCatalog'
 import ProductCover from './ProductCover.vue'
 import type { PublicProduct } from '@/api/catalog'
 import { tr, locale } from '@/i18n'
@@ -33,7 +34,8 @@ watch(
   >
     <div class="shop-section-head">
       <h2 id="home-discover">{{ data.bestSellers.length ? tr('熱銷排行') : tr('即將發售') }}</h2>
-      <router-link to="/shop/calendar">{{ tr('發售行事曆 →') }}</router-link>
+      <router-link v-if="data.upcoming.length" to="/shop/calendar">{{ tr('發售行事曆 →') }}</router-link>
+      <router-link v-else to="/shop/products">{{ tr('所有商品 →') }}</router-link>
     </div>
     <div class="cols">
       <ol v-if="data.bestSellers.length">
@@ -49,7 +51,8 @@ watch(
               >{{ c.title }}<small>{{ products.get(c.productId)?.work }}</small></span
             >
             <TranslationNotice :content="c" :fields="{ title: c.title }" />
-            <span class="arrow" aria-hidden="true">↗</span>
+            <span v-if="products.has(c.productId)" class="rank-price">{{ productPrice(products.get(c.productId)!) }}</span>
+            <span v-else class="arrow" aria-hidden="true">↗</span>
           </router-link>
         </li>
       </ol>
@@ -104,10 +107,12 @@ small {
   font-weight: 400;
   font-size: 13px;
 }
+.rank-price { margin-left:auto; color:#a44114; font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .arrow {
   margin-left: auto;
 }
 @media (max-width: 640px) {
+  .rank-price { font-size:12px; }
   .block {
     padding: 14px;
   }

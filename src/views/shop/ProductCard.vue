@@ -9,8 +9,8 @@ import FavoriteButton from './FavoriteButton.vue'
 import { deadlineText } from '@/utils/preorderStore'
 import { collectible, focusOrigin } from '@/utils/collectibleDisplay'
 import ProductCover from './ProductCover.vue'
-import { money, type PublicProduct } from '@/api/catalog'
-import { buyState, minPrice, shortDate } from './useCatalog'
+import type { PublicProduct } from '@/api/catalog'
+import { buyState, minPrice, shortDate, productPrice } from './useCatalog'
 // compact：商品頁「相關商品」使用，不顯示狀態文字，避免與主商品的款式庫存文字重複。
 const props = defineProps<{ product: PublicProduct; compact?: boolean; interactive?: boolean }>()
 // 預購商品看配額與截單日，不顯示現貨庫存；只有現貨才顯示「有庫存／暫無庫存」。
@@ -29,12 +29,7 @@ const badge = computed(() => {
     default: return { text: tr('售完'), cls: 'out' }
   }
 })
-const price = computed(() => {
-  const s = state.value
-  if (s.kind === 'pre' || s.kind === 'pre-full') return money(s.batch.priceTwd)
-  const min = minPrice(props.product), multi = new Set(props.product.skus.map(x => x.priceTwd)).size > 1
-  return multi ? tr('{price} 起', { price: money(min) }) : money(min)
-})
+const price = computed(() => productPrice(props.product, state.value))
 function tilt(e:PointerEvent) {
   if(!props.interactive || e.pointerType!=='mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const art = e.currentTarget as HTMLElement

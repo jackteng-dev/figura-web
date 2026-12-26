@@ -3853,5 +3853,21 @@ export default {
   "m3854": "Interactive 3D",
   "m3855": "Quick view",
   "m3856": "Quick view of {title}",
-  "m3857": "Preorder deadline (Taipei)"
+  "m3857": "Preorder deadline (Taipei)",
+  "m3858": "Featured collections",
+  "m3859": "Stargazing",
+  "m3860": "Forest",
+  "m3861": "Winter",
+  "m3862": "Sweets",
+  "m3863": "Stargazers",
+  "m3864": "Meet the little creatures hiding among the constellations.",
+  "m3865": "Greenhouse guests",
+  "m3866": "Leaves, stained glass and soft moss make cozy homes under glass.",
+  "m3867": "The winter workshop",
+  "m3868": "Follow the chimney glow to meet the crew tending the fire.",
+  "m3869": "The sweet stall",
+  "m3870": "From frothy milk to candy boxes, find a friend for afternoon tea.",
+  "m3871": "Explore the series",
+  "m3872": "Current offer",
+  "m3873": "View offer"
 }

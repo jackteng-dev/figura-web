@@ -10,6 +10,9 @@ import ProductCard from './ProductCard.vue'
 import ProductCover from './ProductCover.vue'
 import HeroCarousel from './HeroCarousel.vue'
 import HomeSections from './HomeSections.vue'
+import ThemeShelf from './ThemeShelf.vue'
+import { currentOffer } from './homePicks'
+import { catalogPromotions, type PublicPromotion } from '@/api/promotions'
 import { money } from '@/api/catalog'
 import { useCatalog, inStock, minPrice, shortDate, batchLink, type HeroSlide } from './useCatalog'
 const { products, openBatches, batchesByProduct, works, categories, loading, error, truncated, load } =
@@ -18,7 +21,7 @@ const tab = ref<'all' | 'pre' | 'stock'>('all')
 
 const productById = computed(() => new Map(products.value.map((p) => [p.id, p])))
 const hasGeneratedProducts = computed(() =>
-  products.value.some((product) => product.description.startsWith('AI 生成概念圖｜展示商品')),
+  products.value.some((product) => product.contentOrigin === 'AI_CONCEPT' || product.description.startsWith('AI 生成概念圖｜展示商品')),
 )
 const isGeneratedCatalog = computed(
   () =>
@@ -26,7 +29,7 @@ const isGeneratedCatalog = computed(
     !error.value &&
     !truncated.value &&
     products.value.length > 0 &&
-    products.value.every((product) => product.description.startsWith('AI 生成概念圖｜展示商品')),
+    products.value.every((product) => product.contentOrigin === 'AI_CONCEPT' || product.description.startsWith('AI 生成概念圖｜展示商品')),
 )
 
 // 主視覺輪播：最多 4 個預購批次（依截單日，每個商品一張、優先有圖）與 2 件現貨商品交錯，共 6 張。
@@ -100,6 +103,9 @@ const series = computed(() =>
     .map((w) => ({ ...w, images: products.value.filter((p) => p.work === w.name && p.image).slice(0, 3) })),
 )
 const now = ref(Date.now())
+const minute = computed(() => Math.floor(now.value / 60_000) * 60_000)
+const promotions = ref<PublicPromotion[]>([])
+const offer = computed(() => currentOffer(promotions.value, now.value))
 const closing = computed(() =>
   openBatches.value
     .flatMap((b) => {
@@ -111,6 +117,7 @@ const closing = computed(() =>
 let timer: number
 onMounted(() => {
   load()
+  catalogPromotions().then(rows => { promotions.value = rows }).catch(() => { /* Optional public offers. */ })
   timer = window.setInterval(() => (now.value = Date.now()), 1000)
 })
 onBeforeUnmount(() => clearInterval(timer))
@@ -143,6 +150,12 @@ onBeforeUnmount(() => clearInterval(timer))
         }}
       </p>
     </div>
+    <router-link v-if="offer" class="campaign" to="/shop/promotions">
+      <span class="label">{{ tr('本期優惠') }}</span>
+      <strong>{{ offer.name }}</strong>
+      <span class="link"><span class="detail">{{ tr('查看活動') }}</span> <span aria-hidden="true">→</span></span>
+    </router-link>
+    <ThemeShelf :products="products" :minute="minute" />
     <section aria-labelledby="home-latest">
       <div class="shop-section-head">
         <h2 id="home-latest">{{ tr('最新上架') }}</h2>
@@ -233,6 +246,21 @@ onBeforeUnmount(() => clearInterval(timer))
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 32px;
+}
+.home .campaign {
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px 18px;
+  border-radius:14px; color:#692604; background:#fff2d6; padding:16px 22px;
+  border:1px solid #f1d5a5; overflow-wrap:anywhere;
+}
+.campaign .label { color:white; background:#a43708; padding:5px 12px; border-radius:20px; font-size:13px; font-weight:700; }
+.campaign strong { flex:1 1 180px; }
+.campaign .link { margin-left:auto; font-size:14px; font-weight:700; }
+.campaign:hover .link { text-decoration:underline; }
+@media(max-width:640px) {
+  .home .campaign { display:grid; grid-template-columns:auto 1fr auto; font-size:14px; padding:12px; gap:10px; }
+  .campaign .label { padding:4px 8px; font-size:12px; }
+  .campaign .link { font-size:13px; }
+  .campaign .link .detail { display:none; }
 }
 .home-title {
   margin: 0;

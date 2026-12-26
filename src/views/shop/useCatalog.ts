@@ -1,7 +1,7 @@
 import { tr } from '../../i18n/text.ts'
 import { locale } from '@/i18n'
 import { computed, ref } from 'vue'
-import { publicProducts, type ProductImage, type PublicProduct } from '@/api/catalog'
+import { money, publicProducts, type ProductImage, type PublicProduct } from '@/api/catalog'
 import { publicBatches, type PublicBatch } from '@/api/preorders'
 
 // 公開 API 目前只支援分頁，搜尋／篩選／排序在瀏覽器端進行；
@@ -107,6 +107,14 @@ export function buyState(p: PublicProduct): BuyState {
   if (stock) return { kind: 'stock' }
   const full = fullBatchesByProduct.value.get(p.id)?.[0]
   return full ? { kind: 'pre-full', batch: full } : { kind: 'out' }
+}
+
+// The hero, cards and sales ranking must quote the same offer.
+export function productPrice(product: PublicProduct, state: BuyState = buyState(product)) {
+  if (state.kind === 'pre' || state.kind === 'pre-full') return money(state.batch.priceTwd)
+  if (!product.skus.length) return '—'
+  const price = money(minPrice(product))
+  return new Set(product.skus.map(s => s.priceTwd)).size > 1 ? tr('{price} 起', { price }) : price
 }
 
 function countBy(field: 'category' | 'brand' | 'work') {

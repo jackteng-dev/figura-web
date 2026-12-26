@@ -1,4 +1,10 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-26 首頁主題選物與活動入口
+
+CollectionHero、HomeSections、ProductCard 共用 useCatalog.productPrice。首頁三款主打同步帶出價格、預購日期或供貨狀態。ShopHome 只展示已開始、未結束且未額滿的公開活動，失敗省略。ThemeShelf 與 homePicks 按 src/brand/homePicks.json 的設計清單挑選星空、森林、冬日與甜點，每組同作品四款才顯示，使用目錄快照，最終庫存、配額和價格仍以訂單確認為準。主題由網址 theme 記錄，沒有新增個人追蹤。保留 3D、快速預覽與原有交易。未更動後端、package-lock.json、src/assets/。
+
+npm test 157 項及 npm run build 通過，仍有 SimpleBar、分包提示，翻譯稽核模板 0、腳本 30。Windows Chrome 可見視窗獨立設定檔，本機 dist 配展示 API，桌面和模擬手機測 320–1600px，驗證切換主打與拆解、主題四組各四款、快速預覽與收藏、清單篩選、完整系列與返回、公開活動名稱一致。另以模擬回應檢查失效、額滿、未開始及失敗的活動不顯示，320px 英日文與減少動態。未領券、未送單、未測手機真機。下一步核對同 SHA 驗證與獨立審查，快轉後等待自動部署並用 devflow/local/fig-ui-1224/ed.cjs live 複驗。
+
 ## 2026-12-26 商品卡快速預覽與詳情互動模型
 
 ProductCard 新增獨立預覽按鈕，ProductPreview 原生對話框可看圖、切圖、收藏並前往商品或預購批次，不代替下單。ProductMedia 沿用 featuredPieces 核對三款設計，點選 3D 才啟動 CollectionHero 內嵌模式。支援拆解、旋轉、配件與重設，切回圖片保留原圖序號，沒有匹配模型的商品只顯示圖片。ProductDetail 單批預購省去重複的批次選擇框。未改後端、package-lock.json、src/assets/ 或交易流程。
