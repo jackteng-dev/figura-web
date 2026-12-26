@@ -3883,5 +3883,6 @@ export default {
   "m3884": "Preorders, separate orders and refunds",
   "m3885": "Accessories and base are shown for illustration. Package contents are unspecified.",
   "m3886": "Check shipping after selecting a method at checkout. Demo only. No charges or deliveries.",
-  "m3887": "Preorder and in-stock items share checkout but create separate orders. Dates may change and terms vary by batch. Check My orders for refund options."
+  "m3887": "Preorder and in-stock items share checkout but create separate orders. Dates may change and terms vary by batch. Check My orders for refund options.",
+  "m3888": "Demo store. Payments, shipping and refunds are simulated."
 }

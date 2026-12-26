@@ -37,7 +37,8 @@ const design = computed(() => product.value && collectible(product.value))
 const showWhole = ref(false)
 const heightCm = computed(() => {
   const mm = product.value?.specs?.heightMm
-  return mm && mm > 0 ? mm / 10 : design.value?.cm
+  const cm = mm != null ? mm / 10 : design.value?.cm
+  return cm && Number.isFinite(cm) && cm > 0 ? Math.round(cm*10)/10 : undefined
 })
 const scaleStep = computed(() => Math.max(10, Math.ceil((heightCm.value ?? 0)/30)*10))
 const specRows = computed(() => {
@@ -354,7 +355,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
           <h3 id="spec-title" tabindex="-1">{{ tr("商品規格") }}</h3>
           <figure v-if="heightCm" class="height-guide">
             <figcaption>{{ isAiConcept ? tr('設定高度') : tr('全高') }} <strong>{{ tr('約 {cm} 公分', {cm:heightCm}) }}</strong></figcaption>
-            <div class="scale-track" aria-hidden="true"><span :style="{ width: (100*heightCm/(scaleStep*3))+'%' }"></span></div>
+            <div class="scale-track" aria-hidden="true"><span :style="{ width: Math.min(100,100*heightCm/(scaleStep*3))+'%' }"></span></div>
             <div class="marks" aria-hidden="true"><span v-for="i in 4" :key="i" :style="{left:(i-1)*100/3+'%'}">{{ (i-1)*scaleStep }} cm</span></div>
           </figure>
           <table aria-labelledby="spec-title" data-testid="spec-table">
@@ -376,6 +377,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
 
     <section class="shop-card terms" aria-labelledby="terms-title">
       <h2 id="terms-title" tabindex="-1">{{ tr('購買須知') }}</h2>
+      <p class="muted">{{ tr('本站為展示站，付款、配送及退款均為模擬。') }}</p>
       <details>
         <summary>{{ tr('付款與配送') }}</summary>
         <p>{{ tr('選擇配送方式後可在結帳頁確認運費。展示站只模擬付款與配送，不會實際收款或寄送商品。') }}</p>
@@ -402,13 +404,13 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
       <div class="shop-section-head"><h2 id="related-title">{{ product.work ? tr('同作品・同品牌商品') : tr('同品牌商品') }}</h2></div>
       <div class="shop-grid"><ProductCard v-for="p in related" :key="p.id" :product="p" compact /></div>
     </section>
-    <section v-if="product.work || recentlySeen.length" class="related">
+    <div v-if="product.work || recentlySeen.length" class="related">
       <div class="shop-section-head">
         <router-link v-if="product.work" :to="{path:'/shop/products',query:{work:product.work}}">{{ tr('逛完整系列') }} · {{ product.work }} →</router-link>
-        <router-link v-if="recentlySeen.length || !saved.guest.value" to="/shop/favorites?view=recent">{{ tr('最近瀏覽') }} →</router-link>
+        <router-link v-if="recentlySeen.length" to="/shop/favorites?view=recent">{{ tr('最近瀏覽') }} →</router-link>
       </div>
       <div v-if="recentlySeen.length" class="shop-grid"><ProductCard v-for="item in recentlySeen" :key="item.id" :product="item" compact /></div>
-    </section>
+    </div>
   </template>
 </template>
 
