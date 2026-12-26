@@ -1,4 +1,10 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-26 商品卡快速預覽與詳情互動模型
+
+ProductCard 新增獨立預覽按鈕，ProductPreview 原生對話框可看圖、切圖、收藏並前往商品或預購批次，不代替下單。ProductMedia 沿用 featuredPieces 核對三款設計，點選 3D 才啟動 CollectionHero 內嵌模式。支援拆解、旋轉、配件與重設，切回圖片保留原圖序號，沒有匹配模型的商品只顯示圖片。ProductDetail 單批預購省去重複的批次選擇框。未改後端、package-lock.json、src/assets/ 或交易流程。
+
+npm test 154 項、npm run build 通過，原有分包與 SimpleBar 提示仍在。翻譯稽核模板 0、腳本文字 30。Windows Chrome 可見視窗獨立設定檔，dist 配展示 API。桌面與模擬手機測三款詳情與拆解、圖片切換、快速預覽、收藏、關閉與預購跳轉。另測 320px 模擬英日文及阻擋 3D 載入的圖片備援，桌面展示會員預覽、登出後訪客現貨與預購加入購物車。未送單，未測真機。下一步同 SHA 驗證及獨立審查後快轉，待自動部署以 devflow/local/fig-ui-1224/preview.cjs live 複驗。
+
 ## 2026-12-26 訪客收藏、最近瀏覽與商品文案
 
 ShopLayout、useFavorites、SavedProducts 讓未登入者從頁首查看、取消瀏覽器內的收藏（上限 100 件）。deviceLists 檢查商品 ID。登入後沿用會員清單，合併只清除伺服器確認的品項，共用帳號仍先提示。訪客最近瀏覽只存分頁 20 件，登入時清除。會員沿用原紀錄與設定。ProductDetail 並行載入預購資料，避免暫現缺貨表單。簡化商品卡、款式及預購提示，保留 AI 與模擬交易說明。未動後端、package-lock.json、src/assets/。

@@ -5,7 +5,7 @@ import type { Stage, SceneKind } from './collectionStage.js'
 import type { PublicProduct } from '@/api/catalog'
 import ProductCover from './ProductCover.vue'
 
-const props = defineProps<{ pieces: { kind: SceneKind; product: PublicProduct }[] }>()
+const props = defineProps<{ pieces: { kind: SceneKind; product: PublicProduct }[]; embedded?: boolean }>()
 const idx = ref(0)
 const current = computed(() => props.pieces[idx.value] || props.pieces[0])
 const kind = computed(() => current.value.kind)
@@ -240,7 +240,7 @@ onMounted(async () => {
     })
     observer.observe(canvas.value!)
     observer.observe(host.value!)
-    window.addEventListener('scroll', scroll, { passive: true })
+    if (!props.embedded) window.addEventListener('scroll', scroll, { passive: true })
     ready.value = true
     draw()
   } catch {
@@ -256,9 +256,9 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <section ref="host" class="showcase" :class="kind" :aria-label="tr('收藏特寫')">
+  <section ref="host" class="showcase" :class="[kind, { embedded }]" :aria-label="tr('收藏特寫')">
     <canvas class="sky" ref="back" aria-hidden="true" />
-    <div class="intro" :key="kind">
+    <div v-if="!embedded" class="intro" :key="kind">
       <div class="eyebrow">{{ current.product.work }} <span> / </span> {{ tr('收藏特寫') }}</div>
       <h1>{{ current.product.title }}</h1>
       <p>{{ story }}</p>
@@ -266,7 +266,7 @@ onBeforeUnmount(() => {
         >{{ tr('查看商品') }} <span aria-hidden="true">↗</span></router-link
       >
     </div>
-    <div class="switch" :aria-label="tr('切換展示商品')" role="group">
+    <div v-if="!embedded" class="switch" :aria-label="tr('切換展示商品')" role="group">
       <button
         v-for="(piece, i) in pieces"
         :key="piece.kind"
@@ -841,5 +841,26 @@ onBeforeUnmount(() => {
   .tip:lang(en) {
     gap: 0 7px;
   }
+}
+/* Gallery mode keeps the controls in view and leaves scrolling to the shopper. */
+.showcase.embedded {
+  display:block;
+  container-type:inline-size;
+  padding:0 6px 12px;
+  text-align:center;
+  border-radius:14px;
+}
+.embedded .panel { min-height:0; width:100%; }
+.embedded .stage { height:min(78cqw,46dvh,510px); }
+.embedded .notice { margin:5px auto 0; font-size:11px; }
+.embedded .controls input { width:min(44cqw,210px); }
+.embedded .tip button { min-height:40px; }
+@container (max-width: 490px) {
+  .stage .tags span { font-size:10px; gap:2px; letter-spacing:-.04em; }
+  .stage .tags span:not(.mid):before { width:4px; }
+  .embedded .buttons { gap:6px; font-size:14px; }
+  .embedded .buttons button { padding-inline:12px; }
+  .embedded .tip { font-size:12px; column-gap:10px; }
+  .embedded .hint { font-size:11px; }
 }
 </style>

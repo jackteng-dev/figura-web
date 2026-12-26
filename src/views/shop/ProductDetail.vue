@@ -13,6 +13,7 @@ import FavoriteButton from './FavoriteButton.vue'
 import ProductAlertPanel from './ProductAlertPanel.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import ProductGallery from './ProductGallery.vue'
+import ProductMedia from './ProductMedia.vue'
 import {publicGallery,type GalleryImage} from '@/api/gallery'
 import ProductCard from './ProductCard.vue'
 import { recordGuestView } from './useFavorites'
@@ -110,7 +111,7 @@ watch(cartSuccess, (_count,_previous,onCleanup)=>{
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const image=document.querySelector<HTMLImageElement>('.product-gallery .expand img')
  const cart=document.querySelector('.shop-header .cart-link')
- if(!image?.naturalWidth||!cart||!image.animate)return
+ if(!image?.naturalWidth||!image.clientWidth||!cart||!image.animate)return
  const from=image.getBoundingClientRect(),to=cart.getBoundingClientRect()
  const x=from.left+from.width/2,y=Math.max(to.bottom+65,Math.min(innerHeight-50,from.top+from.height/2))
  const copy=document.createElement('img')
@@ -189,7 +190,9 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
   <template v-else-if="product">
     <article class="product-detail">
       <div class="gallery">
-        <ProductGallery :product-id="product.id" :image="product.image" :category="product.category" :images="galleryImages" :error="galleryError" />
+        <ProductMedia :key="product.id" :product="product">
+          <ProductGallery :product-id="product.id" :image="product.image" :category="product.category" :images="galleryImages" :error="galleryError" />
+        </ProductMedia>
       </div>
 
       <div class="buy">
@@ -215,8 +218,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
           <ProductAlertPanel :product-id="product.id" />
 
           <template v-if="preorderOnly">
-            <div class="preorder-only">
-              <span class="po-pill">{{ tr("預購中") }}</span>
+            <div v-if="batches.length > 1" class="preorder-only">
               <p>{{ tr("最近一批") }} <b>{{ shortDate(batches[0].deadlineAt) }}</b> {{ tr("截單、剩餘配額") }} <b>{{ batches[0].availableQuota }}</b> {{ tr("件。") }}</p>
               <a class="shop-button primary" :href="'#batch-' + batches[0].id">{{ tr("選擇預購批次 ↓") }}</a>
             </div>
@@ -354,7 +356,6 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
 .sku-availability.ok { color: #1e3a8a; } .sku-availability.none { color: #6b7080; }
 .preorder-only { background: #fff1e8; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .preorder-only p { margin: 0; font-size: 14px; line-height: 1.7; color: #15161a; }
-.po-pill { background: #c2410c; color: #fff; font-weight: 900; font-size: 13px; padding: 4px 12px; border-radius: 999px; }
 .stock-note { background: #eef3ff; color: #1e3a8a; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
 .stock-note.none { background: #f3f4f8; color: #4b5060; }
 .add-form { display: flex; flex-direction: column; gap: 12px; }

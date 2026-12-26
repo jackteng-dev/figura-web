@@ -38,3 +38,16 @@ test('countdown rolls over at midnight intervals and expires without a negative 
   for(const t of [ms,ms+1000])assert.equal(countdown(end,t),undefined)
   assert.equal(countdown('invalid',ms),undefined)
 })
+
+test('single-item media only offers 3D for the matching design without actual specs', () => {
+  for (const locale of ['zh-Hant', 'en', 'ja'] as const) {
+    const items = catalog(locale)
+    const gallery = items.flatMap(product => featuredPieces([product]))
+    assert.equal(gallery.length, 3)
+    for (const { product, kind } of gallery) {
+      assert.equal(featuredPieces(items).find(entry => entry.kind === kind)?.product, product)
+      assert.deepEqual(featuredPieces([{ ...product, specs: { heightMm: 100 } }]), [])
+      assert.deepEqual(featuredPieces([{ ...product, specs: { materials: ['PVC'] } }]), [])
+    }
+  }
+})

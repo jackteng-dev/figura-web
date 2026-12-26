@@ -3,7 +3,8 @@ import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import ReferencePrice from '@/components/ReferencePrice.vue'
 import TranslationNotice from '@/components/TranslationNotice.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import ProductPreview from './ProductPreview.vue'
 import FavoriteButton from './FavoriteButton.vue'
 import { deadlineText } from '@/utils/preorderStore'
 import { collectible, focusOrigin } from '@/utils/collectibleDisplay'
@@ -13,6 +14,7 @@ import { buyState, minPrice, shortDate } from './useCatalog'
 // compact：商品頁「相關商品」使用，不顯示狀態文字，避免與主商品的款式庫存文字重複。
 const props = defineProps<{ product: PublicProduct; compact?: boolean; interactive?: boolean }>()
 // 預購商品看配額與截單日，不顯示現貨庫存；只有現貨才顯示「有庫存／暫無庫存」。
+const preview = ref(false)
 const design = computed(() => props.compact ? undefined : collectible(props.product))
 const state = computed(() => buyState(props.product))
 const countdown = computed(() => {
@@ -69,10 +71,24 @@ function clearTilt(e:PointerEvent) {
     </span>
   </router-link>
   <FavoriteButton v-if="!compact" class="heart" icon :product-id="product.id" :title="product.title" />
+  <button v-if="!compact" type="button" class="peek" aria-haspopup="dialog"
+    :aria-label="tr('快速預覽 {title}', { title:product.title })" :title="tr('快速預覽')" @click="preview = true">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>
+  </button>
+  <ProductPreview v-if="preview" :key="product.id" :product="product" :price="price" :state="state" @close="preview = false" />
   </article>
 </template>
 <style scoped>
-.product-tile { position:relative; min-width:0; }
+.product-tile { position:relative; min-width:0; container-type:inline-size; }
+.peek { position:absolute; right:16px; top:calc(100cqi - 56px); width:40px; height:40px; padding:0; display:grid; place-items:center; background:#fffffff2; color:var(--navy); border:0; border-radius:50%; box-shadow:0 2px 10px #14234426; cursor:pointer; }
+.peek svg { width:21px; fill:none; stroke:currentColor; stroke-width:1.8; }
+.peek:hover,.peek:focus-visible { color:white; background:var(--navy); }
+.peek:focus-visible { outline:3px solid #efb83f; outline-offset:2px; }
+@media(hover:hover) and (pointer:fine) {
+  .product-tile:not(:hover,:focus-within) .peek { opacity:0; pointer-events:none; }
+}
+@media(prefers-reduced-motion:no-preference) { .peek { transition:opacity .16s; } }
+@media(max-width:600px) { .peek { right:12px; top:calc(100cqi - 52px); } }
 .heart { position:absolute; right:16px; top:16px; }
 .dim { position:absolute; inset:0; background:#f5f6fa88; border-radius:10px; }
 .product-card { height:100%; display: flex; flex-direction: column; gap: 6px; background: #fff; border-radius: 14px; padding: 12px; color: #15161a !important; min-width: 0; transition: box-shadow .15s, transform .15s; }

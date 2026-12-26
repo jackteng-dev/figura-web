@@ -3848,5 +3848,10 @@ export default {
   "m3849": "Standard edition",
   "m3850": "Returns & refunds",
   "m3851": "Reserved for up to 30 minutes",
-  "m3852": "Saved in this browser"
+  "m3852": "Saved in this browser",
+  "m3853": "Product view",
+  "m3854": "Interactive 3D",
+  "m3855": "Quick view",
+  "m3856": "Quick view of {title}",
+  "m3857": "Preorder deadline (Taipei)"
 }
