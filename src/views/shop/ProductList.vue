@@ -4,7 +4,7 @@ import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { tr } from '@/i18n'
 import { locale } from '@/i18n'
 import TranslationNotice from '@/components/TranslationNotice.vue'
-import { filteredPage, inWindow, arrivalMonth } from '@/utils/shopTiming'
+import { filteredPage, inWindow, arrivalMonth, orderable } from '@/utils/shopTiming'
 import { featuredPieces } from './featuredPieces'
 import TimingFilters from './TimingFilters.vue'
 // 一般搜尋走後端分頁，額外條件按伺服器排序彙整後分頁。
@@ -133,9 +133,9 @@ async function run() {
     const s = { ...criteria.value, ...ids, page: page.value, pageSize: PAGE_SIZE }
     const [result, f] = await Promise.all([
       extra.value ? filteredPage<PublicProduct, Awaited<ReturnType<typeof searchProducts>>>(
-        n => searchProducts({ ...s, page:n }, signal),
+        n => searchProducts({ ...s, page:n, pageSize:50 }, signal),
         item => (str('models')!=='1' || featuredPieces([item]).length > 0)
-          && (str('buyable')!=='1' || item.availability==='IN_STOCK' || !!item.preorder?.orderingEnabled)
+          && (str('buyable')!=='1' || orderable(item,Date.now()))
           && inWindow(item.preorder, month.value, due.value, Date.now()),
         s.page, PAGE_SIZE, () => signal.aborted
       ) : searchProducts(s, signal), productFacets(s, signal)

@@ -66,8 +66,12 @@ function clear() {
   router.push({ path: '/shop/preorders', query: { lang: query.value.lang } })
 }
 function choose(key: string, event: Event) { change(key, (event.target as HTMLSelectElement).value) }
+let controller: AbortController | undefined
 let generation = 0
 async function load() {
+  controller?.abort()
+  controller = new AbortController()
+  const signal = controller.signal
   const seq = ++generation
   loading.value = true
   error.value = ''
@@ -88,9 +92,13 @@ async function load() {
     } else {
       const f = filters.value
       const result = month.value || due.value ? await filteredPage<StoreBatch, PreorderPage>(
-        n => preorderPage(storeParams({...f,page:n})),
+        n => {
+          const params = storeParams({...f,page:n})
+          params.set('pageSize','50')
+          return preorderPage(params,signal)
+        },
         item => inWindow(item, month.value, due.value, Date.now()), f.page, pageSize, () => seq !== generation
-      ) : await preorderPage(storeParams(f))
+      ) : await preorderPage(storeParams(f),signal)
       if (seq !== generation) return
       if (filters.value.page > 1 && !result.items.length) {
         await router.replace({ path: '/shop/preorders', query: { ...query.value, page: undefined } })
@@ -110,7 +118,7 @@ async function load() {
 watch([() => route.fullPath, locale], () => {
   if (route.path === '/shop/preorders' || route.path.startsWith('/shop/preorders/')) void load()
 }, { immediate: true })
-onBeforeUnmount(() => { generation++; clearInterval(timer) })
+onBeforeUnmount(() => { generation++; controller?.abort(); clearInterval(timer) })
 </script>
 
 <template>
@@ -169,7 +177,7 @@ onBeforeUnmount(() => { generation++; clearInterval(timer) })
     <div class="tabs">
       <button v-for="[key, label] in tabs" :key="key" :aria-pressed="filters.tab === key" @click="change('tab', key)">{{ label }}</button>
     </div>
-    <button v-if="mobile" class="shop-button ghost pre-filter" aria-haspopup="dialog" @click="panel?.showModal()">{{ tr('篩選') }} · {{ tr('排序') }} {{ month.replace('-', '/') }} {{ due==='today' ? tr('今日截單') : due==='week' ? tr('本週截單') : '' }}</button>
+    <button v-if="mobile" class="shop-button ghost pre-filter" aria-haspopup="dialog" @click="panel?.showModal()">{{ tr('篩選') }} {{ month.replace('-', '/') }} {{ due==='today' ? tr('今日截單') : due==='week' ? tr('本週截單') : '' }}</button>
     <component :is="mobile ? 'dialog' : 'div'" ref="panel" class="pre-options" :aria-label="tr('篩選條件')">
     <TimingFilters :month="month" :due="due" @change="change" />
     <div class="controls">

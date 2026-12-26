@@ -50,8 +50,8 @@ export const batchSave = async (id: string | undefined, body: BatchWrite) => (id
   : await api.post<any, { data: Applied }>('/admin/preorders', body)).data
 export const batchCommand = async (id: string, action: 'OPEN' | 'CLOSE', body: BatchCommand) =>
   (await api.post<any, { data: Applied }>(`/admin/preorders/${id}/${action.toLowerCase()}`, body)).data
-async function publicRead<T>(path: string): Promise<T> {
-  const response = await fetch('/api/catalog/preorders' + path, { credentials: 'same-origin' })
+async function publicRead<T>(path: string, signal?:AbortSignal): Promise<T> {
+  const response = await fetch('/api/catalog/preorders' + path, { credentials: 'same-origin', signal })
   const result = await response.json()
   if (!response.ok || result.code !== 0) throw new Error(response.status === 404 ? tr('找不到預購批次，可能尚未開放或商品已下架。') : tr('預購資料暫時無法載入，請重試。'))
   return result.data
@@ -61,7 +61,7 @@ export interface StoreBatch extends PublicBatch {
 }
 export interface PreorderOption { id: string; name: string }
 export interface PreorderPage extends Page<StoreBatch> { brands?: PreorderOption[]; works?: PreorderOption[] }
-export const preorderPage = (query: URLSearchParams) => publicRead<PreorderPage>('?' + query.toString())
+export const preorderPage = (query: URLSearchParams, signal?:AbortSignal) => publicRead<PreorderPage>('?' + query.toString(),signal)
 export const publicBatches = (page = 1) => publicRead<Page<PublicBatch>>(`?page=${page}&pageSize=12`)
 export const publicBatch = (id: string) => publicRead<PublicBatch>('/' + encodeURIComponent(id))
 export function taipeiTime(value: string) {

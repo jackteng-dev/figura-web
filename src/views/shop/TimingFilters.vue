@@ -15,6 +15,6 @@ const emit = defineEmits<{ change: [key: string, value: string] }>()
 <style scoped>
 .timing,.timing label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; font-size:14px }
 .timing input { font:inherit; max-width:100%; min-width:0; padding:7px; color:var(--navy); border:1px solid var(--line); border-radius:8px }
-.timing button { background:white; color:var(--navy); border:1px solid var(--line); border-radius:20px; padding:8px 12px; min-height:38px; cursor:pointer }
+.timing button { background:white; color:var(--navy); border:1px solid var(--line); border-radius:20px; padding:8px 12px; min-height:44px; cursor:pointer }
 .timing button[aria-pressed=true] { background:var(--navy); color:white }
 </style>

@@ -1,7 +1,7 @@
 # ELPSY Shop Vue 網站交接
 ## 2026-12-27 到貨與截單篩選
 
-ProductList、Preorders、TimingFilters、shopTiming 與 ProductCard 新增到貨月、今天及本週截單，清單可選可購買與 3D。額外條件依伺服器排序彙整後分頁，上限 40 頁，超限或資料不一致要求縮小範圍或重讀。商品清單依摘要批次，逐批查詢請用預購情報。桌面及模擬 375px 確認三款模型、月份組合、預購抽屜與本週條件。 未改後端、package-lock.json 或 src/assets/。npm test 160 項及 npm run build 通過，仍有大分包提示。Chrome 使用 Windows 本機可見獨立設定檔、dist 搭配展示 API，未送單、未測真機。下一步核對同 SHA 審查與 verify，快轉後等自動部署複驗。
+ProductList、Preorders、TimingFilters、shopTiming 與 ProductCard 新增到貨月、今天及本週截單，清單可選可購買與 3D。額外條件依伺服器排序彙整後分頁，每頁 50 件，上限 10 頁，超限或資料不一致要求縮小範圍或重讀。商品清單依摘要批次，逐批查詢請用預購情報。桌面及模擬 375px 確認三款模型、月份組合、預購抽屜與本週條件。 未改後端、package-lock.json 或 src/assets/。npm test 162 項及 npm run build 通過，仍有大分包提示。Chrome 使用 Windows 本機可見獨立設定檔、dist 搭配展示 API，未送單、未測真機。下一步核對同 SHA 審查與 verify，快轉後等自動部署複驗。
 
 ## 2026-12-27 手機商品頁購買列
 
