@@ -1,51 +1,125 @@
 import { tr } from '../../i18n/text.ts'
-// 收藏狀態：登入時以伺服器為準；未登入時暫存在這台裝置（localStorage，最多 100 件），登入後合併。
-import { ref, watch } from 'vue'
+import { ref, watch, onScopeDispose } from 'vue'
 import { addFavorite, favoriteIds, mergeFavorites, removeFavorite } from '@/api/engagement'
 import { useCustomerStore } from '@/stores/customer'
+import { FAVORITE_LIMIT, RECENT_LIMIT, parseList, revisit } from '@/utils/deviceLists'
 
-const KEY = 'figuraGuestFavorites', MAX_GUEST = 100
-const ids = ref<Set<string>>(new Set())
+const KEY = 'figuraGuestFavorites'
+const RECENT = 'figuraTabHistory'
+const ids = ref(new Set<string>())
+const pending = ref(false)
+const ready = ref(false)
 const guest = ref(true)
-let loadedFor: string | null | undefined
+const notice = ref('')
+const failed = ref(false)
+const recent = ref<string[]>([])
+let timer: number | undefined
+let version = 0
 
-function readGuest(): string[] {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, MAX_GUEST) : [] } catch { return [] }
+function readGuest() {
+  try { return parseList(localStorage.getItem(KEY), FAVORITE_LIMIT) } catch { return [] }
 }
-function writeGuest(list: string[]) { try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX_GUEST))) } catch { /* 無痕或停用儲存：只在記憶體 */ } }
+function writeGuest(list: string[]) {
+  try { localStorage.setItem(KEY, JSON.stringify(list)) }
+  catch { throw new Error(tr('瀏覽器無法儲存收藏，請允許網站儲存資料後再試。')) }
+}
+function saveRecent(list: string[]) {
+  recent.value = list
+  try {
+    if (list.length) sessionStorage.setItem(RECENT, JSON.stringify(list))
+    else sessionStorage.removeItem(RECENT)
+  } catch { /* A tab with disabled storage can still keep views in memory. */ }
+}
+export function recordGuestView(id: string) {
+  if (ready.value && guest.value) saveRecent(revisit(recent.value, id))
+}
+export function clearGuestViews() { saveRecent([]) }
 
-async function load(customerId: string | null) {
-  if (loadedFor === customerId) return
-  loadedFor = customerId
+async function load(customerId?: string) {
+  const generation = ++version
+  ready.value = failed.value = pending.value = false
+  ids.value = new Set()
   guest.value = !customerId
-  if (!customerId) { ids.value = new Set(readGuest()); return }
-  try { ids.value = new Set((await favoriteIds()).productIds) } catch { ids.value = new Set() }
+  notice.value = ''
+  if (!customerId) {
+    ids.value = new Set(readGuest())
+    try { recent.value = parseList(sessionStorage.getItem(RECENT), RECENT_LIMIT) } catch { /* memory only */ }
+  } else {
+    clearGuestViews()
+    try {
+      const result = await favoriteIds()
+      if (generation === version) ids.value = new Set(result.productIds)
+    } catch { if (generation === version) failed.value = true }
+  }
+  if (generation === version) ready.value = true
 }
 
-/** 登入成功後呼叫：把訪客收藏合併進會員收藏（冪等，下架或已滿的略過），成功後清掉裝置暫存。 */
+// The layout owns one watcher, including direct entry and the session restoration window.
+export function bindFavorites() {
+  const customer = useCustomerStore()
+  watch(() => customer.profile?.id ?? (customer.sessionChecked ? null : undefined), id => {
+    if (id !== undefined) void load(id ?? undefined)
+    else { ++version; ready.value = false; ids.value = new Set() }
+  }, { immediate: true, flush: 'sync' })
+  function sync(e: StorageEvent) {
+    if (ready.value && guest.value && (e.key === KEY || e.key === null)) ids.value = new Set(readGuest())
+  }
+  window.addEventListener('storage', sync)
+  onScopeDispose(() => {
+    window.removeEventListener('storage', sync)
+    clearTimeout(timer)
+    notice.value = ''
+    ++version
+  })
+}
+
 export async function mergeGuestFavorites() {
   const list = readGuest()
   if (!list.length) return
-  try { await mergeFavorites(list); writeGuest([]) } catch { /* 保留暫存，下次登入再試 */ }
-  loadedFor = undefined
+  const customer = useCustomerStore()
+  const owner = customer.profile?.id
+  if (!owner) return
+  try {
+    const { merged } = await mergeFavorites(list)
+    const sent = new Set(merged)
+    writeGuest(readGuest().filter(id => !sent.has(id)))
+  } catch { /* Retain unsynced device favorites for a later login. */ }
+  if (owner === customer.profile?.id) await load(owner)
 }
 
 export function useFavorites() {
   const customer = useCustomerStore()
-  watch(() => customer.profile?.id ?? null, id => { void load(id) }, { immediate: true })
-  const pending = ref(new Set<string>())
-  async function toggle(productId: string) {
-    if (pending.value.has(productId)) return
-    const on = ids.value.has(productId)
-    if (guest.value) {
-      const next = new Set(ids.value); on ? next.delete(productId) : next.add(productId)
-      if (next.size > MAX_GUEST) throw new Error(tr('未登入最多暫存 {MAX_GUEST} 件，請登入後再收藏', { MAX_GUEST: String((MAX_GUEST) ?? '') }))
-      ids.value = next; writeGuest([...next]); return
+  async function setSaved(productId: string, save: boolean) {
+    if (pending.value || !ready.value) return
+    if (failed.value && save) {
+      const owner = customer.profile?.id
+      const retryVersion = version + 1
+      await load(owner)
+      if (retryVersion !== version || owner !== customer.profile?.id) return
+      if (failed.value) throw new Error(tr('收藏暫時無法載入'))
+      if (ids.value.has(productId)) return
     }
-    pending.value.add(productId)
-    try { ids.value = new Set((on ? await removeFavorite(productId) : await addFavorite(productId)).productIds) }
-    finally { pending.value.delete(productId) }
+    const generation = version
+    pending.value = true
+    try {
+      if (guest.value) {
+        const next = new Set(readGuest())
+        if (save) next.add(productId)
+        else next.delete(productId)
+        if (next.size > FAVORITE_LIMIT) throw new Error(tr('未登入最多暫存 {MAX_GUEST} 件，請登入後再收藏', { MAX_GUEST: String(FAVORITE_LIMIT) }))
+        writeGuest([...next])
+        ids.value = next
+      } else {
+        const result = await (save ? addFavorite : removeFavorite)(productId)
+        if (generation !== version) return
+        ids.value = new Set(result.productIds)
+        failed.value = false
+      }
+      notice.value = save ? (guest.value ? tr('已收藏在這個瀏覽器') : tr('已加入收藏')) : tr('已取消收藏')
+      clearTimeout(timer)
+      timer = window.setTimeout(() => { notice.value = '' }, 2500)
+    } finally { if (generation === version) pending.value = false }
   }
-  return { ids, guest, pending, toggle, has: (id: string) => ids.value.has(id) }
+  return { ids, guest, pending, ready, notice, recent, failed, setSaved, has: (id: string) => ids.value.has(id) }
 }
 export const hasGuestFavorites = () => readGuest().length > 0

@@ -11,7 +11,8 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCustomerStore } from '@/stores/customer'
 import { useCatalog } from './useCatalog'
-import { getCustomer } from '@/api/customer'
+import { bindFavorites, useFavorites } from './useFavorites'
+import { CustomerApiError, getCustomer } from '@/api/customer'
 import { getCart } from '@/api/shopping'
 import { guestCount, serverCount, countOf, rememberReturn } from './guestCart'
 import NotificationBell from './NotificationBell.vue'
@@ -23,6 +24,12 @@ watch(() => route.fullPath, () => { if (customer.profile) void refreshUnread() }
 // 頁首購物車件數：登入看伺服器購物車，未登入看這台裝置的訪客購物車
 const cartCount = computed(() => customer.profile ? (serverCount.value ?? 0) : guestCount.value)
 // 從頁首點登入：登入後回到目前頁面
+if (!customer.profile) {
+  customer.sessionChecked = false
+  customer.sessionError = false
+}
+bindFavorites()
+const { ids: savedIds, notice: savedNotice, ready: savedReady } = useFavorites()
 const loginFromHere = () => rememberReturn(route.fullPath)
 watch(locale, () => { if (!route.meta.catalog) void load(true) })
 const { modal: imageModal, open: openImage } = provideImageSession()
@@ -69,7 +76,18 @@ function search() {
 onMounted(() => {
   const loadCount = () => getCart().then(c => { serverCount.value = countOf(c) }).catch(() => {})
   // The callback owns profile restoration; a parallel pre-login read could overwrite its new session.
-  if (!customer.profile && !/^\/shop\/oidc\/[^/]+\/callback$/.test(route.path)) getCustomer().then(p => { customer.profile = p }).catch(() => {})
+  watch(() => /^\/shop\/oidc\/[^/]+\/callback$/.test(route.path), (callback, _, cleanup) => {
+    if (callback || customer.profile) return
+    let stale = false
+    cleanup(() => { stale = true })
+    getCustomer().then(p => {
+      if (!stale && !customer.profile) customer.profile = p
+    }).catch(e => {
+      if (stale || customer.profile) return
+      if (e instanceof CustomerApiError && e.status === 401) customer.clear()
+      else customer.sessionError = true
+    })
+  }, { immediate: true })
   // 登入（或靜默讀到登入狀態）後讀一次伺服器購物車件數；登出時歸零
   watch(() => customer.profile?.id, id => { if (id) { loadCount(); refreshUnread() } else { serverCount.value = null; clearUnread() } }, { immediate: true })
 })
@@ -112,15 +130,22 @@ onMounted(() => {
         <nav id="store-member" class="shop-member" :aria-label='tr("會員")'>
           <router-link v-if="memberName" to="/shop/account" class="member-link">{{ memberName }}</router-link>
           <router-link v-else to="/shop/login" class="member-link" @click="loginFromHere">{{ tr("登入 / 註冊") }}</router-link>
-          <router-link v-if="customer.profile" to="/shop/coupons" class="member-link hide-sm">{{ tr("優惠券") }}</router-link><router-link to="/shop/favorites" class="member-link hide-sm">{{ tr("收藏") }}</router-link>
+          <router-link v-if="customer.profile" to="/shop/coupons" class="member-link hide-sm">{{ tr("優惠券") }}</router-link>
           <router-link to="/shop/my-orders" class="member-link hide-sm">{{ tr("我的訂單") }}</router-link>
         </nav>
+        <router-link to="/shop/favorites" class="saved-link" :aria-label="tr('我的收藏，共 {count} 件', { count: savedIds.size })" :title="tr('我的收藏')">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.8 3.6 4.5 7 4.5c2 0 3.6 1.1 5 2.9 1.4-1.8 3-2.9 5-2.9 3.4 0 5.6 3.3 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>
+          <span v-if="savedReady && savedIds.size">{{ savedIds.size > 99 ? '99+' : savedIds.size }}</span>
+        </router-link>
         <NotificationBell v-if="customer.profile" :key="customer.profile.id" @open="mobilePanel = null" />
         <router-link to="/shop/cart" class="cart-link">{{ tr("購物車") }}<span v-if="cartCount" class="cart-count"><span class="visually-hidden">{{ tr('，') }}</span>{{ cartCount > 99 ? '99+' : cartCount }}<span class="visually-hidden"> {{ tr("件") }}</span></span></router-link>
       </div>
       <CatalogNav />
     </header>
 
+    <div class="saved-notice" role="status" aria-live="polite">
+      <router-link v-if="savedNotice" to="/shop/favorites">{{ savedNotice }} · {{ tr('查看收藏') }} →</router-link>
+    </div>
     <ImageSearchDialog v-if="imageModal" />
     <main id="shop-main" class="shop-main" :class="{
       'wide-area': route.meta.wideStorefront,
@@ -129,14 +154,14 @@ onMounted(() => {
 
     <section class="shop-trust" :aria-label='tr("購物保障")'>
       <div><span class="ico blue" aria-hidden="true">{{ tr("展示") }}</span><span><b>{{ tr("AI 虛構商品") }}</b><br>{{ tr("圖片與價格僅供購物體驗") }}</span></div>
-      <div><span class="ico orange" aria-hidden="true">{{ tr("預") }}</span><span><b>{{ tr("配額保留") }}</b><br>{{ tr("預購下單保留配額 30 分鐘") }}</span></div>
+      <div><span class="ico orange" aria-hidden="true">{{ tr("預") }}</span><span><b>{{ tr("配額保留") }}</b><br>{{ tr("預購配額最多保留 30 分鐘") }}</span></div>
       <div><span class="ico blue" aria-hidden="true">{{ tr("貨") }}</span><span><b>{{ tr("進度可查") }}</b><br>{{ tr("模擬到貨、分配與出貨") }}</span></div>
-      <div><span class="ico orange" aria-hidden="true">{{ tr("退") }}</span><span><b>{{ tr("退款演練") }}</b><br>{{ tr("可用操作以訂單頁為準") }}</span></div>
+      <div><span class="ico orange" aria-hidden="true">{{ tr("退") }}</span><span><b>{{ tr("退貨與退款") }}</b><br>{{ tr("可用操作以訂單頁為準") }}</span></div>
     </section>
 
     <footer class="shop-footer">
       <div class="shop-footer-grid">
-        <div><div class="foot-logo">Figura<span>.</span></div>{{ tr("公仔・PVC・GK 收藏專門店") }}</div>
+        <div><div class="foot-logo">Figura<span>.</span></div>{{ tr("公仔與收藏品專門店") }}</div>
         <div><div class="foot-title">{{ tr("購物") }}</div><router-link to="/shop/products">{{ tr("所有商品") }}</router-link><br><router-link to="/shop/preorders">{{ tr("預購情報") }}</router-link><br><router-link to="/shop/cart">{{ tr("購物車") }}</router-link></div>
         <div><div class="foot-title">{{ tr("會員") }}</div><router-link to="/shop/member">{{ tr("會員等級與點數") }}</router-link><br><router-link to="/shop/my-orders">{{ tr("我的訂單（現貨＋預購）") }}</router-link><br><router-link to="/shop/addresses">{{ tr("收件地址") }}</router-link><br><router-link to="/shop/favorites">{{ tr("我的收藏") }}</router-link><br><router-link to="/shop/notifications">{{ tr("通知與設定") }}</router-link><br><router-link to="/shop/coupons">{{ tr("我的優惠券／領券中心") }}</router-link></div>
         <div><div class="foot-title">{{ tr("指南") }}</div><router-link to="/shop/guides/shopping">{{ tr("購物流程與常見問題") }}</router-link><br><router-link to="/shop/guides/preorder">{{ tr("預購怎麼運作") }}</router-link><br><router-link to="/shop/guides/materials">{{ tr("公仔常見材質") }}</router-link><br><router-link to="/shop/guides/scale">{{ tr("比例與尺寸") }}</router-link><br><router-link to="/shop/guides/ai-concept">{{ tr("AI 概念展示商品") }}</router-link></div>
@@ -322,5 +347,22 @@ html:has(.shop-shell) { scrollbar-gutter: stable; }
 }
 @media (max-width: 359px) {
   .shop-header-row:has(.bell) .shop-logo-text { display: none; }
+}
+
+.shop-shell .saved-link { display:grid; place-items:center; width:44px; height:44px; position:relative; color:var(--navy); border-radius:50%; }
+.saved-link svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; }
+.shop-shell .saved-link:is(:hover,.router-link-active) { background:var(--bg); color:#bd123c; }
+.saved-link span { position:absolute; top:-2px; right:-3px; background:#bd123c; color:white; font-size:11px; line-height:19px; min-width:19px; border-radius:12px; text-align:center; font-weight:700; padding:0 5px; }
+.saved-notice { position:fixed; z-index:45; bottom:calc(94px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:max-content; max-width:92vw; }
+.shop-shell .saved-notice a { display:block; background:var(--navy); color:white; font-size:14px; border-radius:24px; box-shadow:0 5px 20px #14184535; padding:12px 20px; }
+@media(max-width:460px) {
+  .shop-header-row { gap:2px; padding-inline:8px; }
+  .saved-link span { top:-3px; right:1px; }
+  .shop-header-row:has(.bell) .shop-logo-text, .shop-header-row:has(.cart-count) .shop-logo-text { display:none; }
+  .shop-header-row .cart-link { padding-inline:9px; }
+}
+@media(max-width:385px) {
+  .shop-logo-text { display:none; }
+  .shop-header-row:has(.bell) :is(.saved-link,.mobile-control,.bell-trigger) { width:37px; }
 }
 </style>

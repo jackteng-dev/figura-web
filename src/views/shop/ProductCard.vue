@@ -57,7 +57,7 @@ function clearTilt(e:PointerEvent) {
     </div>
     <span class="meta">{{ product.brand }}<template v-if="product.work">{{ tr('・{work}', { work: toDisplayString(product.work) }) }}</template></span>
     <span class="title">{{ product.title }}</span>
-    <span v-if="design" class="measure">{{ tr('概念設定') }} · {{ tr('約 {cm} cm', { cm: design.cm }) }}</span>
+    <span v-if="design" class="measure">{{ tr('約 {cm} cm', { cm: design.cm }) }}</span>
     <strong class="price">{{ price }}</strong>
     <ReferencePrice :twd="state.kind === 'pre' || state.kind === 'pre-full' ? state.batch.priceTwd : minPrice(product)" />
     <TranslationNotice :content="product" :fields="{title: product.title, brand: product.brand, work: product.work}" />

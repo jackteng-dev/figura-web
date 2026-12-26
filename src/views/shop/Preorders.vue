@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { variantLabel } from './variantLabel'
 import { categoryName } from '@/utils/shopCategories'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -115,7 +116,7 @@ onBeforeUnmount(() => { generation++; clearInterval(timer) })
         </div>
         <p v-if="product" class="meta">{{ [product.brand, product.work, categoryName(product.category)].filter(Boolean).join(' · ') }}</p>
         <h1>{{ batch.productTitle }}</h1>
-        <p class="sku">{{ batch.skuLabel }}</p>
+        <p class="sku">{{ variantLabel(batch.skuLabel) }}</p>
         <strong class="price">{{ money(batch.priceTwd) }}</strong>
         <dl>
           <div><dt>{{ tr('截止時間（台北）') }}</dt><dd>{{ openingDate(batch.deadlineAt) }}</dd></div>

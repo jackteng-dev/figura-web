@@ -4,9 +4,11 @@ import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { toDisplayString } from 'vue'
 import { tr } from '@/i18n'
 import { onMounted, ref } from 'vue'
-import { favorites, removeFavorite, ALERT_LABELS, type Favorite } from '@/api/engagement'
+import { useFavorites } from './useFavorites'
+import { favorites, ALERT_LABELS, type Favorite } from '@/api/engagement'
 import { money, AVAILABILITY_LABELS } from '@/api/catalog'
 import ProductCover from './ProductCover.vue'
+const fav = useFavorites()
 const PAGE = 20
 const items = ref<Favorite[]>([]), total = ref(0), page = ref(1), loading = ref(false), error = ref('')
 async function load(p = page.value) {
@@ -16,14 +18,13 @@ async function load(p = page.value) {
   finally { loading.value = false }
 }
 async function remove(f: Favorite) {
-  try { await removeFavorite(f.product.id); const last = items.value.length === 1 && page.value > 1; await load(last ? page.value - 1 : page.value) }
+  try { await fav.setSaved(f.product.id, false); const last = items.value.length === 1 && page.value > 1; await load(last ? page.value - 1 : page.value) }
   catch (e) { error.value = e instanceof Error ? e.message : tr('移除失敗，請稍後再試') }
 }
 onMounted(() => load(1))
 </script>
 <template>
-  <section class="shop-panel">
-    <h1>{{ tr('我的收藏') }}</h1>
+  <section class="member-saved">
     <p class="muted">{{ tr('共 {total} 件。已下架的商品不會顯示；價格與可售狀態以商品頁下單時為準。', { total: toDisplayString(total) }) }}</p>
     <LoadingSkeleton v-if="loading && !items.length" />
     <div v-else-if="error" class="shop-error" role="alert">{{ error }} <button class="shop-button" @click="load()">{{ tr('重新載入') }}</button></div>
@@ -38,7 +39,7 @@ onMounted(() => load(1))
             <span v-if="f.product.availability" class="avail" :class="'a-' + f.product.availability">{{ tr(AVAILABILITY_LABELS[f.product.availability]) }}</span></span>
           <span v-if="f.alerts.length" class="alerts">{{ tr('提醒：{value}', { value: toDisplayString(f.alerts.map(a => ALERT_LABELS[a]).join('、')) }) }}</span>
         </div>
-        <button type="button" class="remove" :aria-label="tr('取消收藏 {title}', { title: f.product.title })" @click="remove(f)">{{ tr('取消收藏') }}</button>
+        <button type="button" class="remove" :disabled="fav.pending.value || loading" :aria-label="tr('取消收藏 {title}', { title: f.product.title })" @click="remove(f)">{{ tr('取消收藏') }}</button>
       </li>
     </ul>
     <nav v-if="total > PAGE" class="pager" :aria-label="tr('收藏分頁')">

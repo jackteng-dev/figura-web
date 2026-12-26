@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { variantLabel } from './variantLabel'
 import { computed, ref, watch } from 'vue'
 import { tr } from '@/i18n'
 import { money } from '@/api/catalog'
@@ -32,7 +33,7 @@ watch([cover, () => props.batch.thumbnailUrl], ([target, url], _, cleanup) => {
       <div class="copy">
         <small class="series">{{ [batch.brand, batch.work].filter(Boolean).join(' · ') }}</small>
         <h2>{{ batch.productTitle }}</h2>
-        <span class="variant">{{ batch.skuLabel }}</span>
+        <span class="variant">{{ variantLabel(batch.skuLabel) }}</span>
         <strong class="amount">{{ money(batch.priceTwd) }}</strong>
       </div>
     </router-link>

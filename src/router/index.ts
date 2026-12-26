@@ -83,7 +83,7 @@ const router = createRouter({ history: createWebHistory(),
     { path: 'pages/:slug', component: () => import('@/views/shop/ShopPolicies.vue'), meta: { public: true } },
     { path: 'support', component: () => import('@/views/shop/CustomerSupport.vue') },
     { path: 'shipments', component: () => import('@/views/shop/CustomerShipments.vue') },
-    { path: 'favorites', component: () => import('@/views/shop/CustomerFavorites.vue') },
+    { path: 'favorites', component: () => import('@/views/shop/SavedProducts.vue'), meta: { public: true } },
     { path: 'notifications/settings', component: () => import('@/views/shop/NotificationSettings.vue') },
     { path: 'notifications', component: () => import('@/views/shop/CustomerNotifications.vue') },
     { path: ':pathMatch(.*)*', component: NotFound, meta: { public: true } }

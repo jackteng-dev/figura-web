@@ -1,4 +1,10 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-26 訪客收藏、最近瀏覽與商品文案
+
+ShopLayout、useFavorites、SavedProducts 讓未登入者從頁首查看、取消瀏覽器內的收藏（上限 100 件）。deviceLists 檢查商品 ID。登入後沿用會員清單，合併只清除伺服器確認的品項，共用帳號仍先提示。訪客最近瀏覽只存分頁 20 件，登入時清除。會員沿用原紀錄與設定。ProductDetail 並行載入預購資料，避免暫現缺貨表單。簡化商品卡、款式及預購提示，保留 AI 與模擬交易說明。未動後端、package-lock.json、src/assets/。
+
+npm test 153 項、npm run build 通過，保留既有分包與 SimpleBar 提示。翻譯稽核模板 0、腳本文字 30（含辨識展示批次的原文）。Windows Chrome 獨立設定檔可見視窗，桌面及模擬手機 320–1440px 以 dist 配展示 API 測收藏、重整、最近瀏覽與清除、取消共用合併、登入、會員收藏與登出、預購詳情。讀取失敗重試及部分合併用隔離模擬回應驗證。未實寫共用收藏、未送單、未測手機真機。下一步核對同 SHA 驗證與獨立審查，自動部署後以 devflow/local/fig-ui-1224/saved.cjs live 複驗。
+
 ## 2026-12-26 商店跨頁寬度與商品欄數
 
 ShopLayout 共用 1648px 外框，桌面單側留白 24px，導覽、分類選單、購物保障與頁尾跟著外框對齊。路由 meta.wideStorefront 讓首頁、商品與圖搜、預購、行事曆、優惠活動使用寬版，保留登入、會員與結帳各自原本的內容限制。769–1279px 收合會員與語系設定，仍顯示搜尋框和購物車。ProductList 篩選結果可用寬度達 1080px 時一排五款，預購仍為每頁 12 款、桌面最多四欄。ProductGallery 與預購詳情依顯示寬度選圖。未改後端、資料、權限、package-lock.json 或 src/assets/。

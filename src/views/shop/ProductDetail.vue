@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { variantLabel } from './variantLabel'
 import { collectible, conceptMaterial, focusOrigin } from '@/utils/collectibleDisplay'
 import ProductCover from './ProductCover.vue'
 import { categoryLink, categoryName, conceptDescription } from '@/utils/shopCategories'
@@ -14,6 +15,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import ProductGallery from './ProductGallery.vue'
 import {publicGallery,type GalleryImage} from '@/api/gallery'
 import ProductCard from './ProductCard.vue'
+import { recordGuestView } from './useFavorites'
 import ProductReviews from './ProductReviews.vue'
 import { recommendations, recordBrowsing, type Card } from '@/api/reviews'
 import { recommendationLabel } from '@/utils/reviews'
@@ -45,7 +47,7 @@ const specRows = computed(() => {
     [tr('材質'), s?.materials?.length ? s.materials.map(m => tr(MATERIAL_LABELS[m] || m)).join('、') : null],
     [tr('設定材質（概念）'), isAiConcept.value && s?.conceptMaterials?.length ? tr('{materials}（AI 概念設定，非實際製造規格）', { materials: s.conceptMaterials.map(m => tr(MATERIAL_LABELS[m] || m)).join('、') }) : null],
     [tr('版本'), s?.edition ? tr(EDITION_LABELS[s.edition] || s.edition) : null], [tr('限定商品'), s?.limited ? tr('是') : null],
-    [tr('預計發售'), release ? tr('{release}（預定，可能變更）', { release }) : null], [tr('款式'), p.skus.map(x => x.label).join('、')]
+    [tr('預計發售'), release ? tr('{release}（預定，可能變更）', { release }) : null], [tr('款式'), p.skus.map(x => variantLabel(x.label)).join('、')]
   ]
   return rows.filter(([, v]) => v).map(([k, v]) => ({ k, v: v as string }))
 })
@@ -56,19 +58,34 @@ watch(design, () => { showWhole.value = false })
 let selectionProductId = ''
 // Views are recorded by an explicit POST (detail GET stays read-only), once per visit; waits for the profile to be restored
 // on direct entry/refresh. Best-effort: the API ignores it when personalization is off.
-watch(() => [product.value?.id, !!customerStore.profile] as const, ([id, signedIn]) => {
-  if (id && signedIn && recordedFor !== request) { recordedFor = request; recordBrowsing(id).catch(() => {}) }
+watch(() => [product.value?.id, customerStore.profile?.id, customerStore.sessionChecked] as const, ([id, owner, checked]) => {
+  if (!id || (!owner && !checked) || recordedFor === request) return
+  recordedFor = request
+  if (owner) recordBrowsing(id).catch(() => {})
+  else recordGuestView(id)
 })
 async function load() {
   const id = String(route.params.id), previousProductId = selectionProductId
   if (id !== selectionProductId) selected.value = ''
   selectionProductId = id
   const generation = ++request; loading.value = true; error.value = ''; product.value = undefined; galleryImages.value=[];galleryError.value='';recs.value=[]
-  try { const [result,images]=await Promise.all([publicProduct(id),publicGallery(id).then(items=>({items,error:''})).catch(e=>({items:[] as GalleryImage[],error:(e as Error).message}))]); if (generation === request) { galleryImages.value=images.items;galleryError.value=images.error;product.value = result; selected.value = selectProductSku(result, previousProductId, selected.value)
-    recommendations(id).then(items => { if (generation === request) recs.value = items }).catch(() => { if (generation === request) recs.value = [] }) } }
-  catch (e: any) { if (generation === request) error.value = e.message }
+  const catalogReady = catalog.load()
+  try {
+    const [result, images] = await Promise.all([
+      publicProduct(id),
+      publicGallery(id).then(items => ({ items, error: '' }))
+        .catch(e => ({ items: [] as GalleryImage[], error: (e as Error).message }))
+    ])
+    // A direct visit must not briefly show a sold-out form while the preorder batches load.
+    if (!result.skus.some(s => s.available)) await catalogReady
+    if (generation !== request) return
+    galleryImages.value = images.items
+    galleryError.value = images.error
+    product.value = result
+    selected.value = selectProductSku(result, previousProductId, selected.value)
+    recommendations(id).then(items => { if (generation === request) recs.value = items }).catch(() => { if (generation === request) recs.value = [] })
+  } catch (e: any) { if (generation === request) error.value = e.message }
   finally { if (generation === request) loading.value = false }
-  catalog.load()
 }
 const cartSuccess = ref(0)
 async function add(){
@@ -187,10 +204,10 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
           <p v-if="product.availability || isAiConcept" class="status-line">
             <span v-if="product.availability" class="avail" :class="'a-' + product.availability">{{ tr(AVAILABILITY_LABELS[product.availability]) }}</span>
             <span v-if="product.specs?.limited" class="avail a-limited">{{ tr("限定") }}</span>
-            <span v-if="isAiConcept" class="ai-tag">{{ tr("AI 虛構展示商品") }}</span>
+            <span v-if="isAiConcept" class="ai-tag">{{ tr("AI 原創概念商品") }}</span>
           </p>
           <p v-if="design" class="design-line">
-            {{ tr('概念設定') }} · {{ conceptMaterial(design) }} · {{ tr('約 {cm} 公分', { cm: design.cm }) }}
+            {{ conceptMaterial(design) }} · {{ tr('約 {cm} 公分', { cm: design.cm }) }}
           </p>
           <div class="price-row"><span class="price">{{ preorderOnly ? preorderPrice : displayPrice }}</span><span class="muted" data-testid="shipping-rule">{{ tr("含稅・運費依配送方式於結帳時計算") }}</span></div>
           <ReferencePrice :twd="preorderOnly ? Math.min(...batches.map(b => b.priceTwd)) : selectedSku?.priceTwd ?? Math.min(...product.skus.map(s => s.priceTwd))" notice />
@@ -200,7 +217,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
           <template v-if="preorderOnly">
             <div class="preorder-only">
               <span class="po-pill">{{ tr("預購中") }}</span>
-              <p>{{ tr("此商品目前接受預購，最近一批") }} <b>{{ shortDate(batches[0].deadlineAt) }}</b> {{ tr("截單、剩餘配額") }} <b>{{ batches[0].availableQuota }}</b> {{ tr("件。可以加入購物車和現貨一起結帳，也可以從下方批次直接預購下單。") }}</p>
+              <p>{{ tr("最近一批") }} <b>{{ shortDate(batches[0].deadlineAt) }}</b> {{ tr("截單、剩餘配額") }} <b>{{ batches[0].availableQuota }}</b> {{ tr("件。") }}</p>
               <a class="shop-button primary" :href="'#batch-' + batches[0].id">{{ tr("選擇預購批次 ↓") }}</a>
             </div>
           </template>
@@ -209,7 +226,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <legend>{{ tr("選擇款式") }}</legend>
             <label v-for="sku in product.skus" :key="sku.id" class="sku-choice" :class="{ on: selected === sku.id, off: !sku.available }">
               <input v-model="selected" type="radio" name="sku" :value="sku.id" :disabled="!sku.available">
-              <span class="sku-name">{{ sku.label }}<small class="sku-availability" :class="sku.available ? 'ok' : 'none'">{{ sku.available ? tr('有庫存') : tr('暫無庫存') }}</small></span>
+              <span class="sku-name">{{ variantLabel(sku.label) }}<small class="sku-availability" :class="sku.available ? 'ok' : 'none'">{{ sku.available ? tr('有庫存') : tr('暫無庫存') }}</small></span>
               <strong>{{ money(sku.priceTwd) }}</strong>
             </label>
           </fieldset>
@@ -239,15 +256,15 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
         </section>
 
         <section v-for="b in batches" :id="'batch-' + b.id" :key="b.id" class="preorder-box" :class="{ flash: highlighted === b.id }" :aria-label="tr('預購批次 {name}', {name: b.name})">
-          <div class="pre-head"><span class="pre-title">{{ tr("預購批次：{name}", { name: toDisplayString(b.name) }) }}</span><span class="pre-days">{{ tr("剩 {value} 天截單", { value: toDisplayString(daysLeft(b.deadlineAt)) }) }}</span></div>
-          <p class="pre-sku">{{ tr('款式：{skuLabel}・', { skuLabel: toDisplayString(b.skuLabel) }) }}<b>{{ money(b.priceTwd) }}</b></p>
+          <div class="pre-head"><span class="pre-title">{{ isAiConcept && b.name.endsWith('展示預購') ? tr('{name} 預購', { name: product.title }) : tr("預購批次：{name}", { name: b.name }) }}</span><span class="pre-days">{{ tr("剩 {value} 天截單", { value: toDisplayString(daysLeft(b.deadlineAt)) }) }}</span></div>
+          <p class="pre-sku">{{ tr('款式：{skuLabel}・', { skuLabel: variantLabel(b.skuLabel) }) }}<b>{{ money(b.priceTwd) }}</b></p>
           <dl class="pre-grid">
             <div><dt>{{ tr("截單（台北）") }}</dt><dd>{{ taipeiTime(b.deadlineAt) }}</dd></div>
             <div><dt>{{ tr("預計到貨") }}</dt><dd>{{ tr('{arrivalFrom} ～ {arrivalTo}', { arrivalFrom: toDisplayString(b.arrivalFrom), arrivalTo: toDisplayString(b.arrivalTo) }) }}</dd></div>
             <div><dt>{{ tr("付款方式") }}</dt><dd :data-testid="'pre-terms-' + b.id">{{ b.paymentMode === 'DEPOSIT' && b.depositTwd ? tr('訂金 {amount}／件，到貨通知後 {days} 天內付尾款', {amount: money(b.depositTwd), days: b.balanceDays ?? 0}) : tr('下單時付清全額') }}</dd></div>
             <div><dt>{{ tr("剩餘配額") }}</dt><dd>{{ tr("{availableQuota} 件", { availableQuota: toDisplayString(b.availableQuota) }) }}</dd></div>
           </dl>
-          <p class="pre-note">{{ tr("可以加入購物車和現貨一起結帳（系統自動拆成這個批次的預購訂單），也可以直接預購下單。下單才保留配額，請於時限內付款，到貨前可整筆退款。") }}</p>
+          <p class="pre-note">{{ tr("可與現貨一起結帳，系統會分開建單。下單後保留配額，請於期限內付款，到貨前可整筆退款。") }}</p>
           <div class="actions">
             <button type="button" class="shop-button ghost" :data-testid="'pre-add-' + b.id" :disabled="!!preBusy || preUncertain || b.availableQuota < 1" @click="addPreorder(b)">{{ preBusy === b.id ? tr('加入中…') : tr('加入購物車') }}</button>
             <router-link class="shop-button primary" :to="'/shop/preorders/' + b.id + '/checkout'">{{ tr("直接預購下單") }}</router-link>
@@ -289,13 +306,13 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <ul class="accessories"><li v-for="a in product.specs.accessories" :key="a">{{ a }}</li></ul>
           </template>
           <p v-if="product.specs?.specNote" class="spec-note">{{ product.specs.specNote }}</p>
-          <p v-if="isAiConcept" class="ai-note" role="note">{{ tr("此為 AI 生成的虛構展示商品，名稱、系列、圖片與設定皆為概念內容，非實物攝影，也不是實際製造規格。") }}</p>
+          <p v-if="isAiConcept" class="ai-note" role="note">{{ tr("圖片與規格為 AI 生成的概念設計，僅供展示。") }}</p>
           <p v-else-if="specRows.length < 6" class="muted spec-missing">{{ tr("未列出的規格目前尚未提供。") }}</p>
         </div>
       </div>
     </section>
 
-    <ProductReviews :product-id="product.id" :summary="product.ratingSummary" :ai-concept="isAiConcept" />
+    <ProductReviews v-if="!isAiConcept || product.ratingSummary?.total" :product-id="product.id" :summary="product.ratingSummary" :ai-concept="isAiConcept" />
     <section v-if="recommended.length" class="related" aria-labelledby="recommend-title">
       <div class="shop-section-head"><h2 id="recommend-title">{{ tr("推薦商品") }}</h2></div>
       <div class="shop-grid">
