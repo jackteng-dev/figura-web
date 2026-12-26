@@ -4,6 +4,8 @@ import { tr } from '@/i18n'
 import ReferencePrice from '@/components/ReferencePrice.vue'
 import TranslationNotice from '@/components/TranslationNotice.vue'
 import { computed, ref } from 'vue'
+import { featuredPieces } from './featuredPieces'
+import { arrivalLabel } from '@/utils/shopTiming'
 import ProductPreview from './ProductPreview.vue'
 import FavoriteButton from './FavoriteButton.vue'
 import { deadlineText } from '@/utils/preorderStore'
@@ -17,6 +19,11 @@ const props = defineProps<{ product: PublicProduct; compact?: boolean; interacti
 const preview = ref(false)
 const design = computed(() => props.compact ? undefined : collectible(props.product))
 const state = computed(() => buyState(props.product))
+const hasModel = computed(() => featuredPieces([props.product]).length > 0)
+const arrival = computed(() => {
+  const s = state.value
+  return s.kind === 'pre' || s.kind === 'stock-pre' ? arrivalLabel(props.product.preorder ?? s.batch) : ''
+})
 const countdown = computed(() => {
   const s = state.value
   return s.kind === 'pre' ? deadlineText(s.batch.deadlineAt, Date.now()) : ''
@@ -50,6 +57,7 @@ function clearTilt(e:PointerEvent) {
     <div class="art" :class="{ designed: design, interactive }" @pointermove="tilt" @pointerleave="clearTilt" @pointercancel="clearTilt" :style="design && { '--focus': focusOrigin(design) }">
       <ProductCover :image="product.image" :category="product.category" />
       <span v-if="badge.cls === 'out'" class="dim"></span>
+      <span v-if="hasModel" class="model-tag">{{ tr("3D 互動") }}</span>
       <span class="badge" :class="badge.cls">{{ tr(badge.text) }}</span>
     </div>
     <span class="meta">{{ product.brand }}<template v-if="product.work">{{ tr('・{work}', { work: toDisplayString(product.work) }) }}</template></span>
@@ -58,6 +66,7 @@ function clearTilt(e:PointerEvent) {
     <strong class="price">{{ price }}</strong>
     <ReferencePrice :twd="state.kind === 'pre' || state.kind === 'pre-full' ? state.batch.priceTwd : minPrice(product)" />
     <TranslationNotice :content="product" :fields="{title: product.title, brand: product.brand, work: product.work}" />
+    <span v-if="!compact && arrival" class="measure">{{ tr('預計到貨') }} {{ arrival }}</span>
     <span v-if="!compact" class="state">
       <template v-if="state.kind === 'pre'"><span class="pre">{{ countdown || tr("預購中") }}</span>{{ tr('・{deadlineAt} 截單', { deadlineAt: toDisplayString(shortDate(state.batch.deadlineAt)) }) }}</template>
       <template v-else-if="state.kind === 'pre-full'"><span class="none">{{ tr("預購額滿") }}</span></template>
@@ -90,6 +99,7 @@ function clearTilt(e:PointerEvent) {
 .product-card:hover { box-shadow: 0 6px 20px rgba(27, 31, 59, .10); transform: translateY(-2px); }
 .product-card:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
 .art { position: relative; margin-bottom: 4px; }
+.model-tag { position:absolute; bottom:8px; left:8px; background:#141934e8; color:#ffe299; font-size:12px; font-weight:700; padding:5px 8px; border-radius:8px }
 .badge { position: absolute; top: 8px; left: 8px; font-size: 12px; font-weight: 900; padding: 4px 9px; border-radius: 6px; color: #fff; }
 .badge.pre { background: #c2410c; } .badge.stock { background: #1d4ed8; } .badge.out { background: #4b5060; }
 .meta { font-size: 12px; color: #6b7080; overflow-wrap: anywhere; }

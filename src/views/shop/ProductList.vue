@@ -4,7 +4,10 @@ import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { tr } from '@/i18n'
 import { locale } from '@/i18n'
 import TranslationNotice from '@/components/TranslationNotice.vue'
-// 商品列表：搜尋、篩選、排序與分頁都由後端處理（GET /catalog/products、/catalog/facets），
+import { filteredPage, inWindow, arrivalMonth } from '@/utils/shopTiming'
+import { featuredPieces } from './featuredPieces'
+import TimingFilters from './TimingFilters.vue'
+// 一般搜尋走後端分頁，額外條件按伺服器排序彙整後分頁。
 // 網址參數是唯一狀態來源，可分享、可上一頁。舊網址參數（type、category／brand／work 名稱、min、max、sort）照常可用。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
@@ -43,7 +46,10 @@ const sort = computed(() => str('sort') || (q.value ? 'relevance' : 'new'))
 const minP = computed(() => Number(str('min')) || 0)
 const maxP = computed(() => Number(str('max')) || 0)
 const smart = computed(() => str('smart') === '1' && !semanticDisabled.value), aiNote = ref(''), aiResults = ref(false)
-const hasFilters = computed(() => ['type', 'category', 'brand', 'work', 'min', 'max', 'scale', 'material', 'ptype', 'edition', 'limited', 'manufacturer', 'brandId', 'workId', 'categoryId', 'availability'].some(k => !!route.query[k]))
+const month = computed(() => stockOnly.value ? '' : arrivalMonth(str('month')))
+const due = computed(() => !stockOnly.value && ['today','week'].includes(str('due')) ? str('due') : '')
+const extra = computed(() => !!(month.value || due.value || str('models')==='1' || str('buyable')==='1'))
+const hasFilters = computed(() => extra.value || ['type', 'category', 'brand', 'work', 'min', 'max', 'scale', 'material', 'ptype', 'edition', 'limited', 'manufacturer', 'brandId', 'workId', 'categoryId', 'availability'].some(k => !!route.query[k]))
 const smartEligible = computed(() => semanticEligible(q.value, !!scope.value || stockOnly.value || hasFilters.value, sort.value))
 const page = computed(() => Math.max(1, Number.parseInt(str('page'), 10) || 1))
 const SORTS: Record<string, string> = { new: 'NEWEST', 'price-asc': 'PRICE_ASC', 'price-desc': 'PRICE_DESC', 'release-asc': 'RELEASE_ASC', 'release-desc': 'RELEASE_DESC', relevance: 'RELEVANCE', stock: 'STOCK_FIRST' }
@@ -125,7 +131,15 @@ async function run() {
     }
     if ([...ids.categoryId, ...ids.brandId, ...ids.workId].includes('unknown')) { const f = await productFacets({ ...criteria.value }, signal); if (signal.aborted) return; products.value = []; total.value = 0; facets.value = f; return }
     const s = { ...criteria.value, ...ids, page: page.value, pageSize: PAGE_SIZE }
-    const [result, f] = await Promise.all([searchProducts(s, signal), productFacets(s, signal)])
+    const [result, f] = await Promise.all([
+      extra.value ? filteredPage<PublicProduct, Awaited<ReturnType<typeof searchProducts>>>(
+        n => searchProducts({ ...s, page:n }, signal),
+        item => (str('models')!=='1' || featuredPieces([item]).length > 0)
+          && (str('buyable')!=='1' || item.availability==='IN_STOCK' || !!item.preorder?.orderingEnabled)
+          && inWindow(item.preorder, month.value, due.value, Date.now()),
+        s.page, PAGE_SIZE, () => signal.aborted
+      ) : searchProducts(s, signal), productFacets(s, signal)
+    ])
     if (signal.aborted) return
     if (page.value > Math.max(1, Math.ceil(result.total / PAGE_SIZE))) {
       await router.replace({ path: route.path, query: { ...route.query, page: undefined } })
@@ -158,6 +172,10 @@ const chips = computed(() => [
       return label ? (i === 0 ? categoryName(label) : label) : tr(['分類', '品牌', '作品／系列'][i])
     }).join(', ') }]
   }),
+  month.value && { k:'month', label:tr('預計到貨')+' '+month.value },
+  due.value && { k:'due', label:due.value==='today'?tr('今日截單'):tr('本週截單') },
+  str('models')==='1' && { k:'models', label:tr('3D 互動') },
+  str('buyable')==='1' && { k:'buyable', label:tr('只看可購買商品') },
   q.value && { k: 'q', label: tr('關鍵字：{query}', { query: q.value }) },
   !stockOnly.value && type.value && { k: 'type', label: tr(AVAILABILITY_LABELS[TYPES[type.value]] || type.value) },
   !scope.value && category.value && { k: 'category', label: category.value },
@@ -207,33 +225,38 @@ const availabilityTabs = computed(() => Object.entries(TYPES).map(([key, value])
           <router-link v-if="chips.length" :to="reset" class="clear">{{ tr('清除篩選') }}</router-link>
           <button v-if="narrow" type="button" :aria-label="tr('關閉')" @click="closeFilters">×</button>
         </div>
+        <fieldset class="extra-filters">
+          <label><input type="checkbox" :checked="str('models')==='1'" @change="setQuery({models:str('models')==='1'?undefined:'1'})"> {{ tr('3D 互動') }}</label>
+          <label v-if="!stockOnly"><input type="checkbox" :checked="str('buyable')==='1'" @change="setQuery({buyable:str('buyable')==='1'?undefined:'1'})"> {{ tr('只看可購買商品') }}</label>
+          <TimingFilters v-if="!stockOnly" :month="month" :due="due" @change="(k,val)=>setQuery({[k]:val || undefined})" />
+        </fieldset>
         <fieldset v-if="!scope && facets?.categories.length && (stockOnly || q || list('categoryId').length || facets.categories.some(c => !department(c.label)))">
           <legend>{{ tr("分類") }}</legend>
-          <div class="pills"><button v-for="c in facets.categories" :key="c.value" type="button" :aria-pressed="list('categoryId').includes(c.value)" :class="{ on: list('categoryId').includes(c.value) }" @click="toggleMulti('categoryId', c.value)">{{ categoryName(c.label) }}<TranslationNotice :content="c" :fields="{name: c.label}" /> <small>{{ c.count }}</small></button></div>
+          <div class="pills"><button v-for="c in facets.categories" :key="c.value" type="button" :aria-pressed="list('categoryId').includes(c.value)" :class="{ on: list('categoryId').includes(c.value) }" @click="toggleMulti('categoryId', c.value)">{{ categoryName(c.label) }}<TranslationNotice :content="c" :fields="{name: c.label}" /> <small v-if="!extra">{{ c.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.works.length">
           <legend>{{ tr("作品／系列") }}</legend>
-          <div class="pills"><button v-for="w in facets.works" :key="w.value" type="button" :aria-pressed="list('workId').includes(w.value)" :class="{ on: list('workId').includes(w.value) }" @click="toggleMulti('workId', w.value)">{{ w.label }}<TranslationNotice :content="w" :fields="{name: w.label}" /> <small>{{ w.count }}</small></button></div>
+          <div class="pills"><button v-for="w in facets.works" :key="w.value" type="button" :aria-pressed="list('workId').includes(w.value)" :class="{ on: list('workId').includes(w.value) }" @click="toggleMulti('workId', w.value)">{{ w.label }}<TranslationNotice :content="w" :fields="{name: w.label}" /> <small v-if="!extra">{{ w.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.brands.length">
           <legend>{{ tr("品牌") }}</legend>
-          <div class="pills"><button v-for="b in facets.brands" :key="b.value" type="button" :aria-pressed="list('brandId').includes(b.value)" :class="{ on: list('brandId').includes(b.value) }" @click="toggleMulti('brandId', b.value)">{{ b.label }}<TranslationNotice :content="b" :fields="{name: b.label}" /> <small>{{ b.count }}</small></button></div>
+          <div class="pills"><button v-for="b in facets.brands" :key="b.value" type="button" :aria-pressed="list('brandId').includes(b.value)" :class="{ on: list('brandId').includes(b.value) }" @click="toggleMulti('brandId', b.value)">{{ b.label }}<TranslationNotice :content="b" :fields="{name: b.label}" /> <small v-if="!extra">{{ b.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.scales.length">
           <legend>{{ tr("比例") }}</legend>
-          <div class="pills"><button v-for="x in facets.scales" :key="x.value" type="button" :aria-pressed="list('scale').includes(x.value)" :class="{ on: list('scale').includes(x.value) }" @click="toggleMulti('scale', x.value)">{{ tr(scaleLabel(x.value)) }} <small>{{ x.count }}</small></button></div>
+          <div class="pills"><button v-for="x in facets.scales" :key="x.value" type="button" :aria-pressed="list('scale').includes(x.value)" :class="{ on: list('scale').includes(x.value) }" @click="toggleMulti('scale', x.value)">{{ tr(scaleLabel(x.value)) }} <small v-if="!extra">{{ x.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.materials.length">
           <legend>{{ tr("材質") }}</legend>
-          <div class="pills"><button v-for="x in facets.materials" :key="x.value" type="button" :aria-pressed="list('material').includes(x.value)" :class="{ on: list('material').includes(x.value) }" @click="toggleMulti('material', x.value)">{{ tr(MATERIAL_LABELS[x.value] || x.value) }} <small>{{ x.count }}</small></button></div>
+          <div class="pills"><button v-for="x in facets.materials" :key="x.value" type="button" :aria-pressed="list('material').includes(x.value)" :class="{ on: list('material').includes(x.value) }" @click="toggleMulti('material', x.value)">{{ tr(MATERIAL_LABELS[x.value] || x.value) }} <small v-if="!extra">{{ x.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.productTypes.length">
           <legend>{{ tr("商品類型") }}</legend>
-          <div class="pills"><button v-for="x in facets.productTypes" :key="x.value" type="button" :aria-pressed="list('ptype').includes(x.value)" :class="{ on: list('ptype').includes(x.value) }" @click="toggleMulti('ptype', x.value)">{{ tr(TYPE_LABELS[x.value] || x.value) }} <small>{{ x.count }}</small></button></div>
+          <div class="pills"><button v-for="x in facets.productTypes" :key="x.value" type="button" :aria-pressed="list('ptype').includes(x.value)" :class="{ on: list('ptype').includes(x.value) }" @click="toggleMulti('ptype', x.value)">{{ tr(TYPE_LABELS[x.value] || x.value) }} <small v-if="!extra">{{ x.count }}</small></button></div>
         </fieldset>
         <fieldset v-if="facets?.editions.length">
           <legend>{{ tr("版本") }}</legend>
-          <div class="pills"><button v-for="x in facets.editions" :key="x.value" type="button" :aria-pressed="list('edition').includes(x.value)" :class="{ on: list('edition').includes(x.value) }" @click="toggleMulti('edition', x.value)">{{ tr(EDITION_LABELS[x.value] || x.value) }} <small>{{ x.count }}</small></button></div>
+          <div class="pills"><button v-for="x in facets.editions" :key="x.value" type="button" :aria-pressed="list('edition').includes(x.value)" :class="{ on: list('edition').includes(x.value) }" @click="toggleMulti('edition', x.value)">{{ tr(EDITION_LABELS[x.value] || x.value) }} <small v-if="!extra">{{ x.count }}</small></button></div>
           <label class="check"><input type="checkbox" :checked="str('limited') === '1'" @change="setQuery({ limited: str('limited') === '1' ? undefined : '1' })"> {{ tr("只看限定商品") }}</label>
         </fieldset>
         <fieldset>
@@ -255,7 +278,7 @@ const availabilityTabs = computed(() => Object.entries(TYPES).map(([key, value])
           <button v-if="narrow" type="button" class="shop-button ghost" aria-haspopup="dialog" aria-controls="list-filters" @click="openFilters">{{ tr('篩選') }}{{ chips.length ? ' (' + chips.length + ')' : '' }}</button>
           <div v-if="!stockOnly && availabilityTabs.length" class="availability" role="group" :aria-label="tr('購買方式')">
             <button type="button" :aria-pressed="!type" @click="setQuery({ type: undefined })">{{ tr('全部') }}</button>
-            <button v-for="t in availabilityTabs" :key="t.key" type="button" :aria-pressed="type === t.key" @click="setQuery({ type: t.key })">{{ t.label }} <small v-if="!loading">{{ t.count }}</small></button>
+            <button v-for="t in availabilityTabs" :key="t.key" type="button" :aria-pressed="type === t.key" @click="setQuery({ type: t.key })">{{ t.label }} <small v-if="!loading && !extra">{{ t.count }}</small></button>
           </div>
           <label for="list-sort" class="sort-label">{{ tr("排序") }}</label>
           <select id="list-sort" :value="sort" @change="setQuery({ sort: ($event.target as HTMLSelectElement).value === (q ? 'relevance' : 'new') ? undefined : ($event.target as HTMLSelectElement).value })">
@@ -367,4 +390,6 @@ legend { font-weight: 900; font-size: 15px; margin-bottom: 8px; float: none; wid
 @media(max-width:367px){
   .departments a { padding-inline:12px; }
 }
+.extra-filters { display:grid; gap:12px }
+.extra-filters label { display:flex; align-items:center; gap:6px; font-size:14px; cursor:pointer }
 </style>

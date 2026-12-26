@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import TimingFilters from './TimingFilters.vue'
+import { arrivalMonth, filteredPage, inWindow } from '@/utils/shopTiming'
+import type { StoreBatch } from '@/api/preorders'
 import { variantLabel } from './variantLabel'
 import { categoryName } from '@/utils/shopCategories'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -13,8 +16,16 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 
 const route = useRoute(), router = useRouter()
+const media = window.matchMedia('(max-width: 768px)')
+const mobile = ref(media.matches)
+const panel = ref<HTMLDialogElement>()
+function resize() { mobile.value = media.matches }
+media.addEventListener('change', resize)
+onBeforeUnmount(() => media.removeEventListener('change', resize))
 const detail = computed(() => typeof route.params.id === 'string')
 const filters = computed(() => selection(route.query))
+const month = computed(() => arrivalMonth(route.query.month))
+const due = computed(() => route.query.due === 'today' || route.query.due === 'week' ? route.query.due : '')
 const page = ref<PreorderPage>()
 const batch = ref<PublicBatch>()
 const product = ref<PublicProduct>()
@@ -26,7 +37,7 @@ const tabs = computed(() => [
 ] as const)
 const hasFilters = computed(() => {
   const f = filters.value
-  return f.tab !== 'all' || f.brand || f.work || f.price
+  return month.value || due.value || f.tab !== 'all' || f.brand || f.work || f.price
 })
 const pages = computed(() => Math.ceil((page.value?.total ?? 0) / pageSize))
 const enabled = computed(() => !!batch.value && canOrder(batch.value, now.value))
@@ -37,10 +48,14 @@ const query = computed(() => {
     if (value && value !== 'all' && value !== 'deadline' && value !== 1) q[key] = String(value)
   }
   if (typeof route.query.lang === 'string') q.lang = route.query.lang
+  if (month.value) q.month = month.value
+  if (due.value) q.due = due.value
   return q
 })
 function change(key: string, value: string | number) {
   const q = { ...query.value }
+  if (key==='tab' && value==='closed') delete q.due
+  if (key==='due' && value && q.tab==='closed') delete q.tab
   if (key !== 'page') delete q.page
   if (!value || value === 'all' || value === 'deadline' || value === 1) delete q[key]
   else q[key] = String(value)
@@ -71,7 +86,11 @@ async function load() {
         if (seq === generation) loadingProduct.value = false
       })
     } else {
-      const result = await preorderPage(storeParams(filters.value))
+      const f = filters.value
+      const result = month.value || due.value ? await filteredPage<StoreBatch, PreorderPage>(
+        n => preorderPage(storeParams({...f,page:n})),
+        item => inWindow(item, month.value, due.value, Date.now()), f.page, pageSize, () => seq !== generation
+      ) : await preorderPage(storeParams(f))
       if (seq !== generation) return
       if (filters.value.page > 1 && !result.items.length) {
         await router.replace({ path: '/shop/preorders', query: { ...query.value, page: undefined } })
@@ -150,6 +169,9 @@ onBeforeUnmount(() => { generation++; clearInterval(timer) })
     <div class="tabs">
       <button v-for="[key, label] in tabs" :key="key" :aria-pressed="filters.tab === key" @click="change('tab', key)">{{ label }}</button>
     </div>
+    <button v-if="mobile" class="shop-button ghost pre-filter" aria-haspopup="dialog" @click="panel?.showModal()">{{ tr('篩選') }} · {{ tr('排序') }} {{ month.replace('-', '/') }} {{ due==='today' ? tr('今日截單') : due==='week' ? tr('本週截單') : '' }}</button>
+    <component :is="mobile ? 'dialog' : 'div'" ref="panel" class="pre-options" :aria-label="tr('篩選條件')">
+    <TimingFilters :month="month" :due="due" @change="change" />
     <div class="controls">
       <select :value="filters.brand" :aria-label="tr('品牌')" @change="choose('brand', $event)">
         <option value="">{{ tr('全部品牌') }}</option>
@@ -173,6 +195,8 @@ onBeforeUnmount(() => { generation++; clearInterval(timer) })
         <option value="high">{{ tr('價格由高到低') }}</option>
       </select>
     </div>
+    <button v-if="mobile" class="shop-button" @click="panel?.close()">{{ tr('查看結果') }} {{ loading || error ? '' : page?.total }}</button>
+    </component>
     <div class="result-info">
       <span v-if="page && !loading && !error" role="status">{{ tr('共 {count} 筆預購', { count: page.total }) }}</span>
       <span v-if="filters.tab === 'ending'">{{ tr('今天起至未來 7 天截止，且仍可預購。') }}</span>
@@ -264,4 +288,8 @@ details p { margin:6px 0; }
   .actions .shop-button { padding:10px 6px; font-size:14px; }
 }
 @media(max-width:355px) { .pre-grid { grid-template-columns:1fr; } }
+.pre-options:not(dialog), dialog.pre-options[open] { display:grid; gap:12px }
+dialog.pre-options { border:0; border-radius:20px 20px 0 0; width:100%; max-width:none; margin:auto 0 0; padding:22px 16px calc(20px + env(safe-area-inset-bottom)); color:var(--navy); max-height:90dvh }
+dialog.pre-options::backdrop { background:#10152a80 }
+.pre-filter { justify-self:start }
 </style>

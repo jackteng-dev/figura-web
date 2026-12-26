@@ -3869,5 +3869,12 @@ export default {
   "m3870": "From frothy milk to candy boxes, find a friend for afternoon tea.",
   "m3871": "Explore the series",
   "m3872": "Current offer",
-  "m3873": "View offer"
+  "m3873": "View offer",
+  "m3874": "Expected arrival month",
+  "m3875": "Clear month",
+  "m3876": "Ends today",
+  "m3877": "Ends this week",
+  "m3878": "Available to order",
+  "m3879": "Please narrow your filters.",
+  "m3880": "Catalog updated. Please reload."
 }
