@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { changes } from '@/utils/savedOffers'
+import { createOfferReader } from '@/utils/savedOffers'
 import { tr } from '@/i18n'
 import { MATERIAL_LABELS, type PublicProduct } from '@/api/catalog'
 import { collectible, conceptMaterial } from '@/utils/collectibleDisplay'
@@ -11,6 +11,7 @@ import ProductCover from './ProductCover.vue'
 const props = defineProps<{ items: PublicProduct[] }>()
 const dialog = ref<HTMLDialogElement>()
 const selection = ref<string[]>([])
+const changes=createOfferReader()
 const notices=ref<{id:string;title:string;labels:string[]}[]>([])
 watch(()=>props.items,items=>{
   notices.value=items.flatMap(item=>{
@@ -55,7 +56,7 @@ const rows=computed(()=>selected.value.map(p=>({p,values:facts(p)})))
     </div>
     <div class="compare-table" v-if="rows.length>=2" tabindex="0">
       <table :aria-label="tr('比較商品')">
-        <thead><tr><td></td><th scope="col" v-for="{p} in rows" :key="p.id">
+        <thead><tr><th scope="col"><span class="visually-hidden">{{ tr('商品規格') }}</span></th><th scope="col" v-for="{p} in rows" :key="p.id">
           <router-link :to="'/shop/products/'+p.id" @click="dialog?.close()"><ProductCover :image="p.image" :category="p.category" sizes="105px"/>{{ p.title }}</router-link>
         </th></tr></thead>
         <tbody><tr v-for="(label,i) in labels" :key="label">
@@ -70,7 +71,7 @@ const rows=computed(()=>selected.value.map(p=>({p,values:facts(p)})))
 .compare-trigger { margin:0 0 16px }
 .compare { border:0; border-radius:20px; padding:clamp(12px,3vw,24px); width:min(840px,95vw); max-width:95vw; max-height:88dvh; color:var(--navy); overscroll-behavior:contain }
 .compare::backdrop { background:#11183099 }
-header { display:flex; align-items:center; justify-content:space-between; position:sticky; top:-12px; background:white; z-index:2 }
+header { display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; background:white; z-index:2 }
 header button { border:none; border-radius:50%; width:44px; height:44px; font-size:22px; cursor:pointer }
 .compare p { color:var(--muted); font-size:14px; margin-block:10px }
 .choices { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:18px }

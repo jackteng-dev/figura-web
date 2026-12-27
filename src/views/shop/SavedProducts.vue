@@ -31,6 +31,7 @@ const list = computed(() => history.value
 const pages = computed(() => Math.max(1, Math.ceil(list.value.length / perPage)))
 const shown = computed(() => list.value.slice((page.value - 1) * perPage, page.value * perPage))
 const products = ref(new Map<string, PublicProduct>())
+const comparison = computed(()=>shown.value.flatMap(id=>products.value.has(id)?[products.value.get(id)!]:[]))
 const loading = ref(false)
 const removeError = ref('')
 const owner = computed(() => customer.profile?.id)
@@ -114,7 +115,7 @@ function clear() {
         </template>
         <router-link v-else to="/shop/reviews">{{ tr('管理瀏覽紀錄與個人化設定') }} →</router-link>
       </div>
-      <SavedComparison v-if="!history && !loading && !error" :items="shown.flatMap(id=>products.has(id)?[products.get(id)!]:[])" />
+      <SavedComparison v-if="!history && !loading && !error" :items="comparison" />
       <p v-if="removeError"  class="shop-error" role="alert">{{ removeError }}</p>
       <LoadingSkeleton v-if="loading || memberLoading" />
       <div v-else-if="error" class="shop-error" role="alert">{{ tr('資料暫時無法載入') }} <button class="shop-button" @click="retry++">{{ tr('重新載入') }}</button></div>

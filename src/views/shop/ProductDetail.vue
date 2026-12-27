@@ -230,7 +230,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
           <span v-if="product.availability" class="avail" :class="'a-' + product.availability">{{ tr(AVAILABILITY_LABELS[product.availability]) }}</span>
         </div>
         <b>{{ preorderOnly ? preorderPrice : displayPrice }}</b>
-        <small v-if="singleBatch">{{ shortDate(singleBatch.deadlineAt) }} {{ tr('截單') }} · {{ tr('預計到貨') }} {{ singleBatch.arrivalFrom }} ～ {{ singleBatch.arrivalTo }}</small>
+        <small v-if="singleBatch">{{ shortDate(singleBatch.deadlineAt) }} {{ tr('截單') }} · {{ tr('預計到貨') }} {{ tr('{arrivalFrom} ～ {arrivalTo}', { arrivalFrom: singleBatch.arrivalFrom, arrivalTo: singleBatch.arrivalTo }) }}</small>
       </header>
       <div class="gallery">
         <ProductMedia :key="product.id" :product="product">
@@ -267,7 +267,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <a href="#spec-title" @click.prevent="jumpTo('spec-title')">{{ tr('商品規格') }}</a>
             <a href="#terms-title" @click.prevent="jumpTo('terms-title')">{{ tr('購買須知') }}</a>
           </nav>
-          <ProductAlertPanel :product-id="product.id" :preorder="!!batches.length" :sold-out="!selectedSku" />
+          <ProductAlertPanel :product-id="product.id" :preorder="!!batches.length" :sold-out="!product.skus.some(s=>s.available)" />
 
           <template v-if="preorderOnly">
             <div v-if="batches.length > 1" class="preorder-only">
