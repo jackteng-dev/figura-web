@@ -1,5 +1,5 @@
 import { tr } from '../i18n/text.ts'
-import type { CarrierType, InvoiceProfileWrite } from '../api/finance'
+import type { CarrierType, InvoiceProfileWrite, InvoiceProfile } from '../api/finance'
 
 /** Mirrors InvoiceRules (expanded checksum divisible by 5, including the seventh-digit exception). Hint only. */
 export function taxIdValid(value: string): boolean {
@@ -20,6 +20,15 @@ export function carrierValid(type: string, value: string | null, customerId?: st
  if (type === 'MEMBER') return /^[A-Za-z0-9_-]{1,64}$/.test(value || '') && (customerId === undefined || value === customerId)
  return false
 }
+export function invoiceDraft(p?:InvoiceProfile):InvoiceProfileWrite {
+ const type=p?.type ?? 'PERSONAL'
+ const carrierType=type==='PERSONAL' ? p?.carrierType ?? 'NONE' : 'NONE'
+ return {expectedVersion:p?.version ?? 0,type,carrierType,
+  carrierId:carrierType==='NONE'?null:p?.carrierId ?? null,
+  taxId:type==='COMPANY'?p?.taxId ?? null:null,companyName:type==='COMPANY'?p?.companyName ?? null:null,
+  donationCode:type==='DONATION'?p?.donationCode ?? null:null}
+}
+
 export function profileError(p: InvoiceProfileWrite, owner: string): string {
  if (!['PERSONAL', 'COMPANY', 'DONATION'].includes(p.type) || !carrierValid(p.carrierType, p.carrierId, owner)) return tr('請核對發票類型與載具格式。')
  if (p.type === 'COMPANY' && (!taxIdValid(p.taxId || '') || !p.companyName?.trim() || p.companyName.length > 120 || p.carrierType !== 'NONE' || !!p.donationCode)) return tr('公司類型需有效 8 碼統編與公司抬頭，不可使用載具或捐贈碼。')
