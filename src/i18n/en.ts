@@ -3952,5 +3952,22 @@ export default {
   "m3953": "Results",
   "m3954": "Show more",
   "m3955": "Download store data",
-  "m3956": "{district} (name unavailable)"
+  "m3956": "{district} (name unavailable)",
+  "m3957": "Invoice details",
+  "m3958": "Personal",
+  "m3959": "Business",
+  "m3960": "Donate",
+  "m3961": "Invoice carrier",
+  "m3962": "Simulated invoice",
+  "m3963": "Uses the current member account.",
+  "m3964": "8-digit tax ID",
+  "m3965": "Registered company name",
+  "m3966": "Donation code",
+  "m3967": "Complete your invoice details",
+  "m3968": "Save as my default invoice details",
+  "m3969": "Default invoice details",
+  "m3970": "Applied automatically at checkout. Changes only affect future orders.",
+  "m3971": "For demo use only. Use fictional details.",
+  "m3972": "Other visitors can see settings saved to this shared demo account.",
+  "m3973": "Invoice settings are currently read-only."
 }

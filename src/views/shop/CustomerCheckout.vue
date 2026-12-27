@@ -18,6 +18,9 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { MAINTENANCE_CODE } from '@/utils/maintenance'
 import ProductCover from './ProductCover.vue'
+import InvoiceFields from './InvoiceFields.vue'
+import { invoiceProfile } from '@/api/finance'
+import { invoiceDraft, profileError } from '@/utils/finance'
 import PickupMap from './PickupMap.vue'
 import PickupFields from './PickupFields.vue'
 import { brandLabel, storeLabel, locationLabel, validContact, pickupReceipt } from '@/utils/pickup'
@@ -145,16 +148,30 @@ const deliveryFee = computed(()=>quote.value?.shippingTwd === 0 && quote.value.s
 const destinationReady = computed(()=>shipMethod.value==='HOME'
   ? !editingAddress.value && !addressNeedsReload.value && !!selectedAddress.value
   : !!selectedStore.value && validContact(contact.value))
+const invoice=ref(invoiceDraft()), saveInvoice=ref(false), invoiceReady=ref(false), invoiceLoaded=ref(false)
+const invoiceError=computed(()=>invoiceReady.value ? profileError(invoice.value,store.profile?.id || '') : '')
+async function loadInvoice(){
+  invoiceLoaded.value=false
+  invoiceReady.value=false
+  invoice.value=invoiceDraft()
+  saveInvoice.value=false
+  const profile=await invoiceProfile()
+  invoiceLoaded.value=true
+  if(profile.writable===true){
+    invoice.value=invoiceDraft(profile)
+    invoiceReady.value=true
+  }
+}
 const canSubmit = computed(() => !busy.value && !loading.value && !placedId.value && !storageBroken.value
-  && (unknown.value || (!needsReload.value && quote.value?.shippingAvailable && quote.value.shippingMethod===shipMethod.value && destinationReady.value && itemsReady.value && !(kind.value === 'cart' && guestUnmerged.value))))
+  && (unknown.value || (invoiceLoaded.value && !invoiceError.value && !needsReload.value && quote.value?.shippingAvailable && quote.value.shippingMethod===shipMethod.value && destinationReady.value && itemsReady.value && !(kind.value === 'cart' && guestUnmerged.value))))
 
 // ---- 未確認操作保存（依顧客分開）----
 const keyOf = (customerId: string) => PENDING_KEY + '.' + customerId
 /** 保存成功才回傳 true；保存失敗就不能送出（否則回應遺失、重新整理後會變成新的操作）。 */
 function savePending(customerId: string, p: Pending) {
   try {
-    // 分頁重整後超取只查詢結果，不保存取貨人、電話或可用於比對個資的資料。
-    const saved = p.kind==='cart' && p.body.pickupContact ? pickupReceipt(p.body) : p
+    // 分頁重整後只查詢結果，不保存發票、取貨人、電話或可用於比對個資的資料。
+    const saved = p.kind==='cart' && (p.body.pickupContact || p.body.invoice) ? pickupReceipt(p.body) : p
     sessionStorage.setItem(keyOf(customerId),JSON.stringify({customerId,...saved}))
     return true
   } catch { return false }
@@ -239,6 +256,7 @@ async function load(): Promise<boolean> {
       if (pending.kind === 'cart') { shipMethod.value = pending.body.shippingMethod || 'HOME'; shipStrategy.value = pending.body.deliveryStrategy || 'SPLIT'; storeId.value = pending.body.pickupStoreId || ''; couponCodes.value = [...(pending.body.couponCodes || [])]; couponIds.value = [...(pending.body.couponIds || [])]; pointsToUse.value = pending.body.pointsToUse || 0; creditToUse.value = pending.body.creditToUse || 0 }
     }
     if (kind.value === 'direct' && !pending && !hasDirectQuery) { error.value = tr('找不到要購買的商品，請回商品頁重新選擇。'); return false }
+    if (!pending) await loadInvoice()
     await Promise.all([readItems(), shipMethod.value === 'HOME' ? reloadAddresses(pending?.body.addressId) : undefined])
     couponError.value = ''
     try { coupons.value = await customerCoupons() } catch { coupons.value = []; couponError.value = tr('會員券讀取失敗，請重新讀取；已選的券仍會送交伺服器核對。') }
@@ -334,7 +352,8 @@ async function recheck(): Promise<Pending | undefined> {
   if (shown.method === 'CVS' && !shown.store) { error.value = tr('請選擇超商取貨門市。'); return }
   const requestId = crypto.randomUUID(), direct = kind.value === 'direct' ? directTarget() : undefined
   if (kind.value === 'direct' && !direct) { error.value = tr('找不到要購買的商品，請回商品頁重新選擇。'); return }
-  const common = { requestId, ...destination, expectedTotalTwd: quote.value!.totalTwd, shippingMethod: shown.method, deliveryStrategy: shown.strategy, couponCodes: [...couponCodes.value], couponIds: [...couponIds.value], pointsToUse: quote.value!.pointsTwd, creditToUse: quote.value!.creditTwd }
+  const billing = invoiceReady.value ? {profile:{...invoice.value},saveDefault:saveInvoice.value} : undefined
+  const common = { requestId, invoice:billing, ...destination, expectedTotalTwd: quote.value!.totalTwd, shippingMethod: shown.method, deliveryStrategy: shown.strategy, couponCodes: [...couponCodes.value], couponIds: [...couponIds.value], pointsToUse: quote.value!.pointsTwd, creditToUse: quote.value!.creditTwd }
   return { kind: 'cart', body: direct ? { ...common, direct: { ...direct } } : { ...common, cartVersion: quote.value!.cartVersion } }
 }
 async function submit() {
@@ -432,7 +451,6 @@ onMounted(() => { catalog.load(); void load() })
  <section class="checkout">
   <div class="head">
    <h1>{{ tr("結帳") }}</h1>
-   <p><router-link to="/shop/invoice-settings">{{ tr("發票設定（模擬）→") }}</router-link></p>
    <ol class="steps" :aria-label='tr("結帳步驟")'>
     <li v-if="kind === 'cart'"><router-link to="/shop/cart">{{ tr("1 購物車") }}</router-link></li>
     <li aria-current="step">{{ tr("{value} 確認訂單", { value: toDisplayString(kind === 'cart' ? '2' : '1') }) }}</li><li>{{ tr("{value} 付款", { value: toDisplayString(kind === 'cart' ? '3' : '2') }) }}</li>
@@ -549,6 +567,14 @@ onMounted(() => { catalog.load(); void load() })
      <PickupFields v-if="!unknown" v-model:name="pickupName" v-model:phone="pickupPhone" :disabled="busy" />
      <PickupMap v-if="picking && !busy && !unknown && directory && stores.length" :selected="selectedStore" :directory="directory" :recent="recent" @choose="chooseStore" @close="picking=false" />
     </section>
+    <section v-if="invoiceReady && !unknown" class="card" aria-labelledby="co-invoice">
+     <div class="card-head"><h2 id="co-invoice">{{ tr('發票資訊') }}</h2><span class="tag">{{ tr('模擬發票') }}</span></div>
+     <p class="fine">{{ tr('僅供模擬，請勿填寫真實資料。') }}</p>
+     <InvoiceFields v-model="invoice" :owner="store.profile?.id || ''" :disabled="busy" />
+     <label class="invoice-default"><input type="checkbox" v-model="saveInvoice" :disabled="busy" data-testid="invoice-default" />
+      {{ tr('設為預設發票資料') }}</label>
+     <p class="fine warn" v-if="saveInvoice && store.profile?.sharedDemo">{{ tr('這是共用展示帳號，其他訪客也能看到儲存的設定。') }}</p>
+    </section>
     <section v-if="kind === 'cart' || quote" class="card" aria-labelledby="co-coupons">
      <h2 id="co-coupons">{{ tr("優惠碼與會員券") }}</h2>
      <p class="fine">{{ tr("優惠碼、會員券各最多選 3 個，適用條件與折抵金額以最新報價為準。") }}<router-link to="/shop/coupons">{{ tr("前往領券中心") }}</router-link></p>
@@ -594,6 +620,7 @@ onMounted(() => { catalog.load(); void load() })
     <div class="sum-row total"><span>{{ tr("應付金額") }}</span><strong data-testid="order-total">{{ money(subtotal) }}<ReferencePrice :twd="subtotal" notice /></strong></div>
     <div v-if="shipMethod==='CVS' && selectedStore" class="mini-ship">{{ tr('取貨門市') }} · {{ brandLabel(selectedStore) }} {{ storeLabel(selectedStore) }}</div>
     <div v-if="shipMethod==='HOME' && selectedAddress" class="mini-ship">{{ tr('寄送給 {recipientName}・{city}{district}', { recipientName: toDisplayString(selectedAddress.recipientName), city: toDisplayString(selectedAddress.city), district: toDisplayString(selectedAddress.district) }) }}</div>
+    <p v-if="!unknown && invoiceReady && invoiceError" class="fine warn"><a href="#co-invoice">{{ tr('請先填妥發票資訊') }}</a></p>
     <button class="shop-button primary submit" data-testid="checkout-submit" :disabled="!canSubmit" @click="submit">{{ busy ? tr('處理中…') : unknown ? tr('用同一操作重試') : tr('確認下單') }}</button>
     <p v-if="quote && !unknown && !quote.shippingAvailable" class="fine warn">{{ tr('此配送方式暫停使用，請改選其他方式。') }}</p>
     <p v-else-if="!unknown && shipMethod==='CVS' && !destinationReady" class="fine warn">{{ selectedStore ? tr('請填妥取貨姓名與手機號碼。') : tr('請選擇超商取貨門市。') }}</p>
@@ -605,6 +632,9 @@ onMounted(() => { catalog.load(); void load() })
 </template>
 
 <style scoped>
+#co-invoice{scroll-margin-top:170px}
+.checkout .invoice-default{display:flex;flex-direction:row;align-items:center;gap:9px;margin:0;min-height:34px;cursor:pointer;font-size:14px}
+.checkout .invoice-default input{width:18px;height:18px;min-height:0;margin:0;accent-color:#191e39}
 .coupon-entry{display:flex;flex-wrap:wrap;gap:8px}.coupon-entry input{flex:1;min-width:140px}.coupon-chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0}.coupon-chips li{background:#eef2ff;border-radius:20px;padding:4px 12px}.coupon-chips button{border:0;background:transparent;font:inherit}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.head h1{margin:0}
 .steps{list-style:none;margin:0;padding:0;display:flex;gap:8px;flex-wrap:wrap;font-size:14px}.steps li{background:#fff;color:#4b5060;padding:7px 14px;border-radius:999px}.steps li a{color:inherit;text-decoration:none}.steps li[aria-current]{background:#1b1f3b;color:#fff;font-weight:700}

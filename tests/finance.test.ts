@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { taxIdValid, carrierValid, carrierHints, profileError, CSV_HEADER, CSV_LIMIT, csvTextError, readStatementFile, financeStatus, financePeriod } from '../src/utils/finance.ts'
+import { invoiceDraft, taxIdValid, carrierValid, carrierHints, profileError, CSV_HEADER, CSV_LIMIT, csvTextError, readStatementFile, financeStatus, financePeriod } from '../src/utils/finance.ts'
 import type { InvoiceProfileWrite } from '../src/api/finance.ts'
 
 test('統編提示使用伺服器擴充檢查碼及第七碼為 7 特例', () => {
@@ -67,4 +67,15 @@ test('財務期間明確指定台北時區、起含迄不含及 366 天上限', 
  assert.throws(() => financePeriod('2026-12-01T00:00', '2026-11-01T00:00'))
  assert.throws(() => financePeriod('', '2026-11-01T00:00'))
  assert.throws(() => financePeriod('2025-01-01T00:00', '2026-12-01T00:00'))
+})
+
+test('結帳只帶入所選發票類型的資料，預設版本保留供更新核對',()=>{
+ const defaults=invoiceDraft()
+ assert.equal(defaults.type,'PERSONAL')
+ assert.equal(defaults.carrierType,'NONE')
+ assert.equal(profileError(defaults,'me'),'')
+ const p=invoiceDraft({mock:true,label:'',version:8,type:'DONATION',carrierType:'NONE',donationCode:'0123',companyName:'舊資料',taxId:'24536806',carrierId:'/ABC1234'})
+ assert.deepEqual(p,{...defaults,expectedVersion:8,type:'DONATION',donationCode:'0123'})
+ assert.equal(profileError(p,'me'),'')
+ assert.ok(profileError({...defaults,carrierType:'MEMBER',carrierId:'other'},'me'))
 })

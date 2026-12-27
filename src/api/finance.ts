@@ -15,6 +15,7 @@ export interface InvoiceProfileWrite {
  taxId: string | null; companyName: string | null; donationCode: string | null
 }
 export interface InvoiceProfile extends MockDocument {
+ writable?: boolean
  type: InvoiceType; carrierType: CarrierType; version: number; carrierId?: string | null
  taxId?: string | null; companyName?: string | null; donationCode?: string | null
 }
