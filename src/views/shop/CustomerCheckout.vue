@@ -14,19 +14,19 @@ import ReferencePrice from '@/components/ReferencePrice.vue'
 // 進入本頁、選地址、新增／編輯地址都不保留庫存；只有按「確認下單」才建立訂單並保留 30 分鐘。
 // 送出前先向伺服器重讀金額／版本／地址，與畫面不同就停下讓顧客確認；伺服器仍會再核對一次。
 // 超取原操作限記憶體重試，分頁重整後只查訂單。宅配沿用依顧客分開的原操作保存。
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { MAINTENANCE_CODE } from '@/utils/maintenance'
 import ProductCover from './ProductCover.vue'
 import PickupMap from './PickupMap.vue'
 import PickupFields from './PickupFields.vue'
-import { brandLabel, storeLabel, validContact, pickupReceipt } from '@/utils/pickup'
+import { brandLabel, storeLabel, locationLabel, validContact, pickupReceipt } from '@/utils/pickup'
 import AddressForm from './AddressForm.vue'
 import { money, publicProduct } from '@/api/catalog'
 import { getCart, getAddresses, saveAddress, issueText, type AddressView, type AddressWrite, type CartView } from '@/api/shopping'
 import { placeOrder, placeDirectOrder, getQuote, placeCheckout, lookupCheckout, type PlaceOrder, type DirectOrder, type Quote, type CheckoutPlace, type CheckoutDirect, type PlacedOrder } from '@/api/orders'
 import { detailLink } from '@/api/orderCenter'
-import { pickupStores, type PickupStore } from '@/api/shipping'
+import { checkStore, pickupDirectory, type PickupDirectory, type PickupStore } from '@/api/shipping'
 import { CustomerApiError, getCustomer } from '@/api/customer'
 import { useCustomerStore } from '@/stores/customer'
 import { rememberReturn, reviewItems, loadReview, serverCount, countOf, reloadGuest, guestLines, lastMerge } from './guestCart'
@@ -84,8 +84,10 @@ let attemptOwner = '' // 這次操作屬於哪位會員；換人登入時不得�
 let viewOwner = '' // 畫面上的購物車／地址／未確認操作是哪位會員的
 // placedId：已確認建立的訂單；之後只導向付款，不再送任何下單請求
 // storageBroken：無法讀寫這個分頁的保存空間，無法保證未知結果時重試同一操作，停止下單
-// 配送（Phase 5；購物車結帳與直接購買相同）：方式、合併／分開寄、超商測試門市
-const shipMethod = ref<'HOME' | 'CVS'>('HOME'), shipStrategy = ref<'SPLIT' | 'COMBINED'>('SPLIT'), storeId = ref(''), stores = ref<PickupStore[]>([])
+// 配送（Phase 5；購物車結帳與直接購買相同）：方式、合併／分開寄、模擬超商取貨
+const shipMethod = ref<'HOME' | 'CVS'>('HOME'), shipStrategy = ref<'SPLIT' | 'COMBINED'>('SPLIT'), storeId = ref(''), directory = shallowRef<PickupDirectory>()
+const stores = computed(()=>directory.value?.stores || [])
+const chains = computed(()=>[...new Set(stores.value.map(brandLabel))].join(' · '))
 const placedId = ref(''), placedOrders = ref<PlacedOrder[]>([]), storageBroken = ref(false)
 const pickupName = ref(''), pickupPhone = ref(''), picking = ref(false)
 const contact = computed(()=>({recipientName:pickupName.value.trim(),phone:pickupPhone.value.trim()}))
@@ -100,8 +102,8 @@ function chooseStore(s:PickupStore) {
   try { sessionStorage.setItem(recentKey(viewOwner),recent.value.join(',')) } catch { /* optional */ }
 }
 async function loadStores() {
-  const data=await pickupStores()
-  stores.value=data.filter(s=>Number.isFinite(s.lat) && Number.isFinite(s.lng))
+  const data=await pickupDirectory()
+  directory.value=Array.isArray(data?.stores) ? data : undefined
 }
 const editingAddress = ref(''), addressBusy = ref(false), addressError = ref(''), addressNeedsReload = ref(false)
 // 登入時訪客購物車沒有合併完成（仍有訪客商品或合併失敗）：購物車結帳要先回購物車完成核對
@@ -318,9 +320,12 @@ async function recheck(): Promise<Pending | undefined> {
     destination={addressId:address.id,addressVersion:address.version}
   } else {
     const before=selectedStore.value
-    await Promise.all([readItems(),loadStores()])
-    if (!before || !selectedStore.value || before.address!==selectedStore.value.address || before.storeName!==selectedStore.value.storeName || before.brand!==selectedStore.value.brand) {
-      storeId.value=''; error.value=tr('門市資料已更新，請重新選擇。'); return
+    const [, matches] = await Promise.all([readItems(),checkStore(shown.store)])
+    const latest=matches.find(s=>s.storeId===shown.store)
+    if (!before || !latest || before.address!==latest.address || before.storeName!==latest.storeName || before.brand!==latest.brand) {
+      storeId.value=''; directory.value=undefined
+      await loadStores()
+      error.value=tr('門市資料已更新，請重新選擇。'); return
     }
     destination={pickupStoreId:shown.store,pickupContact:contact.value}
   }
@@ -527,22 +532,22 @@ onMounted(() => { catalog.load(); void load() })
     </section>
 
     <section v-if="shipMethod==='CVS'" class="card pickup" aria-labelledby="co-pickup">
-     <div class="card-head"><h2 id="co-pickup">{{ tr('超商取貨') }}</h2><span class="tag">{{ tr('測試門市') }}</span></div>
+     <div class="card-head"><h2 id="co-pickup">{{ tr('超商取貨') }}</h2><span class="tag">{{ tr('模擬取貨') }}</span></div>
      <div class="pickup-place" :class="{chosen:selectedStore}">
       <div v-if="selectedStore">
        <strong>{{ brandLabel(selectedStore) }} · {{ storeLabel(selectedStore) }}</strong>
-       <p class="fine">{{ selectedStore.address }} · {{ selectedStore.storeId }}</p>
+       <p class="fine">{{ locationLabel(selectedStore) }}<span v-if="selectedStore.storeNumber"> · {{ tr('店號') }} {{ selectedStore.storeNumber }}</span></p>
       </div>
       <div v-else>
        <strong>{{ tr('取貨門市') }}</strong>
-       <p class="fine">{{ stores.length ? [...new Set(stores.map(brandLabel))].join(' · ') : busy ? '' : tr('門市暫時無法載入') }}</p>
+       <p class="fine">{{ stores.length ? chains : busy ? '' : tr('門市暫時無法載入') }}</p>
       </div>
       <button v-if="!unknown" class="shop-button" type="button" :disabled="busy" data-testid="pickup-store" @click="stores.length ? picking=true : changeShipping()">
        <i class="bi bi-map" aria-hidden="true"></i> {{ selectedStore ? tr('更換門市') : stores.length || busy ? tr('地圖選店') : tr('重新載入') }}
       </button>
      </div>
      <PickupFields v-if="!unknown" v-model:name="pickupName" v-model:phone="pickupPhone" :disabled="busy" />
-     <PickupMap v-if="picking && !busy && !unknown && stores.length" :selected="selectedStore" :stores="stores" :recent="recent" @choose="chooseStore" @close="picking=false" />
+     <PickupMap v-if="picking && !busy && !unknown && directory && stores.length" :selected="selectedStore" :directory="directory" :recent="recent" @choose="chooseStore" @close="picking=false" />
     </section>
     <section v-if="kind === 'cart' || quote" class="card" aria-labelledby="co-coupons">
      <h2 id="co-coupons">{{ tr("優惠碼與會員券") }}</h2>

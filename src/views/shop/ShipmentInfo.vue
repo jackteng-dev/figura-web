@@ -13,7 +13,7 @@ const others = computed(() => props.shipment?.orders.filter(o => o.id !== props.
  <section v-if="shipment" class="shipment" data-testid="shipment-info">
   <h3>{{ tr('配送') }}</h3>
   <p><strong>{{ shipment.methodName }}</strong> · {{ tr(shipmentStatus[shipment.status]) }}<template v-if="shipment.status === 'WAITING' && shipment.waitingFor">{{ tr('（{value}）', { value: toDisplayString(tr(waitingText[shipment.waitingFor])) }) }}</template></p>
-  <p v-if="shipment.destination.type === 'CVS'">{{ tr('取貨門市：{storeBrand} {storeName}（{storeAddress}）', { storeBrand: toDisplayString(shipment.destination.storeBrand), storeName: toDisplayString(shipment.destination.storeName), storeAddress: toDisplayString(shipment.destination.storeAddress) }) }}<span class="tag">{{ tr('測試門市') }}</span></p>
+  <p v-if="shipment.destination.type === 'CVS'">{{ tr('取貨門市：{storeBrand} {storeName}（{storeAddress}）', { storeBrand: toDisplayString(shipment.destination.storeBrand), storeName: toDisplayString(shipment.destination.storeName), storeAddress: toDisplayString(shipment.destination.storeAddress) }) }}<span class="tag">{{ tr('模擬取貨') }}</span></p>
   <p v-else>{{ tr('寄送地址：{postalCode} {city}{district}{street}', { postalCode: toDisplayString(shipment.destination.postalCode), city: toDisplayString(shipment.destination.city), district: toDisplayString(shipment.destination.district), street: toDisplayString(shipment.destination.street) }) }}</p>
   <p>{{ tr('收件人：{recipientName} · {phone}', { recipientName: toDisplayString(shipment.destination.recipientName), phone: toDisplayString(shipment.destination.phone) }) }}</p>
   <p>{{ tr('這個包裹運費 {feeTwd}', { feeTwd: toDisplayString(money(shipment.feeTwd)) }) }}<template v-if="shipment.feeTwd === 0">{{ tr('（免運）') }}</template></p>

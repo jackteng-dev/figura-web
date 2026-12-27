@@ -3937,5 +3937,19 @@ export default {
   "m3938": "Order not found yet. It may still be processing. Try again later or check My orders.",
   "m3939": "Unable to check right now. Try again later.",
   "m3940": "Previous total {amount}. Checking will not submit a new order.",
-  "m3941": "Check order"
+  "m3941": "Check order",
+  "m3942": "Simulated pickup",
+  "m3943": "Store no.",
+  "m3944": "{name} (simulated pickup)",
+  "m3945": "Pickup at {storeBrand} {storeName} ({storeId}, simulation)",
+  "m3946": "Show {n} stores",
+  "m3947": "No actual shipments. Some store names, addresses or numbers are missing.",
+  "m3948": "Search radius",
+  "m3949": "Sorted by straight-line distance",
+  "m3950": "Any distance",
+  "m3951": "Back to results",
+  "m3952": "Map area",
+  "m3953": "Results",
+  "m3954": "Show more",
+  "m3955": "Download store data"
 }

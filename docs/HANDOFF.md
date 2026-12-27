@@ -1,4 +1,12 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-27 全台超商選店地圖
+
+PickupMap.vue、utils/pickup.ts、CustomerCheckout.vue 及 shipping.ts 改用 API 門市目錄。支援地圖群聚與拖曳、品牌及縣市區域、店號和名稱查詢。點「離我最近」才請求定位，瀏覽器以直線距離排序及篩選，定位不寫入訂單。下單前依門市版本單筆重查。配送仍為模擬。顧客與後台標籤同步調整。未修改受保護路徑。
+
+圖資來源為 Geofabrik 台灣擷取檔，© OpenStreetMap contributors（ODbL），選店視窗右下提供資料下載。共 11,824 筆，涵蓋 22 縣市四大品牌。部分店名、店號、地址缺漏，無法代表實際物流服務。每週更新由主機執行，見 figura-api tools/pickup。
+
+npm test 168 項、npm run build 及本機 Windows Chrome 桌面與 375px 模擬通過。驗證 11,824 筆群聚、定位拒絕與模擬座標 1 公里排序、品牌行政區查詢、店號 121792 選店與最近門市。另用全新隔離 MySQL、Redis、Spring Boot 與 Chrome 完成現貨與混合訂單，模擬回應中斷重整後沒有重複下單。待同版獨立審查、分支驗證及自然部署後複測。
+
 ## 2026-12-27 配送優先結帳與超商選店
 
 CustomerCheckout 先選配送，宅配核對本人地址，超取使用 pickupContact、pickupStoreId 和門市快照。PickupFields 支援帶入展示資料。PickupMap 依品牌、縣市、行政區或關鍵字篩選，支援拖曳、縮放、點選、最近選店與主動定位排序。底圖依 OpenStreetMap 標準圖磚政策按需載入，附來源標示，圖磚失敗可用相對座標與清單。座標、品牌門市皆為模擬。超取同頁重試限原操作，重整後僅留指令編號和金額供本人查詢，不留姓名、電話或其核對碼，不重送。依賴 API 80264d0 和 4d527fb。未改 package-lock.json 或 src/assets/。

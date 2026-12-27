@@ -2,11 +2,12 @@ import { tr } from '../i18n/text.ts'
 import api from './api'
 import { customerRequest } from './customer'
 
-/** Phase 5 配送：配送方式與運費、超商測試門市、出貨單（測試物流，不是實際寄送）。 */
+/** Phase 5 配送：配送方式與運費、超商地點、出貨單（測試物流，不是實際寄送）。 */
 export type ShippingMethodCode = 'HOME' | 'CVS'
 export type DeliveryStrategy = 'SPLIT' | 'COMBINED'
 export interface ShippingMethod { code: ShippingMethodCode; name: string; feeTwd: number; freeThresholdTwd: number | null; enabled: boolean; version: number }
-export interface PickupStore { brand: string; brandName: string; storeId: string; storeName: string; address: string; city: string; district: string; lat: number; lng: number }
+export interface PickupStore { brand: string; brandName: string; storeId: string; storeName: string; address: string; city: string; district: string; lat: number; lng: number; storeNumber: string; osmId: string }
+export interface PickupDirectory {sourceTime:string;source:string;attribution:string;stores:PickupStore[]}
 export interface ShipmentOrder { kind: 'STOCK' | 'PREORDER'; id: string; title: string; status: string; fulfillmentStatus: string }
 export interface Shipment {
   id: string; method: ShippingMethodCode; methodName: string; strategy: DeliveryStrategy; feeTwd: number; goodsTwd: number
@@ -26,7 +27,8 @@ export const shipmentStatus = { WAITING: '準備中', READY: '可出貨', SHIPPE
 export const waitingText = { FEE: '運費待店長確認', PAYMENT: '等待付款', BALANCE: '等待支付尾款', ARRIVAL: '等待預購到貨', REVIEW: '付款待核對' } as const
 export const feeRule = (m: ShippingMethod) => tr('運費 NT$ {value}{value2}', { value: String((m.feeTwd.toLocaleString()) ?? ''), value2: String((m.freeThresholdTwd ? tr('，滿 NT$ {value} 免運', { value: String((m.freeThresholdTwd.toLocaleString()) ?? '') }) : '') ?? '') })
 
-export const pickupStores = () => customerRequest<PickupStore[]>('/checkout/pickup-stores')
+export const pickupDirectory = () => customerRequest<PickupDirectory>('/checkout/pickup-stores?catalog=1')
+export const checkStore = (id:string) => customerRequest<PickupStore[]>('/checkout/pickup-stores?storeId='+encodeURIComponent(id))
 export const shippingMethods = async () => (await api.get<any, { data: ShippingMethod[] }>('/admin/shipping-methods')).data
 export const updateShippingMethod = async (code: ShippingMethodCode, body: MethodWrite) => (await api.put<any, { data: { current: ShippingMethod; replayed: boolean } }>(`/admin/shipping-methods/${code}`, body)).data
 export const shipments = async (page = 1) => (await api.get<any, { data: { items: Shipment[]; page: number; pageSize: number; total: number } }>('/admin/shipments', { params: { page, pageSize: 20 } })).data

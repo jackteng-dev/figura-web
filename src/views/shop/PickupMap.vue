@@ -1,96 +1,177 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, shallowRef, ref, watch } from 'vue'
 import { tr } from '@/i18n'
-import type { PickupStore } from '@/api/shipping'
-import { brandLabel, storeLabel, distance, matchesStore, mapTiles, project, type Point } from '@/utils/pickup'
+import type { PickupStore, PickupDirectory } from '@/api/shipping'
+import { brandLabel,storeLabel,locationLabel,distance,normalize,searchIndex,mapTiles,
+  project,unproject,groupPins,type Marker,type Point } from '@/utils/pickup'
 
-const props = defineProps<{ stores:PickupStore[]; selected?:PickupStore; recent:string[] }>()
-const emit = defineEmits<{ choose:[store:PickupStore]; close:[] }>()
-const dialog = ref<HTMLDialogElement>(), map = ref<HTMLElement>(), list = ref<HTMLElement>()
-const city = ref(props.selected?.city || ''), district = ref(''), brand = ref(''), query = ref('')
-const focusId = ref(props.selected?.storeId || '')
-const cities = computed(()=>[...new Set(props.stores.map(s=>s.city))])
-const brands = computed(()=>[...new Set(props.stores.map(brandLabel))])
-const districts = computed(()=>[...new Set(props.stores.filter(s=>s.city===city.value).map(s=>s.district))])
-const recentStores = computed(()=>props.recent.flatMap(id=>props.stores.filter(s=>s.storeId===id)))
-const origin = ref<Point>(), locating = ref(false), denied = ref(false)
-const results = computed(()=>{
-  const found = props.stores.filter(s=>(!city.value || s.city===city.value)
-    && (!district.value || s.district===district.value) && (!brand.value || brandLabel(s)===brand.value)
-    && matchesStore(s,query.value))
-  found.sort((a,b)=>cities.value.indexOf(a.city)-cities.value.indexOf(b.city))
-  const here = origin.value
-  return here ? found.sort((a,b)=>distance(a,here)-distance(b,here)) : found
+const props=defineProps<{directory:PickupDirectory; selected?:PickupStore; recent:string[]}>()
+const emit=defineEmits<{choose:[store:PickupStore]; close:[]}>()
+const dialog=ref<HTMLDialogElement>(), map=ref<HTMLElement>(), list=ref<HTMLElement>()
+const stores=props.directory.stores
+const cities=[...new Set(stores.map(s=>s.city))].sort((a,b)=>a.localeCompare(b,'zh-TW'))
+const brands=['7-ELEVEN','全家','萊爾富','OK mart']
+const recentStores=props.recent.flatMap(id=>stores.filter(s=>s.storeId===id))
+const city=ref(''), district=ref(''), brand=ref(''), query=ref(''), radius=ref(0)
+const districts=computed(()=>[...new Set(stores.filter(s=>s.city===city.value).map(s=>s.district))])
+const indexed=stores.map(s=>({s,text:searchIndex(s)}))
+const initial=props.selected || recentStores[0] || stores.find(s=>s.city==='臺北市' && s.district==='中正區' && s.storeNumber && s.storeName) || stores[0]
+const active=shallowRef<PickupStore|undefined>(initial)
+const location=shallowRef<Point>(), locating=ref(false), denied=ref(false)
+const distances=computed(()=>{
+  const here=location.value
+  return new Map(here ? stores.map(s=>[s.storeId,distance(here,s)]) : [])
 })
-const active = computed(()=>results.value.find(s=>s.storeId===focusId.value) || results.value[0])
-function reset() { city.value=''; district.value=''; brand.value=''; query.value=''; focusId.value='' }
-function locate() {
+function km(s:PickupStore){return distances.value.get(s.storeId) ?? Infinity}
+function rangeText(s:PickupStore) {return km(s)<1 ? Math.round(km(s)*1000)+' m' : km(s).toFixed(1)+' km'}
+const filtered=computed(()=>{
+  const terms=query.value.trim().split(/\s+/).map(normalize).filter(Boolean)
+  const rows=indexed.filter(({s,text})=>(!city.value || s.city===city.value)
+    && (!district.value || s.district===district.value) && (!brand.value || brandLabel(s)===brand.value)
+    && terms.every(term=>text.includes(term)) && (!radius.value || km(s)<=radius.value)).map(r=>r.s)
+  return location.value ? rows.sort((a,b)=>km(a)-km(b)) : rows
+})
+const width=ref(0), height=ref(0), zoom=ref(14), offline=ref(false)
+const center=shallowRef<Point>(initial)
+const view=computed(()=>{
+  const p=project(center.value,zoom.value)
+  return {x:p.x-width.value/2,y:p.y-height.value/2,width:width.value,height:height.value,zoom:zoom.value}
+})
+const tiles=computed(()=>offline.value || !width.value || !filtered.value.length ? [] :
+  mapTiles(view.value.x,view.value.y,width.value,height.value,zoom.value))
+const points=computed(()=>filtered.value.map(store=>({store,...project(store,zoom.value)})))
+const pins=computed(()=>{
+  // The selected store anchors its own cluster so the highlighted pin stays accurate.
+  const all=points.value
+  const chosen=active.value && all.find(p=>p.store===active.value)
+  return groupPins(chosen ? [chosen,...all.filter(p=>p!==chosen)] : all,view.value)
+})
+const areaOnly=ref(false), stack=shallowRef<PickupStore[]>(), count=ref(40)
+const results=computed(()=>{
+  if(stack.value)return stack.value
+  if(areaOnly.value)return pins.value.flatMap(p=>p.rows).sort((a,b)=>location.value ? km(a)-km(b) : distance(center.value,a)-distance(center.value,b))
+  return filtered.value
+})
+const visibleRows=computed(()=>{
+  const rows=results.value.slice(0,count.value)
+  if(active.value && !rows.includes(active.value))rows.unshift(active.value)
+  return rows
+})
+function top(){count.value=40;list.value?.scrollTo(0,0)}
+function focus(s:PickupStore){
+  active.value=s
+  center.value=s
+}
+function chooseRow(s:PickupStore){
+  cancelLocate()
+  focus(s)
+  if(zoom.value<16)zoom.value=16
+}
+let positionRequest=0
+function cancelLocate(){
+  positionRequest++
+  locating.value=false
+}
+function reset(){
+  cancelLocate()
+  location.value=undefined
+  city.value=''; district.value=''; brand.value=''; query.value=''; radius.value=0
+  stack.value=undefined; areaOnly.value=false;denied.value=false
+  top()
+}
+function clear(){
+  reset()
+  zoom.value=14
+  focus(initial)
+}
+watch(filtered,rows=>{
+  cancelLocate()
+  stack.value=undefined;areaOnly.value=false;top()
+  active.value=undefined
+  if(rows.length){focus(rows[0]);zoom.value=rows.length===1?17:14}
+},{flush:'sync'})
+function recentStore(s:PickupStore){reset();chooseRow(s)}
+function locate(){
+  const request=++positionRequest
   locating.value=true
   denied.value=false
-  function fail(){ locating.value=false; denied.value=true }
-  if(!navigator.geolocation) return fail()
+  function fail(){if(request===positionRequest){locating.value=false;denied.value=true}}
+  if(!navigator.geolocation)return fail()
   navigator.geolocation.getCurrentPosition(({coords})=>{
-    locating.value=false
+    if(request!==positionRequest)return
+    const chain=brand.value
     reset()
-    origin.value={lat:coords.latitude,lng:coords.longitude}
-    list.value?.scrollTo(0,0)
+    brand.value=chain
+    location.value={lat:coords.latitude,lng:coords.longitude}
   },fail,{timeout:8000,maximumAge:60000})
 }
-
-const width = ref(0), height = ref(0), zoom = ref(13), offline = ref(false)
-const dx = ref(0), dy = ref(0)
-function center() { dx.value=0; dy.value=0 }
-function select(s:PickupStore,scroll=false) {
-  focusId.value=s.storeId
-  center()
-  if(scroll) list.value?.querySelector<HTMLElement>('[data-id="'+s.storeId+'"]')?.scrollIntoView({block:'nearest'})
+function allRows(){
+  stack.value=undefined;areaOnly.value=false;top()
+  if(filtered.value.length)focus(filtered.value[0])
 }
-watch(results, rows=>{focusId.value=rows[0]?.storeId || ''; center(); list.value?.scrollTo(0,0)})
-function recentStore(s:PickupStore) {
-  reset()
-  // Filters update the list before focusing the saved pin.
-  nextTick(()=>select(s,true))
+function inspect(pin:Marker){
+  top()
+  if(pin.rows.length===1){chooseRow(pin.rows[0]);return}
+  cancelLocate()
+  const first=pin.rows[0]
+  if(zoom.value>=18){
+    areaOnly.value=true
+    stack.value=pin.rows
+    focus(first)
+  }else{
+    areaOnly.value=true
+    stack.value=undefined
+    active.value=undefined
+    center.value=first
+    zoom.value=Math.min(18,zoom.value+2)
+  }
 }
-const view = computed(()=>{
-  const p = project(active.value || props.stores[0],zoom.value)
-  return {x:p.x-width.value/2-dx.value, y:p.y-height.value/2-dy.value}
-})
-const tiles = computed(()=>offline.value || !active.value || !width.value ? [] :
-  mapTiles(view.value.x,view.value.y,width.value,height.value,zoom.value))
-const pins = computed(()=>results.value.flatMap((s,i)=>{
-  const p=project(s,zoom.value), x=p.x-view.value.x, y=p.y-view.value.y
-  return x<0 || y<0 || x>width.value || y>height.value ? [] : [{s,x,y,num:i+1}]
-}))
-let drag:{pointer:number; x:number; y:number}|undefined
-function start(e:PointerEvent) {
-  if(e.button || !e.isPrimary || (e.target as Element).closest('button,a')) return
+function changeZoom(by:number){
+  zoom.value=Math.max(7,Math.min(18,zoom.value+by))
+  if(stack.value){stack.value=undefined;areaOnly.value=true;top()}
+}
+let drag:{id:number;x:number;y:number;cx:number;cy:number}|undefined
+function start(e:PointerEvent){
+  if(e.button || !e.isPrimary || (e.target as Element).closest('button,a'))return
   map.value?.setPointerCapture(e.pointerId)
-  drag={pointer:e.pointerId,x:e.clientX-dx.value,y:e.clientY-dy.value}
+  const c=project(center.value,zoom.value)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:c.x,cy:c.y}
 }
-function move(e:PointerEvent) {
-  if(!drag || e.pointerId!==drag.pointer) return
-  const limit = 256 * 2**(zoom.value-10)
-  dx.value=Math.max(-limit,Math.min(limit,e.clientX-drag.x))
-  dy.value=Math.max(-limit,Math.min(limit,e.clientY-drag.y))
+function move(e:PointerEvent){
+  if(!drag || e.pointerId!==drag.id)return
+  cancelLocate()
+  const dx=drag.x-e.clientX,dy=drag.y-e.clientY
+  if(Math.hypot(dx,dy)<4)return
+  const p=unproject(drag.cx+dx,drag.cy+dy,zoom.value)
+  center.value={lat:Math.min(26.5,Math.max(21.7,p.lat)),lng:Math.min(122.2,Math.max(117.8,p.lng))}
+  areaOnly.value=true;stack.value=undefined;active.value=undefined;top()
+}
+function pinName(pin:Marker){
+  const s=pin.rows[0]
+  return pin.rows.length>1?tr('查看 {n} 間門市',{n:pin.rows.length}):brandLabel(s)+' '+storeLabel(s)+' '+locationLabel(s)
+}
+function download(){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(props.directory)],{type:'application/json'}))
+  a.download='figura-tw-osm.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 let observer:ResizeObserver
 onMounted(()=>{
   dialog.value!.showModal()
   dialog.value!.querySelector<HTMLButtonElement>('.close-map')?.focus({preventScroll:true})
-  observer=new ResizeObserver(([entry])=>{width.value=entry.contentRect.width; height.value=entry.contentRect.height})
+  observer=new ResizeObserver(([entry])=>{width.value=entry.contentRect.width;height.value=entry.contentRect.height})
   observer.observe(map.value!)
-  if(active.value) select(active.value,true)
 })
-onBeforeUnmount(()=>dialog.value?.close())
-onUnmounted(()=>observer?.disconnect())
+onBeforeUnmount(()=>{cancelLocate();dialog.value?.close();observer?.disconnect()})
 </script>
-
 <template>
  <Teleport to="body">
   <dialog ref="dialog" class="finder" aria-labelledby="finder-heading" @cancel.prevent="emit('close')">
    <div class="frame">
     <header>
-     <div><h2 id="finder-heading">{{ tr('選擇取貨門市') }}</h2><small>{{ tr('展示門市與座標皆為模擬，請勿前往取貨。') }}</small></div>
+     <div><h2 id="finder-heading">{{ tr('選擇取貨門市') }}</h2><small>{{ tr('模擬取貨，不寄送。部分門市資訊不完整。') }}</small></div>
      <button type="button" :aria-label="tr('關閉')" class="close-map" @click="emit('close')">×</button>
     </header>
     <div class="filters">
@@ -107,34 +188,53 @@ onUnmounted(()=>observer?.disconnect())
      <div v-if="recentStores.length" class="recent"><small>{{ tr('最近選過') }}</small>
       <button type="button" v-for="s in recentStores" :key="s.storeId" @click="recentStore(s)">{{ storeLabel(s) }}</button>
      </div>
+     <div v-if="location" class="near">
+      <span>{{ tr('依直線距離排序') }}</span>
+      <select v-model.number="radius" :aria-label="tr('附近範圍')">
+       <option :value="0">{{ tr('不限距離') }}</option>
+       <option v-for="r in [1,3,5]" :value="r" :key="r">{{ r }} km</option>
+      </select>
+     </div>
     </div>
     <div class="split">
      <div class="map" ref="map" @pointerdown="start" @pointermove="move" @lostpointercapture="drag=undefined">
       <img v-for="tile in tiles" :key="tile.url" :src="tile.url" alt="" draggable="false" referrerpolicy="origin" :style="{left:tile.left+'px',top:tile.top+'px'}" @error="offline=true" />
-      <small v-if="offline && active" class="offline">{{ tr('底圖暫時無法載入，顯示相對位置') }} <button type="button" @click="offline=false">{{ tr('重試') }}</button></small>
-      <div class="controls" v-if="active">
-       <button type="button" :aria-label="tr('放大')" :disabled="zoom>=17" @click="zoom++;center()">+</button>
-       <button type="button" :aria-label="tr('縮小')" :disabled="zoom<=12" @click="zoom--;center()">−</button>
-       <button type="button" :aria-label="tr('回到選取門市')" @click="center"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
+      <small v-if="offline" class="offline">{{ tr('底圖暫時無法載入，顯示相對位置') }} <button type="button" @click="offline=false">{{ tr('重試') }}</button></small>
+      <div class="controls" v-if="filtered.length">
+       <button type="button" :aria-label="tr('放大')" :disabled="zoom>=18" @click="changeZoom(1)">+</button>
+       <button type="button" :aria-label="tr('縮小')" :disabled="zoom<=7" @click="changeZoom(-1)">−</button>
+       <button type="button" :aria-label="tr('回到搜尋結果')" @click="allRows();zoom=15"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
       </div>
-      <button type="button" v-for="pin in pins" :key="pin.s.storeId" class="pin"
-        :style="{left:pin.x+'px',top:pin.y+'px'}" :aria-pressed="pin.s===active"
-        :aria-label="brandLabel(pin.s)+' '+storeLabel(pin.s)" @click="select(pin.s,true)">
-       <span><b>{{ pin.num }}</b></span>
+      <button type="button" v-for="pin in pins" :key="pin.rows[0].storeId" class="pin" :class="{cluster:pin.rows.length>1}"
+        :style="{left:pin.x+'px',top:pin.y+'px'}" :aria-pressed="!!active && pin.rows.includes(active)"
+        :aria-label="pinName(pin)" :title="pinName(pin)" @click="inspect(pin)">
+       <span><b v-if="pin.rows.length>1">{{ pin.rows.length }}</b><b v-else><i class="bi bi-shop" aria-hidden="true"></i></b></span>
       </button>
-      <a class="credit" v-if="!offline && active" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+      <div class="credit">
+       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+       <button type="button" @click="download" :aria-label="tr('下載門市資料')+' (ODbL)'">{{ directory.sourceTime.slice(0,10) }} · ODbL <i class="bi bi-download" aria-hidden="true"></i></button>
+      </div>
      </div>
      <div class="results" ref="list">
-      <button v-for="(s,i) in results" :key="s.storeId" type="button" :data-id="s.storeId" :aria-pressed="active===s" @click="select(s)">
-       <span class="num">{{ i+1 }}</span>
-       <span><strong>{{ brandLabel(s) }} · {{ storeLabel(s) }}</strong> <small v-if="origin">{{ distance(s,origin).toFixed(1) }} km</small>
-       <small class="address">{{ s.address }} · {{ s.storeId }}</small></span>
+      <div class="tools">
+       <strong role="status">{{ areaOnly ? tr('地圖範圍') : tr('搜尋結果') }} · {{ results.length.toLocaleString() }}</strong>
+       <button type="button" v-if="areaOnly" @click="allRows">{{ tr('回到搜尋結果') }}</button>
+       <button type="button" v-else @click="clear">{{ tr('清除篩選') }}</button>
+      </div>
+      <p v-if="!results.length" class="no-results">{{ tr('找不到符合條件的門市') }}</p>
+      <button v-for="s in visibleRows" :key="s.storeId" type="button" :data-id="s.storeId" :aria-pressed="active===s" @click="chooseRow(s)">
+       <i class="bi" :class="active===s?'bi-check-circle-fill':'bi-geo-alt'" aria-hidden="true"></i>
+       <span><strong>{{ brandLabel(s) }} · {{ storeLabel(s) }}</strong> <small v-if="location" class="distance">{{ rangeText(s) }}</small>
+       <small class="address">{{ locationLabel(s) }}<template v-if="s.storeNumber"> · {{ tr('店號') }} {{ s.storeNumber }}</template></small></span>
       </button>
+      <button type="button" class="more" v-if="results.length>count" @click="count+=40">{{ tr('顯示更多') }}</button>
      </div>
-     <div v-if="!active" class="empty-map"><p>{{ tr('找不到符合條件的門市') }}</p><button type="button" @click="reset">{{ tr('清除篩選') }}</button></div>
     </div>
     <footer>
-     <div v-if="active" aria-live="polite"><strong>{{ brandLabel(active) }} · {{ storeLabel(active) }}</strong><small class="address">{{ active.address }}</small></div>
+     <div aria-live="polite">
+      <template v-if="active"><strong>{{ brandLabel(active) }} · {{ storeLabel(active) }}</strong><small class="address">{{ locationLabel(active) }}</small></template>
+      <template v-else>{{ tr('請選擇門市') }}</template>
+     </div>
      <button type="button" class="choose" :disabled="!active" @click="active && emit('choose',active)">{{ tr('確認門市') }}</button>
     </footer>
    </div>
@@ -167,8 +267,6 @@ button:hover:enabled{background:#f2f5ff}
 .results button[aria-pressed=true]{background:#fff7dc;box-shadow:inset 4px 0 #e69907}
 .results button:focus-visible{outline-offset:-3px}
 .address{display:block;margin-top:4px}
-.num{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#191e39;color:white}
-[aria-pressed=true] .num{background:#ba420d}
 .map{position:relative;overflow:hidden;touch-action:none;user-select:none;cursor:grab;isolation:isolate;background-color:#edf3f2;background-image:radial-gradient(#afc2c2 1px,transparent 1px);background-size:16px 16px}
 .map:active{cursor:grabbing}
 .map img{position:absolute;pointer-events:none;width:256px;height:256px;max-width:none}
@@ -180,7 +278,6 @@ button:hover:enabled{background:#f2f5ff}
 .pin b{transform:rotate(45deg)}
 .pin[aria-pressed=true]{z-index:1}
 .pin[aria-pressed=true] span,.pin:hover span{background:#ba420d}
-.empty-map{position:absolute;inset:0;background:#f5f7fb;display:grid;place-content:center;text-align:center}
 .choose{background:#191e39;color:white;padding:12px 22px;flex:none}
 .choose:hover:enabled{background:#323a63}
 @media(max-width:850px){.filters{grid-template-columns:1fr}.split{grid-template-columns:45% 1fr}}
@@ -199,4 +296,25 @@ button:hover:enabled{background:#f2f5ff}
  .choose{padding:12px}
  small{font-size:12px}
 }
+.filters>*{min-width:0}
+.close-map{flex:none}
+.near,.tools{display:flex;align-items:center;gap:8px;font-size:13px}
+.near{grid-column:1/-1}
+.near select{min-height:34px;padding:4px 10px}
+.tools{position:sticky;top:0;z-index:1;justify-content:space-between;background:#f5f7fb;padding:3px 14px;border-bottom:1px solid #e3e7f0}
+.results .tools button,.credit button{width:auto;min-height:32px;border:0;padding:3px 5px;background:transparent;color:#164eb4}
+.results i{font-size:18px;color:#666e86}
+.results [aria-pressed=true] i,.distance{color:#ad3c0a}
+.results .more{justify-content:center;color:#164eb4}
+.no-results{padding:16px}
+.distance{margin-inline-start:6px;white-space:nowrap}
+header small{display:block;text-wrap:balance}
+.pin.cluster{transform:translate(-50%,-50%)}
+.cluster span{border-radius:50%;background:#284c9d;box-shadow:0 0 0 4px #284c9d33;width:38px;height:38px;font-size:13px}
+.cluster b{font-variant-numeric:tabular-nums}
+.offline{top:8px;left:6px;bottom:auto;right:auto;max-width:calc(100% - 64px)}
+.credit{display:flex;align-items:center;flex-wrap:wrap;gap:4px;justify-content:end;line-height:1.2}
+.credit button{font-size:11px;min-height:24px}
+.credit a{color:inherit}
+@media(max-width:680px){.frame{min-height:640px}.credit{font-size:10px}.credit button{font-size:10px}.tools{padding-block:0}}
 </style>

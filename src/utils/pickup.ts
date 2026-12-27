@@ -1,11 +1,48 @@
 import type { PickupStore } from '../api/shipping.ts'
 
 export type Point = {lat:number; lng:number}
-export const brandLabel = (s:PickupStore) => s.brandName.replace(/（測試）$/, '')
-export const storeLabel = (s:PickupStore) => s.storeName.replace(/^測試門市・/, '')
+export const brandLabel = (s:PickupStore) => s.brandName
+export const storeLabel = (s:PickupStore) => s.storeName || s.district
+export const locationLabel = (s:PickupStore) => s.address === s.city+s.district
+  ? s.address+' · '+s.lat.toFixed(5)+', '+s.lng.toFixed(5) : s.address
+export const normalize = (v:string) => v.toLowerCase().replace(/臺/g,'台').replace(/[\s-]/g,'')
+const synonyms:Record<string,string>={SEVEN:'711 7eleven 統一超商',FAMILY:'familymart 全家便利商店',HILIFE:'hilife 萊爾富',OK:'okmart OK超商'}
+export function searchIndex(s:PickupStore) {
+  return normalize([s.brandName,s.storeName,s.address,s.storeNumber,synonyms[s.brand]].join(' '))
+}
 export function matchesStore(s:PickupStore, query:string) {
-  const normalize = (v:string) => v.toLowerCase().replace(/臺/g,'台').replace(/[\s-]/g,'')
-  return normalize([s.brandName,s.storeName,s.address,s.storeId].join(' ')).includes(normalize(query))
+  return searchIndex(s).includes(normalize(query))
+}
+export function unproject(x:number,y:number,z:number) {
+  const n = 2**z*256
+  return {lng:360*(x/n-.5),lat:Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI}
+}
+export type Marker = { x:number; y:number; rows:PickupStore[] }
+export type Frame = {x:number;y:number;width:number;height:number;zoom:number}
+// Project once per zoom level. Work on visible points only. Adjacent grid cells
+// share a marker when the hit areas would overlap.
+export function groupPins(points:{x:number;y:number;store:PickupStore}[],f:Frame) {
+  const cells=new Map<string,Marker[]>(), pins:Marker[]=[]
+  const size=46
+  for(const p of points) {
+    const x=p.x-f.x,y=p.y-f.y
+    if(x<0 || x>=f.width || y<0 || y>=f.height)continue
+    const col=Math.floor(x/size),row=Math.floor(y/size)
+    let marker:Marker|undefined
+    for(let i=col-1;i<=col+1 && !marker;i++){
+      for(let j=row-1;j<=row+1 && !marker;j++){
+        marker=cells.get(i+','+j)?.find(m=>Math.abs(m.x-x)<size && Math.abs(m.y-y)<size)
+      }
+    }
+    if(marker)marker.rows.push(p.store)
+    else {
+      const key=col+','+row
+      const pin={x,y,rows:[p.store]}
+      pins.push(pin)
+      cells.set(key,[pin])
+    }
+  }
+  return pins
 }
 const rad = Math.PI / 180
 export function distance(a:Point, b:Point) {
