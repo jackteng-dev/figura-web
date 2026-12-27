@@ -140,16 +140,21 @@ function changeZoom(by:number){
 }
 let drag:{id:number;x:number;y:number;cx:number;cy:number}|undefined
 function start(e:PointerEvent){
-  if(e.button || !e.isPrimary || (e.target as Element).closest('button,a'))return
-  map.value?.setPointerCapture(e.pointerId)
+  if(e.button || !e.isPrimary || (e.target as Element).closest('button:not(.pin),a,.credit,.offline'))return
   const c=project(center.value,zoom.value)
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:c.x,cy:c.y}
 }
 function move(e:PointerEvent){
   if(!drag || e.pointerId!==drag.id)return
-  cancelLocate()
+  if(!(e.buttons & 1)){drag=undefined;return}
   const dx=drag.x-e.clientX,dy=drag.y-e.clientY
-  if(Math.hypot(dx,dy)<4)return
+  // Touch browsers expand marker hit targets. Keep taps, capture a drag on the map.
+  const el=map.value!
+  if(!el.hasPointerCapture(e.pointerId)){
+    if(Math.hypot(dx,dy)<6)return
+    el.setPointerCapture(e.pointerId)
+  }else if(Math.hypot(dx,dy)<4 && !areaOnly.value)return
+  cancelLocate()
   const p=unproject(drag.cx+dx,drag.cy+dy,zoom.value)
   center.value={lat:Math.min(26.5,Math.max(21.7,p.lat)),lng:Math.min(122.2,Math.max(117.8,p.lng))}
   areaOnly.value=true;stack.value=undefined;active.value=undefined;top()
@@ -205,7 +210,7 @@ onBeforeUnmount(()=>{cancelLocate();dialog.value?.close();observer?.disconnect()
      </div>
     </div>
     <div class="split">
-     <div class="map" ref="map" @pointerdown="start" @pointermove="move" @lostpointercapture="drag=undefined">
+     <div class="map" ref="map" @pointerdown="start" @pointermove="move" @pointerup="drag=undefined" @pointercancel="drag=undefined" @lostpointercapture.self="drag=undefined">
       <img v-for="tile in tiles" :key="tile.url" :src="tile.url" alt="" draggable="false" referrerpolicy="origin" :style="{left:tile.left+'px',top:tile.top+'px'}" @error="offline=true" />
       <small v-if="offline" class="offline">{{ tr('底圖暫時無法載入，顯示相對位置') }} <button type="button" @click="offline=false">{{ tr('重試') }}</button></small>
       <div class="controls" v-if="filtered.length">
