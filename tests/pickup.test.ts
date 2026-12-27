@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {project,distance,matchesStore,contactProof,validContact,mapTiles} from '../src/utils/pickup.ts'
+import {project,distance,matchesStore,pickupReceipt,validContact,mapTiles} from '../src/utils/pickup.ts'
 
 const store={brand:'SEVEN',brandName:'7-ELEVEN',storeName:'信義',storeId:'TEST-711-001',city:'台北市',district:'信義區',address:'台北市信義區測試路 1 號',lat:25.033,lng:121.5654}
 test('map tiles and store pins use the same coordinate system',()=>{
@@ -16,13 +16,10 @@ test('store filters match name, address, brand and normalized id',()=>{
  for(const q of ['臺北','信義','7eleven','test711001','測試路1']) assert.ok(matchesStore(store,q))
  assert.equal(matchesStore(store,'全家'),false)
 })
-test('pickup contact is validated and replay proof depends on both fields and request',async()=>{
+test('pickup contact is validated and only a receipt is persisted',()=>{
  const data={recipientName:'測試顧客',phone:'0900000000'}
  assert.ok(validContact(data))
  for(const bad of [{recipientName:'..'},{recipientName:' '},{phone:'0800000000'},{phone:'123'}]) assert.ok(!validContact({...data,...bad}))
- const proof=await contactProof('1',data)
- assert.equal(proof,await contactProof('1',{...data}))
- assert.notEqual(proof,await contactProof('2',data))
- assert.notEqual(proof,await contactProof('1',{...data,recipientName:'李測試'}))
- assert.notEqual(proof,await contactProof('1',{...data,phone:'0912345678'}))
+ const order={requestId:'id',expectedTotalTwd:100,pickupContact:data,pickupStoreId:'TEST-711-001'}
+ assert.deepEqual(pickupReceipt(order),{kind:'cart',lookupOnly:true,body:{requestId:'id',expectedTotalTwd:100}})
 })

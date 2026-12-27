@@ -13,18 +13,18 @@ import ReferencePrice from '@/components/ReferencePrice.vue'
 //   舊版 POST /customer/orders/direct 只用來重試舊頁面留下的未確認操作。
 // 進入本頁、選地址、新增／編輯地址都不保留庫存；只有按「確認下單」才建立訂單並保留 30 分鐘。
 // 送出前先向伺服器重讀金額／版本／地址，與畫面不同就停下讓顧客確認；伺服器仍會再核對一次。
-// 送出後回應未確認：把原操作（同一 requestId＋內容）存在這個分頁（依顧客分開），之後只能用同一操作重試或到我的訂單核對。
+// 超取原操作限記憶體重試，分頁重整後只查訂單。宅配沿用依顧客分開的原操作保存。
 import { computed, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { MAINTENANCE_CODE } from '@/utils/maintenance'
 import ProductCover from './ProductCover.vue'
 import PickupMap from './PickupMap.vue'
 import PickupFields from './PickupFields.vue'
-import { brandLabel, storeLabel, validContact, contactProof } from '@/utils/pickup'
+import { brandLabel, storeLabel, validContact, pickupReceipt } from '@/utils/pickup'
 import AddressForm from './AddressForm.vue'
 import { money, publicProduct } from '@/api/catalog'
 import { getCart, getAddresses, saveAddress, issueText, type AddressView, type AddressWrite, type CartView } from '@/api/shopping'
-import { placeOrder, placeDirectOrder, getQuote, placeCheckout, type PlaceOrder, type DirectOrder, type Quote, type CheckoutPlace, type CheckoutDirect, type PlacedOrder } from '@/api/orders'
+import { placeOrder, placeDirectOrder, getQuote, placeCheckout, lookupCheckout, type PlaceOrder, type DirectOrder, type Quote, type CheckoutPlace, type CheckoutDirect, type PlacedOrder } from '@/api/orders'
 import { detailLink } from '@/api/orderCenter'
 import { pickupStores, type PickupStore } from '@/api/shipping'
 import { CustomerApiError, getCustomer } from '@/api/customer'
@@ -37,7 +37,7 @@ import { clampRedemption } from '@/utils/loyalty'
 
 // legacyCart：舊版（只結帳現貨）留下的未確認操作，仍用原 API 原內容重試
 // direct：舊版直接購買（原價免運）留下的未確認操作；新的直接購買是 kind 'cart' 且 body.direct 有值
-type Pending = { kind: 'cart'; body: CheckoutPlace; proof?:string } | { kind: 'legacyCart'; body: PlaceOrder } | { kind: 'direct'; body: DirectOrder }
+type Pending = { kind: 'cart'; body: CheckoutPlace; lookupOnly?:boolean } | { kind: 'legacyCart'; body: PlaceOrder } | { kind: 'direct'; body: DirectOrder }
 const amountOf = (p: Pending) => (p.kind === 'cart' ? p.body.expectedTotalTwd : p.body.expectedSubtotalTwd)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const PENDING_KEY = 'figura.checkout.pending.v1'
@@ -91,7 +91,7 @@ const pickupName = ref(''), pickupPhone = ref(''), picking = ref(false)
 const contact = computed(()=>({recipientName:pickupName.value.trim(),phone:pickupPhone.value.trim()}))
 const selectedStore = computed(()=>stores.value.find(s=>s.storeId===storeId.value))
 const recent = ref<string[]>([])
-const needsContact = computed(()=>unknown.value && attempt.value?.kind==='cart' && !!attempt.value.proof)
+const lookupOnly = computed(()=>unknown.value && attempt.value?.kind==='cart' && attempt.value.lookupOnly)
 const recentKey = (id:string)=>'figura.pickup.recent.'+id
 function chooseStore(s:PickupStore) {
   storeId.value=s.storeId
@@ -149,14 +149,10 @@ const canSubmit = computed(() => !busy.value && !loading.value && !placedId.valu
 // ---- 未確認操作保存（依顧客分開）----
 const keyOf = (customerId: string) => PENDING_KEY + '.' + customerId
 /** 保存成功才回傳 true；保存失敗就不能送出（否則回應遺失、重新整理後會變成新的操作）。 */
-async function savePending(customerId: string, p: Pending) {
+function savePending(customerId: string, p: Pending) {
   try {
-    // Never persist a pickup name or phone. On reload require the same contact before replaying.
-    let saved = p
-    if (p.kind==='cart' && p.body.pickupContact) {
-      const {pickupContact,...body}=p.body
-      saved={kind:'cart',body,proof:await contactProof(body.requestId,pickupContact)}
-    }
+    // 分頁重整後超取只查詢結果，不保存取貨人、電話或可用於比對個資的資料。
+    const saved = p.kind==='cart' && p.body.pickupContact ? pickupReceipt(p.body) : p
     sessionStorage.setItem(keyOf(customerId),JSON.stringify({customerId,...saved}))
     return true
   } catch { return false }
@@ -171,7 +167,7 @@ function readPending(customerId: string): Pending | undefined {
     if (v && v.customerId === customerId && (v.kind === 'cart' || v.kind === 'legacyCart' || v.kind === 'direct') && v.body && UUID.test(v.body.requestId)) {
       // 舊版購物車結帳（只有現貨、帶 expectedSubtotalTwd）的未確認操作
       if (v.kind === 'cart' && typeof v.body.expectedTotalTwd !== 'number') return { kind: 'legacyCart', body: v.body }
-      return { kind: v.kind, body: v.body, proof:v.proof }
+      return { kind: v.kind, body: v.body, lookupOnly:v.lookupOnly===true }
     }
     const old = JSON.parse(rawOld || 'null')
     if (old && old.customerId === customerId && old.body && UUID.test(old.body.requestId)) return { kind: 'direct', body: old.body }
@@ -229,6 +225,12 @@ async function load(): Promise<boolean> {
     if (attemptOwner && attemptOwner !== me.id) { attempt.value = undefined; unknown.value = false; attemptOwner = ''; kind.value = hasDirectQuery ? 'direct' : 'cart'; quantity.value = queryQty; quote.value = undefined; cart.value = undefined }
     if (pending) {
       attempt.value = pending; attemptOwner = me.id; unknown.value = true; kind.value = isDirectBody(pending) ? 'direct' : 'cart'
+      if (pending.kind==='cart' && pending.lookupOnly) {
+        quote.value=undefined
+        needsReload.value=false
+        error.value=tr('上次超取下單結果未確認，請先查詢原訂單。')
+        return true
+      }
       if (pending.kind === 'direct') quantity.value = pending.body.quantity
       else if (pending.kind === 'cart' && pending.body.direct) quantity.value = pending.body.direct.quantity
       // 畫面顯示原操作的配送選擇（重試送出的就是這份內容）
@@ -349,20 +351,13 @@ async function submit() {
       const fresh = await recheck()
       if (!fresh) return
       // 送出前先保存：回應遺失或離頁後回來仍是同一操作；保存不了就不送
-      if (!await savePending(store.profile.id, fresh)) { storageBroken.value = true; error.value = STORAGE_MSG; return }
+      if (!savePending(store.profile.id, fresh)) { storageBroken.value = true; error.value = STORAGE_MSG; return }
       attempt.value = fresh; attemptOwner = store.profile.id
     }
     const p = attempt.value!
     let created: PlacedOrder[]
     if (p.kind === 'cart') {
-      if (p.proof) {
-        const info=contact.value
-        if (!validContact(info) || p.proof!==await contactProof(p.body.requestId,info)) {
-          error.value=tr('請輸入上次下單時的取貨姓名與手機號碼。'); return
-        }
-        p.body={...p.body,pickupContact:info}
-      }
-      const result = await placeCheckout(p.body)
+      const result = p.lookupOnly ? await lookupCheckout(p.body.requestId) : await placeCheckout(p.body)
       if (!result || !Array.isArray(result.orders) || !result.orders.length || result.orders.some(o => typeof o?.id !== 'string' || !UUID.test(o.id))) throw new TypeError(tr('無法判讀下單回應'))
       created = result.orders
     } else {
@@ -373,6 +368,11 @@ async function submit() {
     }
     // 訂單已建立：之後只導向付款，不再送任何下單請求
     placedOrders.value = created; placedId.value = created[0].id; clearPending(); unknown.value = false; attempt.value = undefined
+    if(p.kind==='cart' && p.lookupOnly) {
+      serverCount.value=null
+      await router.replace('/shop/my-orders').catch(()=>{})
+      return
+    }
     if (!isDirectBody(p)) serverCount.value = (cart.value?.preorders.length && p.kind === 'legacyCart') ? null : 0
     // 只有一張訂單就直接到它的付款區；拆成多張時留在本頁列出每一張
     if (created.length === 1) await goPay()
@@ -381,6 +381,12 @@ async function submit() {
       // 未授權不能證明先前沒有成功：有已送出的操作就保留，重新登入後回到這頁用同一操作重試
       if (attempt.value) { unknown.value = true; error.value = tr('登入已失效，請重新登入後用同一操作重試。') }
       busy.value = false; await toLogin(); return
+    }
+    if (lookupOnly.value) {
+      error.value=e instanceof CustomerApiError && e.status===404
+        ? tr('暫時查不到這筆訂單，可能仍在處理。請稍後再查或到我的訂單核對。')
+        : tr('目前無法查詢，請稍後再試。')
+      return
     }
     if (!attempt.value) { error.value = message(e, tr('無法核對最新內容，請重試。')); return } // 送出前的重讀失敗：還沒下單
     // 410：舊版直接下單已停用且伺服器沒有這筆操作（確定未建立訂單）
@@ -427,7 +433,7 @@ onMounted(() => { catalog.load(); void load() })
     <li aria-current="step">{{ tr("{value} 確認訂單", { value: toDisplayString(kind === 'cart' ? '2' : '1') }) }}</li><li>{{ tr("{value} 付款", { value: toDisplayString(kind === 'cart' ? '3' : '2') }) }}</li>
    </ol>
   </div>
-  <p v-if="error" role="alert" class="shop-error">{{ error }} <button v-if="needsReload" type="button" class="link" :disabled="busy" @click="load">{{ tr("重新讀取") }}</button><router-link v-if="unknown" to="/shop/my-orders">{{ tr("到我的訂單核對 →") }}</router-link> <button v-if="unknown" type="button" class="link" @click="abandon">{{ tr("已核對，放棄這次下單") }}</button></p>
+  <p v-if="error" role="alert" class="shop-error">{{ error }} <button v-if="needsReload" type="button" class="link" :disabled="busy" @click="load">{{ tr("重新讀取") }}</button><router-link v-if="unknown" to="/shop/my-orders">{{ tr("到我的訂單核對 →") }}</router-link> <button v-if="unknown" type="button" class="link" :disabled="busy" @click="abandon">{{ tr("已核對，放棄這次下單") }}</button></p>
   <p v-if="notice" role="status" class="shop-success">{{ tr(notice) }}</p>
   <div v-if="placedId" class="placed" role="status" data-testid="checkout-placed">
    <template v-if="placedOrders.length > 1">
@@ -443,13 +449,10 @@ onMounted(() => { catalog.load(); void load() })
   <div v-if="!loading && kind === 'cart' && guestUnmerged && !unknown" class="merge-warn top" role="alert" data-testid="checkout-guest-unmerged"><TranslatedText :source="'登入前加入的商品還沒有合併進購物車。請先{cart}完成合併與核對，再結帳。'"><template #cart><router-link to="/shop/cart">{{ tr("回購物車") }}</router-link></template></TranslatedText></div>
 
   <!-- 未確認、但商品資料讀不到時仍能重試或核對 -->
-  <section v-if="!loading && needsContact" class="card">
-   <strong>{{ tr('請輸入上次下單時的取貨姓名與手機號碼。') }}</strong>
-   <PickupFields v-model:name="pickupName" v-model:phone="pickupPhone" :disabled="busy" />
-  </section>
   <div v-if="!loading && unknown && attempt && !lines.length" class="pending-box" data-testid="checkout-pending">
-   <p>{{ tr("上一次下單：金額 {value}。商品資料目前無法讀取，仍可用同一操作重試或到我的訂單核對。", { value: toDisplayString(money(amountOf(attempt))) }) }}</p>
-   <button class="shop-button primary" :disabled="busy" @click="submit">{{ tr("用同一操作重試") }}</button>
+   <p v-if="lookupOnly">{{ tr('上次結帳金額 {amount}。查詢不會重新送單。',{amount:money(amountOf(attempt))}) }}</p>
+   <p v-else>{{ tr("上一次下單：金額 {value}。商品資料目前無法讀取，仍可用同一操作重試或到我的訂單核對。", { value: toDisplayString(money(amountOf(attempt))) }) }}</p>
+   <button class="shop-button primary" :disabled="busy" @click="submit">{{ lookupOnly ? tr('查詢原訂單') : tr("用同一操作重試") }}</button>
   </div>
 
   <EmptyState v-else-if="!loading && kind === 'cart' && quote && !quote.groups.length" data-testid="checkout-empty" icon="cart3">{{ tr("購物車目前是空的，沒有可結帳的商品。") }}<template #actions><router-link class="shop-button primary" to="/shop/products">{{ tr("逛逛所有商品") }}</router-link></template></EmptyState>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { tr } from '@/i18n'
 import type { PickupStore } from '@/api/shipping'
 import { brandLabel, storeLabel, distance, matchesStore, mapTiles, project, type Point } from '@/utils/pickup'
@@ -81,12 +81,13 @@ onMounted(()=>{
   observer.observe(map.value!)
   if(active.value) select(active.value,true)
 })
+onBeforeUnmount(()=>dialog.value?.close())
 onUnmounted(()=>observer?.disconnect())
 </script>
 
 <template>
  <Teleport to="body">
-  <dialog ref="dialog" class="finder" aria-labelledby="finder-heading" @cancel.prevent="emit('close')" @click.self="emit('close')">
+  <dialog ref="dialog" class="finder" aria-labelledby="finder-heading" @cancel.prevent="emit('close')">
    <div class="frame">
     <header>
      <div><h2 id="finder-heading">{{ tr('選擇取貨門市') }}</h2><small>{{ tr('展示門市與座標皆為模擬，請勿前往取貨。') }}</small></div>
@@ -110,7 +111,7 @@ onUnmounted(()=>observer?.disconnect())
     <div class="split">
      <div class="map" ref="map" @pointerdown="start" @pointermove="move" @lostpointercapture="drag=undefined">
       <img v-for="tile in tiles" :key="tile.url" :src="tile.url" alt="" draggable="false" referrerpolicy="origin" :style="{left:tile.left+'px',top:tile.top+'px'}" @error="offline=true" />
-      <small v-if="offline && active" class="offline">{{ tr('底圖暫時無法載入，顯示相對位置') }}</small>
+      <small v-if="offline && active" class="offline">{{ tr('底圖暫時無法載入，顯示相對位置') }} <button type="button" @click="offline=false">{{ tr('重試') }}</button></small>
       <div class="controls" v-if="active">
        <button type="button" :aria-label="tr('放大')" :disabled="zoom>=17" @click="zoom++;center()">+</button>
        <button type="button" :aria-label="tr('縮小')" :disabled="zoom<=12" @click="zoom--;center()">−</button>
@@ -174,7 +175,7 @@ button:hover:enabled{background:#f2f5ff}
 .controls{display:grid;gap:4px;position:absolute;top:10px;right:10px;z-index:3}
 .controls button{width:40px;padding:0;min-height:40px;font-size:20px;box-shadow:0 2px 8px #1e234020}
 .credit,.offline{position:absolute;bottom:0;right:0;padding:3px 7px;font-size:11px;background:#fffffff0;color:#23395a;z-index:2}
-.pin{position:absolute;transform:translate(-50%,-90%);border:none;background:transparent!important;width:42px;height:44px;padding:3px;display:grid;place-items:center}
+.offline button{padding:3px 8px;min-height:30px}.pin{position:absolute;transform:translate(-50%,-90%);border:none;background:transparent!important;width:42px;height:44px;padding:3px;display:grid;place-items:center}
 .pin span{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#191e39;box-shadow:0 2px 8px #19244445;border:2px solid white;display:grid;place-items:center;color:white}
 .pin b{transform:rotate(45deg)}
 .pin[aria-pressed=true]{z-index:1}

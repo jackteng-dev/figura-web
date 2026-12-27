@@ -31,8 +31,6 @@ type Contact={recipientName:string; phone:string}
 export const validName=(v:string)=>v.trim().length<=80 && /\p{L}/u.test(v) && /^[\p{L}\p{M} .·・'’-]+$/u.test(v.trim())
 export const validPhone=(v:string)=>/^09[0-9]{8}$/.test(v.trim())
 export const validContact=(c:Contact)=>validName(c.recipientName) && validPhone(c.phone)
-export async function contactProof(requestId:string, contact:Contact) {
-  const bytes=new TextEncoder().encode(JSON.stringify([requestId,contact.recipientName,contact.phone]))
-  const digest=await crypto.subtle.digest('SHA-256',bytes)
-  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
+export function pickupReceipt({requestId,expectedTotalTwd}:{requestId:string;expectedTotalTwd:number}) {
+  return {kind:'cart' as const,lookupOnly:true,body:{requestId,expectedTotalTwd}}
 }

@@ -23,6 +23,7 @@ export interface CheckoutPlace { direct?:CheckoutDirect;requestId:string;cartVer
 export interface PlacedOrder { kind:'STOCK'|'PREORDER';id:string;status:string;totalTwd:number;expiresAt:string|null;title:string }
 export interface Placed { groupId:string;orders:PlacedOrder[];totalTwd:number;replayed:boolean }
 export const getQuote=(shippingMethod:'HOME'|'CVS'='HOME',deliveryStrategy:'SPLIT'|'COMBINED'='SPLIT',couponCodes:string[]=[],couponIds:string[]=[],pointsToUse=0,creditToUse=0,direct?:CheckoutDirect)=>customerRequest<Quote>(`/checkout/quote?${checkoutQuery(shippingMethod,deliveryStrategy,couponCodes,couponIds,pointsToUse,creditToUse,direct)}`)
+export const lookupCheckout=(requestId:string)=>customerRequest<Placed>('/checkout/requests/'+encodeURIComponent(requestId))
 export const placeCheckout=(body:CheckoutPlace)=>customerRequest<Placed>('/checkout','POST',body)
 export const placeOrder=(body:PlaceOrder)=>customerRequest<{order:OrderView;replayed:boolean}>('/orders','POST',body)
 export const getOrder=(id:string)=>customerRequest<OrderView>(`/orders/${encodeURIComponent(id)}`)

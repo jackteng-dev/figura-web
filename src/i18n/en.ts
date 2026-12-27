@@ -3932,5 +3932,10 @@ export default {
   "m3933": "Please select an available shipping method.",
   "m3934": "Delivery details",
   "m3935": "Order total",
-  "m3936": "Parcels: {length} · {value} · Demo only. No real shipment."
+  "m3936": "Parcels: {length} · {value} · Demo only. No real shipment.",
+  "m3937": "Check the previous pickup order before continuing.",
+  "m3938": "Order not found yet. It may still be processing. Try again later or check My orders.",
+  "m3939": "Unable to check right now. Try again later.",
+  "m3940": "Previous total {amount}. Checking will not submit a new order.",
+  "m3941": "Check order"
 }
