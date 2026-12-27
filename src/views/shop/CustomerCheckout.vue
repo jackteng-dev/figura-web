@@ -23,7 +23,7 @@ import { invoiceProfile } from '@/api/finance'
 import { invoiceDraft, profileError } from '@/utils/finance'
 import PickupMap from './PickupMap.vue'
 import PickupFields from './PickupFields.vue'
-import { brandLabel, storeLabel, locationLabel, validContact, pickupReceipt } from '@/utils/pickup'
+import { brandLabel, storeLabel, locationLabel, validContact, serializeCheckout } from '@/utils/pickup'
 import AddressForm from './AddressForm.vue'
 import { money, publicProduct } from '@/api/catalog'
 import { getCart, getAddresses, saveAddress, issueText, type AddressView, type AddressWrite, type CartView } from '@/api/shopping'
@@ -171,8 +171,8 @@ const keyOf = (customerId: string) => PENDING_KEY + '.' + customerId
 function savePending(customerId: string, p: Pending) {
   try {
     // 分頁重整後只查詢結果，不保存發票、取貨人、電話或可用於比對個資的資料。
-    const saved = p.kind==='cart' && (p.body.pickupContact || p.body.invoice) ? pickupReceipt(p.body) : p
-    sessionStorage.setItem(keyOf(customerId),JSON.stringify({customerId,...saved}))
+    const value = p.kind==='cart' ? serializeCheckout(customerId,p.body) : JSON.stringify({customerId,...p})
+    sessionStorage.setItem(keyOf(customerId),value)
     return true
   } catch { return false }
 }

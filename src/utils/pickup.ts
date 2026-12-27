@@ -72,3 +72,10 @@ export const validContact=(c:Contact)=>validName(c.recipientName) && validPhone(
 export function pickupReceipt({requestId,expectedTotalTwd}:{requestId:string;expectedTotalTwd:number}) {
   return {kind:'cart' as const,lookupOnly:true,body:{requestId,expectedTotalTwd}}
 }
+
+// Only retain the lookup receipt when a submitted checkout includes private inputs.
+// The original command stays in memory for same-page retry.
+export function serializeCheckout(customerId:string, body:import('../api/orders.ts').CheckoutPlace) {
+  const pending = body.invoice || body.pickupContact ? pickupReceipt(body) : {kind:'cart',body}
+  return JSON.stringify({customerId,...pending})
+}

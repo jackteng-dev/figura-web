@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {project,unproject,groupPins,storeLabel,locationLabel,distance,matchesStore,pickupReceipt,validContact,mapTiles} from '../src/utils/pickup.ts'
+import {project,unproject,groupPins,storeLabel,locationLabel,distance,matchesStore,pickupReceipt,serializeCheckout,validContact,mapTiles} from '../src/utils/pickup.ts'
 
 const store={brand:'SEVEN',brandName:'7-ELEVEN',storeNumber:'121792',osmId:'N123',storeName:'信義',storeId:'TEST-711-001',city:'台北市',district:'信義區',address:'台北市信義區測試路 1 號',lat:25.033,lng:121.5654}
 test('map tiles and store pins use the same coordinate system',()=>{
@@ -35,4 +35,17 @@ test('overlapping stores cluster across grid boundaries, excluding off-screen lo
  assert.equal(storeLabel({...store,storeName:''}),'店號 121792')
  assert.match(storeLabel({...store,storeName:'',storeNumber:''}),/店名未提供/)
  assert.ok(!matchesStore(store,'TEST711001'))
+})
+
+test('invoice checkout persists only the customer-bound lookup receipt, including home delivery',()=>{
+ const profile={type:'COMPANY' as const,expectedVersion:1,carrierType:'NONE' as const,carrierId:'/ZZZZZZZ',
+   taxId:'24536806',companyName:'billing only',donationCode:'02719'}
+ const home={requestId:'attempt',addressId:'address',expectedTotalTwd:100}
+ for(const saveDefault of [true,false]){
+   const submitted={...home,invoice:{profile,saveDefault}}
+   const value=serializeCheckout('customer',submitted)
+   assert.deepEqual(JSON.parse(value),{customerId:'customer',kind:'cart',lookupOnly:true,body:{requestId:'attempt',expectedTotalTwd:100}})
+   for(const key of ['invoice','carrierId','companyName','taxId','donationCode','billing only','24536806','/ZZZZZZZ','02719']) assert.ok(!value.includes(key))
+ }
+ assert.deepEqual(JSON.parse(serializeCheckout('customer',home)),{customerId:'customer',kind:'cart',body:home})
 })
