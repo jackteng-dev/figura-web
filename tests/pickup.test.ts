@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {project,unproject,groupPins,locationLabel,distance,matchesStore,pickupReceipt,validContact,mapTiles} from '../src/utils/pickup.ts'
+import {project,unproject,groupPins,storeLabel,locationLabel,distance,matchesStore,pickupReceipt,validContact,mapTiles} from '../src/utils/pickup.ts'
 
 const store={brand:'SEVEN',brandName:'7-ELEVEN',storeNumber:'121792',osmId:'N123',storeName:'信義',storeId:'TEST-711-001',city:'台北市',district:'信義區',address:'台北市信義區測試路 1 號',lat:25.033,lng:121.5654}
 test('map tiles and store pins use the same coordinate system',()=>{
@@ -32,5 +32,7 @@ test('overlapping stores cluster across grid boundaries, excluding off-screen lo
  const {x,y}=project(store,15)
  assert.ok(distance(store,unproject(x,y,15))<1e-6)
  assert.ok(locationLabel({...store,address:store.city+store.district}).includes('25.03300'))
+ assert.equal(storeLabel({...store,storeName:''}),'店號 121792')
+ assert.match(storeLabel({...store,storeName:'',storeNumber:''}),/店名未提供/)
  assert.ok(!matchesStore(store,'TEST711001'))
 })

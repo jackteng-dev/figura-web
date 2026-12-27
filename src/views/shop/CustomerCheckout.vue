@@ -322,9 +322,9 @@ async function recheck(): Promise<Pending | undefined> {
     const before=selectedStore.value
     const [, matches] = await Promise.all([readItems(),checkStore(shown.store)])
     const latest=matches.find(s=>s.storeId===shown.store)
-    if (!before || !latest || before.address!==latest.address || before.storeName!==latest.storeName || before.brand!==latest.brand) {
+    if (!before || !latest || before.lat!==latest.lat || before.lng!==latest.lng || before.storeNumber!==latest.storeNumber || before.address!==latest.address || before.storeName!==latest.storeName || before.brand!==latest.brand) {
       storeId.value=''; directory.value=undefined
-      await loadStores()
+      try { await loadStores() } catch { /* the empty picker offers a retry */ }
       error.value=tr('門市資料已更新，請重新選擇。'); return
     }
     destination={pickupStoreId:shown.store,pickupContact:contact.value}
@@ -536,7 +536,7 @@ onMounted(() => { catalog.load(); void load() })
      <div class="pickup-place" :class="{chosen:selectedStore}">
       <div v-if="selectedStore">
        <strong>{{ brandLabel(selectedStore) }} · {{ storeLabel(selectedStore) }}</strong>
-       <p class="fine">{{ locationLabel(selectedStore) }}<span v-if="selectedStore.storeNumber"> · {{ tr('店號') }} {{ selectedStore.storeNumber }}</span></p>
+       <p class="fine">{{ locationLabel(selectedStore) }}<span v-if="selectedStore.storeNumber && selectedStore.storeName"> · {{ tr('店號') }} {{ selectedStore.storeNumber }}</span></p>
       </div>
       <div v-else>
        <strong>{{ tr('取貨門市') }}</strong>

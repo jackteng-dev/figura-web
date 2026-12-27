@@ -49,7 +49,15 @@ const pins=computed(()=>{
 const areaOnly=ref(false), stack=shallowRef<PickupStore[]>(), count=ref(40)
 const results=computed(()=>{
   if(stack.value)return stack.value
-  if(areaOnly.value)return pins.value.flatMap(p=>p.rows).sort((a,b)=>location.value ? km(a)-km(b) : distance(center.value,a)-distance(center.value,b))
+  if(areaOnly.value){
+    const rows=pins.value.flatMap(p=>p.rows)
+    // Reuse the distance ordering or catalog order on a wide view during drag.
+    if(location.value || rows.length>500){
+      const inFrame=new Set(rows)
+      return filtered.value.filter(s=>inFrame.has(s))
+    }
+    return rows.sort((a,b)=>distance(center.value,a)-distance(center.value,b))
+  }
   return filtered.value
 })
 const visibleRows=computed(()=>{
@@ -186,7 +194,7 @@ onBeforeUnmount(()=>{cancelLocate();dialog.value?.close();observer?.disconnect()
      </div>
      <small v-if="denied" role="status">{{ tr('無法定位，請改用縣市或關鍵字搜尋。') }}</small>
      <div v-if="recentStores.length" class="recent"><small>{{ tr('最近選過') }}</small>
-      <button type="button" v-for="s in recentStores" :key="s.storeId" @click="recentStore(s)">{{ storeLabel(s) }}</button>
+      <button type="button" v-for="s in recentStores" :key="s.storeId" @click="recentStore(s)" :title="locationLabel(s)">{{ brandLabel(s) }} · {{ s.storeName || s.storeNumber || locationLabel(s) }}</button>
      </div>
      <div v-if="location" class="near">
       <span>{{ tr('依直線距離排序') }}</span>
@@ -225,7 +233,7 @@ onBeforeUnmount(()=>{cancelLocate();dialog.value?.close();observer?.disconnect()
       <button v-for="s in visibleRows" :key="s.storeId" type="button" :data-id="s.storeId" :aria-pressed="active===s" @click="chooseRow(s)">
        <i class="bi" :class="active===s?'bi-check-circle-fill':'bi-geo-alt'" aria-hidden="true"></i>
        <span><strong>{{ brandLabel(s) }} · {{ storeLabel(s) }}</strong> <small v-if="location" class="distance">{{ rangeText(s) }}</small>
-       <small class="address">{{ locationLabel(s) }}<template v-if="s.storeNumber"> · {{ tr('店號') }} {{ s.storeNumber }}</template></small></span>
+       <small class="address">{{ locationLabel(s) }}<template v-if="s.storeNumber && s.storeName"> · {{ tr('店號') }} {{ s.storeNumber }}</template></small></span>
       </button>
       <button type="button" class="more" v-if="results.length>count" @click="count+=40">{{ tr('顯示更多') }}</button>
      </div>

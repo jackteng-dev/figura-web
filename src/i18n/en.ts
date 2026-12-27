@@ -3951,5 +3951,6 @@ export default {
   "m3952": "Map area",
   "m3953": "Results",
   "m3954": "Show more",
-  "m3955": "Download store data"
+  "m3955": "Download store data",
+  "m3956": "{district} (name unavailable)"
 }

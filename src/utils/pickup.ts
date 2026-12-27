@@ -1,8 +1,9 @@
+import { tr } from '../i18n/text.ts'
 import type { PickupStore } from '../api/shipping.ts'
 
 export type Point = {lat:number; lng:number}
 export const brandLabel = (s:PickupStore) => s.brandName
-export const storeLabel = (s:PickupStore) => s.storeName || s.district
+export const storeLabel = (s:PickupStore) => s.storeName || (s.storeNumber ? tr('店號')+' '+s.storeNumber : tr('{district}（店名未提供）',{district:s.district}))
 export const locationLabel = (s:PickupStore) => s.address === s.city+s.district
   ? s.address+' · '+s.lat.toFixed(5)+', '+s.lng.toFixed(5) : s.address
 export const normalize = (v:string) => v.toLowerCase().replace(/臺/g,'台').replace(/[\s-]/g,'')

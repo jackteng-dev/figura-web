@@ -1,4 +1,8 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-27 選店審查補強
+
+PickupMap.vue 在廣域拖曳時沿用原排序，避免重複計算上萬筆距離。utils/pickup.ts 明確標示缺少分店名的據點。CustomerCheckout.vue 送單前也核對座標與店號，重載失敗時保留重選提示。先前 Chrome 測試已確認底圖失敗仍可使用清單，已失效門市不送單。npm test 168 項及 npm run build 通過。未動受保護檔案。待新版獨立審查與分支驗證、Chrome 複測。
+
 ## 2026-12-27 全台超商選店地圖
 
 PickupMap.vue、utils/pickup.ts、CustomerCheckout.vue 及 shipping.ts 改用 API 門市目錄。支援地圖群聚與拖曳、品牌及縣市區域、店號和名稱查詢。點「離我最近」才請求定位，瀏覽器以直線距離排序及篩選，定位不寫入訂單。下單前依門市版本單筆重查。配送仍為模擬。顧客與後台標籤同步調整。未修改受保護路徑。

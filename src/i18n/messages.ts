@@ -3953,5 +3953,6 @@ export const messageKeys: Record<string, string> = {
   "地圖範圍": "m3952",
   "搜尋結果": "m3953",
   "顯示更多": "m3954",
-  "下載門市資料": "m3955"
+  "下載門市資料": "m3955",
+  "{district}（店名未提供）": "m3956"
 }
