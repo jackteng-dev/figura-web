@@ -1,4 +1,8 @@
 # ELPSY Shop Vue 網站交接
+## 2026-12-27 收藏比較與購物車到貨分組
+
+SavedComparison、SavedProducts、CustomerFavorites 支援同頁 2–4 款比較。savedOffers 只在本次使用期間比對同 SKU 或批次，登入身分變更時清空，不做背景通知。ProductAlertPanel 依商品調整提醒入口，CustomerCart 依現貨與預計到貨月份區間分組，不變更訂單或計價。桌面與模擬手機驗證訪客 3 款收藏、比較、現貨與預購加車及分組。會員降價、補貨、比較與跨月分組用隔離模擬 API 驗證。 未改後端、package-lock.json 或 src/assets/。npm test 164 項及 npm run build 通過，仍有大分包提示。Chrome 使用 Windows 本機可見獨立設定檔、dist 搭配展示 API，未送單、未測真機。下一步核對同 SHA 審查與 verify，快轉後等自動部署複驗。
+
 ## 2026-12-27 作品系列角色圖鑑
 
 ProductList 在單一完整作品清單嵌入 SeriesShowcase，seriesStories.json 新增八篇原創短故事、主題色與英日文。沿用收藏狀態，僅顯示符合原創設計且全部在一頁的系列。桌面 Chrome 八系列核對角色數、選角，模擬手機測兩系列，測收藏進度與詳情跳轉。 未改後端、package-lock.json 或 src/assets/。npm test 162 項及 npm run build 通過，仍有大分包提示。Chrome 使用 Windows 本機可見獨立設定檔、dist 搭配展示 API，未送單、未測真機。下一步核對同 SHA 審查與 verify，快轉後等自動部署複驗。

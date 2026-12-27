@@ -8,7 +8,7 @@ import { useRoute } from 'vue-router'
 import { productAlerts, setProductAlerts, ALERT_LABELS, type AlertKind } from '@/api/engagement'
 import { useCustomerStore } from '@/stores/customer'
 import { rememberReturn } from './guestCart'
-const props = defineProps<{ productId: string }>()
+const props = defineProps<{ productId: string; preorder?:boolean; soldOut?:boolean }>()
 const customer = useCustomerStore(), route = useRoute()
 const kinds = ref<AlertKind[]>([]), saved = ref<AlertKind[]>([]), open = ref(false), pending = ref(false), message = ref(''), error = ref('')
 const ALL = Object.keys(ALERT_LABELS) as AlertKind[]
@@ -28,7 +28,7 @@ function toggle(k: AlertKind) { kinds.value = kinds.value.includes(k) ? kinds.va
 <template>
   <div class="alert-panel">
     <button type="button" class="alert-toggle" :aria-expanded="open" aria-controls="alert-body" @click="open = !open">
-      {{ tr("🔔 到貨／開賣提醒") }}<span v-if="saved.length" class="count">{{ tr("已訂閱 {length} 項", { length: toDisplayString(saved.length) }) }}</span>
+      🔔 {{ preorder ? tr('截單與到貨提醒') : soldOut ? tr('補貨提醒') : tr('商品提醒') }}<span v-if="saved.length" class="count">{{ tr("已訂閱 {length} 項", { length: toDisplayString(saved.length) }) }}</span>
     </button>
     <div v-show="open" id="alert-body" class="alert-body">
       <template v-if="customer.profile">

@@ -1,3 +1,4 @@
+import { resetOffers } from '@/utils/savedOffers'
 import { tr } from '../../i18n/text.ts'
 import { ref, watch, onScopeDispose } from 'vue'
 import { addFavorite, favoriteIds, mergeFavorites, removeFavorite } from '@/api/engagement'
@@ -36,6 +37,7 @@ export function recordGuestView(id: string) {
 export function clearGuestViews() { saveRecent([]) }
 
 async function load(customerId?: string) {
+  resetOffers()
   const generation = ++version
   ready.value = failed.value = pending.value = false
   ids.value = new Set()

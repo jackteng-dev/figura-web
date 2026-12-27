@@ -3890,5 +3890,14 @@ export default {
   "m3891": "A black cat carrying a lantern",
   "m3892": "A seal wearing a compass",
   "m3893": "Character guide",
-  "m3894": "Collection"
+  "m3894": "Collection",
+  "m3895": "Deadline and arrival alerts",
+  "m3896": "Restock alerts",
+  "m3897": "Compare products",
+  "m3898": "Choose 2–4 items from this page. AI dimensions and materials are conceptual.",
+  "m3899": "Price",
+  "m3900": "Arrival date pending",
+  "m3901": "Ends within 48 hours",
+  "m3902": "Price down since last view",
+  "m3903": "Back in stock"
 }

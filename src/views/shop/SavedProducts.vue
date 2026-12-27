@@ -7,6 +7,7 @@ import { browsing } from '@/api/reviews'
 import { useCustomerStore } from '@/stores/customer'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
+import SavedComparison from './SavedComparison.vue'
 import CustomerFavorites from './CustomerFavorites.vue'
 import { loadCatalog } from './useCatalog'
 import ProductCard from './ProductCard.vue'
@@ -113,7 +114,8 @@ function clear() {
         </template>
         <router-link v-else to="/shop/reviews">{{ tr('管理瀏覽紀錄與個人化設定') }} →</router-link>
       </div>
-      <p v-if="removeError" class="shop-error" role="alert">{{ removeError }}</p>
+      <SavedComparison v-if="!history && !loading && !error" :items="shown.flatMap(id=>products.has(id)?[products.get(id)!]:[])" />
+      <p v-if="removeError"  class="shop-error" role="alert">{{ removeError }}</p>
       <LoadingSkeleton v-if="loading || memberLoading" />
       <div v-else-if="error" class="shop-error" role="alert">{{ tr('資料暫時無法載入') }} <button class="shop-button" @click="retry++">{{ tr('重新載入') }}</button></div>
       <EmptyState v-else-if="!list.length" icon="heart">

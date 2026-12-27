@@ -267,7 +267,7 @@ const step = (d: number) => { const n = (Number(quantity.value) || 1) + d; quant
             <a href="#spec-title" @click.prevent="jumpTo('spec-title')">{{ tr('商品規格') }}</a>
             <a href="#terms-title" @click.prevent="jumpTo('terms-title')">{{ tr('購買須知') }}</a>
           </nav>
-          <ProductAlertPanel :product-id="product.id" />
+          <ProductAlertPanel :product-id="product.id" :preorder="!!batches.length" :sold-out="!selectedSku" />
 
           <template v-if="preorderOnly">
             <div v-if="batches.length > 1" class="preorder-only">
