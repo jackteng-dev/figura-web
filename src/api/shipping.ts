@@ -6,7 +6,7 @@ import { customerRequest } from './customer'
 export type ShippingMethodCode = 'HOME' | 'CVS'
 export type DeliveryStrategy = 'SPLIT' | 'COMBINED'
 export interface ShippingMethod { code: ShippingMethodCode; name: string; feeTwd: number; freeThresholdTwd: number | null; enabled: boolean; version: number }
-export interface PickupStore { brand: string; brandName: string; storeId: string; storeName: string; address: string }
+export interface PickupStore { brand: string; brandName: string; storeId: string; storeName: string; address: string; city: string; district: string; lat: number; lng: number }
 export interface ShipmentOrder { kind: 'STOCK' | 'PREORDER'; id: string; title: string; status: string; fulfillmentStatus: string }
 export interface Shipment {
   id: string; method: ShippingMethodCode; methodName: string; strategy: DeliveryStrategy; feeTwd: number; goodsTwd: number
